@@ -1,0 +1,810 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import {
+  UiAvatar,
+  UiBadge,
+  UiButton,
+  UiCard,
+  UiDropdown,
+  UiEmptyState,
+  UiIcon,
+  UiIconButton,
+  UiInput,
+  UiPageHeader,
+  UiPagination,
+  UiProgress,
+  UiSelect,
+  UiStatCard,
+  UiTable,
+  UiTabs,
+  UiTooltip,
+  formatDateTime,
+  formatRelative,
+  roleMeta,
+  useToast,
+  type BadgeTone,
+  type Crumb,
+  type DropdownItem,
+  type IconName,
+  type SelectOption,
+  type TabItem,
+  type TableColumn,
+  type UserRole,
+} from '@/ui'
+
+const toast = useToast()
+const period = '2026-II'
+const currentUserName = 'Mg. José Alaniz Ramayo'
+
+/** ISO desplazado en días respecto a ahora. */
+function inDays(days: number, hour = 12, minute = 0): string {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  date.setHours(hour, minute, 0, 0)
+  return date.toISOString()
+}
+
+// ── Usuarios ───────────────────────────────────────────────
+
+type AccountStatus = 'activo' | 'inactivo' | 'pendiente'
+
+interface UserRow {
+  id: string
+  name: string
+  email: string
+  role: UserRole
+  secondaryRoles: UserRole[]
+  code: string | null
+  area: string
+  status: AccountStatus
+  load: number
+  capacity: number | null
+  lastAccess: string | null
+}
+
+const seedRows: UserRow[] = [
+  {
+    id: 'u-admin-01',
+    name: 'Ing. Marco Flores Quispe',
+    email: 'marco.flores@siget.edu.pe',
+    role: 'administrador',
+    secondaryRoles: [],
+    code: null,
+    area: 'Oficina de Tecnologías de Información',
+    status: 'activo',
+    load: 0,
+    capacity: null,
+    lastAccess: inDays(0, 8, 5),
+  },
+  {
+    id: 'u-coord-01',
+    name: currentUserName,
+    email: 'jose.alaniz@siget.edu.pe',
+    role: 'coordinador',
+    secondaryRoles: ['asesor'],
+    code: null,
+    area: 'Coordinación de tesis',
+    status: 'activo',
+    load: 0,
+    capacity: null,
+    lastAccess: inDays(0, 9, 30),
+  },
+  {
+    id: 'u-doc-01',
+    name: 'Dr. Raúl Ticona Flores',
+    email: 'raul.ticona@siget.edu.pe',
+    role: 'asesor',
+    secondaryRoles: ['jurado'],
+    code: null,
+    area: 'Redes e infraestructura',
+    status: 'activo',
+    load: 8,
+    capacity: 8,
+    lastAccess: inDays(0, 17),
+  },
+  {
+    id: 'u-doc-02',
+    name: 'Dr. Edwin Quispe Mamani',
+    email: 'edwin.quispe@siget.edu.pe',
+    role: 'asesor',
+    secondaryRoles: ['jurado'],
+    code: null,
+    area: 'Ingeniería de software',
+    status: 'activo',
+    load: 7,
+    capacity: 8,
+    lastAccess: inDays(-1, 16, 20),
+  },
+  {
+    id: 'u-doc-03',
+    name: 'Dr. Hernán Cáceres Loayza',
+    email: 'hernan.caceres@siget.edu.pe',
+    role: 'asesor',
+    secondaryRoles: ['jurado'],
+    code: null,
+    area: 'Sistemas inteligentes',
+    status: 'activo',
+    load: 6,
+    capacity: 8,
+    lastAccess: inDays(-2, 11, 10),
+  },
+  {
+    id: 'u-doc-04',
+    name: 'Mg. Carla Meneses Villar',
+    email: 'carla.meneses@siget.edu.pe',
+    role: 'asesor',
+    secondaryRoles: ['jurado'],
+    code: null,
+    area: 'Ciencia de datos',
+    status: 'activo',
+    load: 5,
+    capacity: 8,
+    lastAccess: inDays(0, 18, 30),
+  },
+  {
+    id: 'u-doc-05',
+    name: 'Mg. Sofía Ninaja Apaza',
+    email: 'sofia.ninaja@siget.edu.pe',
+    role: 'asesor',
+    secondaryRoles: ['jurado'],
+    code: null,
+    area: 'Gestión de TI',
+    status: 'activo',
+    load: 4,
+    capacity: 8,
+    lastAccess: inDays(-3, 10),
+  },
+  {
+    id: 'u-doc-06',
+    name: 'Mg. Lucía Paredes Rojas',
+    email: 'lucia.paredes@siget.edu.pe',
+    role: 'asesor',
+    secondaryRoles: ['jurado'],
+    code: null,
+    area: 'Ciberseguridad',
+    status: 'inactivo',
+    load: 3,
+    capacity: 8,
+    lastAccess: inDays(-40, 9),
+  },
+  {
+    id: 'u-est-0188',
+    name: 'Mariana Huanca Ccama',
+    email: '2019-45120@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2019-45120',
+    area: 'Ingeniería de software',
+    status: 'activo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(-2, 16, 20),
+  },
+  {
+    id: 'u-est-0191',
+    name: 'Diego Mamani Peralta',
+    email: '2019-45088@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2019-45088',
+    area: 'Ciencia de datos',
+    status: 'activo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(-1, 11, 5),
+  },
+  {
+    id: 'u-est-0194',
+    name: 'Rocío Condori Ayala',
+    email: '2020-46011@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2020-46011',
+    area: 'Ciberseguridad',
+    status: 'activo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(-6, 9, 40),
+  },
+  {
+    id: 'u-est-0197',
+    name: 'Álvaro Pineda Luque',
+    email: '2019-45203@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2019-45203',
+    area: 'Redes e infraestructura',
+    status: 'activo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(-3, 14, 15),
+  },
+  {
+    id: 'u-est-0201',
+    name: 'Brian Zapata Cutipa',
+    email: '2018-44072@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2018-44072',
+    area: 'Sistemas inteligentes',
+    status: 'activo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(-11, 8, 45),
+  },
+  {
+    id: 'u-est-0202',
+    name: 'Nayeli Vargas Chambi',
+    email: '2020-46255@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2020-46255',
+    area: 'Gestión de TI',
+    status: 'pendiente',
+    load: 1,
+    capacity: null,
+    lastAccess: null,
+  },
+  {
+    id: 'u-est-0203',
+    name: 'Óscar Benavides Calla',
+    email: '2019-45311@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2019-45311',
+    area: 'Sistemas inteligentes',
+    status: 'pendiente',
+    load: 1,
+    capacity: null,
+    lastAccess: null,
+  },
+  {
+    id: 'u-est-0185',
+    name: 'Fiorella Núñez Tapia',
+    email: '2020-46307@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2020-46307',
+    area: 'Ingeniería de software',
+    status: 'activo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(-14, 12),
+  },
+  {
+    id: 'u-est-0176',
+    name: 'Jhonatan Arapa Yupanqui',
+    email: '2018-44190@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2018-44190',
+    area: 'Ciencia de datos',
+    status: 'activo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(-5, 18, 30),
+  },
+  {
+    id: 'u-est-0180',
+    name: 'Ariana Flores Quenaya',
+    email: '2020-46520@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2020-46520',
+    area: 'Ingeniería de software',
+    status: 'activo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(-7, 10),
+  },
+  {
+    id: 'u-est-0182',
+    name: 'Luis Ccallo Mamani',
+    email: '2019-45533@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2019-45533',
+    area: 'Ciberseguridad',
+    status: 'activo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(-4, 16, 50),
+  },
+  {
+    id: 'u-est-0179',
+    name: 'Camila Abarca Ruelas',
+    email: '2018-44288@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2018-44288',
+    area: 'Gestión de TI',
+    status: 'activo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(0, 9, 10),
+  },
+  {
+    id: 'u-est-0190',
+    name: 'Sebastián Rojas Inquilla',
+    email: '2020-46618@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2020-46618',
+    area: 'Sistemas inteligentes',
+    status: 'activo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(-1, 15),
+  },
+  {
+    id: 'u-est-0163',
+    name: 'Paola Choquehuanca Lipe',
+    email: '2019-45640@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2019-45640',
+    area: 'Ingeniería de software',
+    status: 'activo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(-9, 11, 25),
+  },
+  {
+    id: 'u-est-0171',
+    name: 'Melisa Gutiérrez Pacho',
+    email: '2020-46412@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2020-46412',
+    area: 'Ciencia de datos',
+    status: 'activo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(-21, 12, 45),
+  },
+  {
+    id: 'u-est-0168',
+    name: 'Renzo Salcedo Bustinza',
+    email: '2019-45427@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2019-45427',
+    area: 'Redes e infraestructura',
+    status: 'activo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(-35, 17),
+  },
+  {
+    id: 'u-est-0155',
+    name: 'Gabriel Aguilar Muñoz',
+    email: '2018-44351@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2018-44351',
+    area: 'Redes e infraestructura',
+    status: 'inactivo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(-48, 18),
+  },
+  {
+    id: 'u-est-0142',
+    name: 'Katherine Soto Rivera',
+    email: '2020-46140@est.siget.edu.pe',
+    role: 'estudiante',
+    secondaryRoles: [],
+    code: '2020-46140',
+    area: 'Gestión de TI',
+    status: 'inactivo',
+    load: 1,
+    capacity: null,
+    lastAccess: inDays(-120, 12),
+  },
+]
+
+const rows = ref<UserRow[]>(seedRows)
+
+// ── Filtros y alcance ──────────────────────────────────────
+
+type Scope = 'todos' | UserRole
+
+const scopeMatchers: Record<Scope, (row: UserRow) => boolean> = {
+  todos: () => true,
+  estudiante: (row) => row.role === 'estudiante',
+  asesor: (row) => row.role === 'asesor' || row.secondaryRoles.includes('asesor'),
+  jurado: (row) => row.role === 'jurado' || row.secondaryRoles.includes('jurado'),
+  coordinador: (row) => row.role === 'coordinador' || row.secondaryRoles.includes('coordinador'),
+  administrador: (row) => row.role === 'administrador',
+}
+
+const scope = ref<Scope>('todos')
+const search = ref('')
+const status = ref<string | number | null>('')
+const area = ref<string | number | null>('')
+
+const tabs = computed<TabItem[]>(() =>
+  (
+    [
+      ['todos', 'Todos', 'users'],
+      ['estudiante', 'Estudiantes', 'graduation-cap'],
+      ['asesor', 'Asesores', 'user-check'],
+      ['jurado', 'Jurado', 'scale'],
+      ['coordinador', 'Coordinación', 'clipboard-list'],
+      ['administrador', 'Administración', 'shield-check'],
+    ] as const
+  ).map(([value, label, icon]) => ({
+    value,
+    label,
+    icon,
+    count: rows.value.filter(scopeMatchers[value]).length,
+  })),
+)
+
+const statusOptions: SelectOption[] = [
+  { value: '', label: 'Todos los estados' },
+  { value: 'activo', label: 'Activo' },
+  { value: 'pendiente', label: 'Invitación pendiente' },
+  { value: 'inactivo', label: 'Inactivo' },
+]
+
+const areaOptions: SelectOption[] = [
+  { value: '', label: 'Todas las áreas' },
+  ...[...new Set(rows.value.map((row) => row.area))].sort().map((value) => ({ value, label: value })),
+]
+
+const hasFilters = computed(() => Boolean(search.value || status.value || area.value))
+
+function clearFilters() {
+  search.value = ''
+  status.value = ''
+  area.value = ''
+}
+
+const filtered = computed(() => {
+  const term = search.value.trim().toLowerCase()
+
+  return rows.value.filter((row) => {
+    if (!scopeMatchers[scope.value](row)) return false
+    if (status.value && row.status !== status.value) return false
+    if (area.value && row.area !== area.value) return false
+
+    if (!term) return true
+    return [row.name, row.email, row.code].some(
+      (field) => field && field.toLowerCase().includes(term),
+    )
+  })
+})
+
+const page = ref(1)
+const perPage = 8
+
+const paged = computed(() => filtered.value.slice((page.value - 1) * perPage, page.value * perPage))
+
+const selected = ref<(string | number)[]>([])
+
+watch([scope, search, status, area], () => {
+  page.value = 1
+  selected.value = []
+})
+
+// ── Indicadores ────────────────────────────────────────────
+
+const stats = computed(() => {
+  const total = rows.value.length
+  const active = rows.value.filter((row) => row.status === 'activo').length
+  const pending = rows.value.filter((row) => row.status === 'pendiente').length
+  const staff = rows.value.filter((row) => row.role !== 'estudiante')
+  const withoutQuota = staff.filter(
+    (row) => row.capacity !== null && row.load >= row.capacity,
+  ).length
+
+  return [
+    { label: 'Usuarios registrados', value: total, icon: 'users' as IconName, tone: 'primary' as const },
+    { label: 'Cuentas activas', value: active, icon: 'check-circle' as IconName, tone: 'success' as const },
+    {
+      label: 'Invitaciones pendientes',
+      value: pending,
+      icon: 'mail' as IconName,
+      tone: 'warning' as const,
+      hint: pending ? 'Aún no inician sesión' : undefined,
+    },
+    {
+      label: 'Docentes sin cupo',
+      value: withoutQuota,
+      icon: 'user-check' as IconName,
+      tone: withoutQuota ? 'danger' as const : 'neutral' as const,
+      hint: 'Tope de 8 tesis por docente',
+    },
+  ]
+})
+
+// ── Tabla ──────────────────────────────────────────────────
+
+const columns: TableColumn[] = [
+  { key: 'name', label: 'Usuario' },
+  { key: 'role', label: 'Rol', width: '13rem' },
+  { key: 'area', label: 'Área / código', width: '13rem', hideOnMobile: true },
+  { key: 'status', label: 'Estado', width: '9rem' },
+  { key: 'load', label: 'Carga', width: '9rem', hideOnMobile: true },
+  { key: 'lastAccess', label: 'Último acceso', width: '9rem', align: 'right' },
+  { key: 'actions', label: '', width: '4rem', align: 'right' },
+]
+
+const statusMeta: Record<AccountStatus, { label: string; tone: BadgeTone; icon: IconName }> = {
+  activo: { label: 'Activo', tone: 'success', icon: 'check-circle' },
+  pendiente: { label: 'Pendiente', tone: 'warning', icon: 'mail' },
+  inactivo: { label: 'Inactivo', tone: 'outline', icon: 'lock' },
+}
+
+function loadTone(row: UserRow) {
+  if (!row.capacity) return 'accent' as const
+  const pct = (row.load / row.capacity) * 100
+  if (pct >= 100) return 'danger' as const
+  if (pct >= 85) return 'warning' as const
+  return 'accent' as const
+}
+
+function rowMenu(row: UserRow): DropdownItem[] {
+  return [
+    { header: 'Cuenta' },
+    { label: 'Ver perfil', icon: 'eye' },
+    { label: 'Cambiar rol', icon: 'user-check' },
+    row.status === 'pendiente'
+      ? { label: 'Reenviar invitación', icon: 'mail', value: 'resend' }
+      : { label: 'Restablecer contraseña', icon: 'lock', value: 'reset' },
+    { divider: true },
+    row.status === 'inactivo'
+      ? { label: 'Activar cuenta', icon: 'check-circle', value: 'activate' }
+      : { label: 'Desactivar cuenta', icon: 'x-circle', danger: true, value: 'deactivate' },
+  ]
+}
+
+function onRowAction(row: UserRow, item: DropdownItem) {
+  if (item.value === 'resend') {
+    toast.success('Invitación reenviada', { description: `Se envió un nuevo correo a ${row.email}.`, icon: 'mail' })
+    return
+  }
+
+  if (item.value === 'activate' || item.value === 'deactivate') {
+    const next: AccountStatus = item.value === 'activate' ? 'activo' : 'inactivo'
+    rows.value = rows.value.map((r) => (r.id === row.id ? { ...r, status: next } : r))
+    toast[next === 'activo' ? 'success' : 'warning'](
+      next === 'activo' ? 'Cuenta activada' : 'Cuenta desactivada',
+      { description: row.name, icon: next === 'activo' ? 'check-circle' : 'lock' },
+    )
+    return
+  }
+
+  notImplemented(item.label ?? 'Acción')
+}
+
+function bulkDeactivate() {
+  const ids = new Set(selected.value)
+  rows.value = rows.value.map((r) => (ids.has(r.id) ? { ...r, status: 'inactivo' } : r))
+  toast.warning('Cuentas desactivadas', { description: `${ids.size} usuario(s) actualizado(s).`, icon: 'lock' })
+  selected.value = []
+}
+
+const crumbs: Crumb[] = [
+  { label: 'Panel', to: '/panel', icon: 'layout-dashboard' },
+  { label: 'Usuarios y roles' },
+]
+
+const exportMenu: DropdownItem[] = [
+  { header: 'Descargar' },
+  { label: 'Resultado filtrado (XLSX)', icon: 'bar-chart' },
+  { label: 'Padrón completo (PDF)', icon: 'file-text' },
+]
+
+function notImplemented(what: string) {
+  toast.info(what, { description: 'Se habilitará al conectar el backend.', icon: 'info' })
+}
+</script>
+
+<template>
+  <div class="flex flex-col gap-6">
+    <UiPageHeader
+      title="Usuarios y roles"
+      description="Estudiantes, docentes y personal con acceso a SIGET, con su rol y estado de cuenta."
+      icon="users"
+      :breadcrumbs="crumbs"
+    >
+      <template #meta>
+        <UiBadge tone="primary" icon="calendar">Periodo {{ period }}</UiBadge>
+        <UiBadge tone="outline" icon="users">{{ rows.length }} usuarios</UiBadge>
+      </template>
+
+      <template #actions>
+        <UiDropdown align="end" :items="exportMenu" label="Exportar">
+          <template #trigger>
+            <UiButton variant="secondary" icon="download" icon-right="chevron-down">
+              Exportar
+            </UiButton>
+          </template>
+        </UiDropdown>
+
+        <UiButton icon="user-plus" @click="notImplemented('Invitación de usuario')">
+          Invitar usuario
+        </UiButton>
+      </template>
+    </UiPageHeader>
+
+    <!-- ── Indicadores ──────────────────────────────────── -->
+    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <UiStatCard
+        v-for="stat in stats"
+        :key="stat.label"
+        :label="stat.label"
+        :value="stat.value"
+        :icon="stat.icon"
+        :tone="stat.tone"
+        :hint="stat.hint"
+      />
+    </section>
+
+    <!-- ── Filtros ──────────────────────────────────────── -->
+    <UiCard padding="sm">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div class="lg:max-w-xs lg:flex-1">
+          <UiInput
+            v-model="search"
+            placeholder="Buscar por nombre, correo o código…"
+            icon="search"
+            size="sm"
+            clearable
+          />
+        </div>
+
+        <div class="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
+          <UiSelect v-model="status" :options="statusOptions" size="sm" icon="filter" />
+          <UiSelect v-model="area" :options="areaOptions" size="sm" icon="tag" />
+        </div>
+
+        <UiButton
+          v-if="hasFilters"
+          variant="ghost"
+          size="sm"
+          icon="x"
+          class="shrink-0"
+          @click="clearFilters"
+        >
+          Limpiar
+        </UiButton>
+      </div>
+    </UiCard>
+
+    <!-- ── Alcance ──────────────────────────────────────── -->
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <UiTabs v-model="scope" :items="tabs" variant="pills" size="sm" />
+
+      <p class="shrink-0 text-[12.5px] text-text-muted">
+        <span class="font-semibold tabular-nums text-text">{{ filtered.length }}</span>
+        usuario{{ filtered.length === 1 ? '' : 's' }} según los filtros
+      </p>
+    </div>
+
+    <!-- ── Selección múltiple ───────────────────────────── -->
+    <Transition name="fade">
+      <div
+        v-if="selected.length"
+        class="flex flex-wrap items-center gap-3 rounded-xl border border-accent/25 bg-accent-soft px-4 py-2.5"
+      >
+        <UiIcon name="list-checks" :size="16" class="text-accent-soft-fg" />
+        <p class="flex-1 text-[13px] font-medium text-accent-soft-fg">
+          {{ selected.length }} usuario{{ selected.length === 1 ? '' : 's' }} seleccionado{{
+            selected.length === 1 ? '' : 's'
+          }}
+        </p>
+
+        <UiButton size="xs" variant="secondary" icon="lock" @click="bulkDeactivate">
+          Desactivar
+        </UiButton>
+        <UiButton size="xs" variant="secondary" icon="download" @click="notImplemented('Exportación de la selección')">
+          Exportar
+        </UiButton>
+        <UiButton size="xs" variant="ghost" icon="x" @click="selected = []">
+          Quitar selección
+        </UiButton>
+      </div>
+    </Transition>
+
+    <!-- ── Tabla ────────────────────────────────────────── -->
+    <UiTable
+      v-model:selected="selected"
+      :columns="columns"
+      :rows="paged"
+      selectable
+      fixed
+      min-width="60rem"
+      @row-click="(row: UserRow) => notImplemented(`Perfil de ${row.name}`)"
+    >
+      <template #cell-name="{ row }">
+        <div class="flex items-center gap-2.5">
+          <UiAvatar :name="row.name" size="sm" />
+          <div class="min-w-0">
+            <p class="flex items-center gap-1.5 truncate text-[13px] font-medium text-text">
+              {{ row.name }}
+              <UiBadge v-if="row.name === currentUserName" tone="outline" size="sm">Tú</UiBadge>
+            </p>
+            <p class="truncate text-[11.5px] text-text-subtle">{{ row.email }}</p>
+          </div>
+        </div>
+      </template>
+
+      <template #cell-role="{ row }">
+        <div class="flex flex-wrap items-center gap-1">
+          <UiBadge :tone="roleMeta[row.role].tone" :icon="roleMeta[row.role].icon" size="sm">
+            {{ roleMeta[row.role].label }}
+          </UiBadge>
+          <UiTooltip
+            v-for="extra in row.secondaryRoles"
+            :key="extra"
+            :content="`También ${roleMeta[extra].label.toLowerCase()}`"
+          >
+            <UiBadge tone="outline" :icon="roleMeta[extra].icon" size="sm" class="size-5 justify-center px-0!" />
+          </UiTooltip>
+        </div>
+      </template>
+
+      <template #cell-area="{ row }">
+        <p class="truncate text-[12.5px] text-text-muted">{{ row.area }}</p>
+        <p v-if="row.code" class="font-mono text-[10.5px] text-text-subtle">{{ row.code }}</p>
+      </template>
+
+      <template #cell-status="{ row }">
+        <UiBadge :tone="statusMeta[row.status].tone" :icon="statusMeta[row.status].icon" size="sm">
+          {{ statusMeta[row.status].label }}
+        </UiBadge>
+      </template>
+
+      <template #cell-load="{ row }">
+        <div v-if="row.capacity" class="flex flex-col gap-1">
+          <UiProgress :value="row.load" :max="row.capacity" size="xs" :tone="loadTone(row)" />
+          <span class="text-[11px] tabular-nums text-text-muted">{{ row.load }} / {{ row.capacity }}</span>
+        </div>
+        <span v-else-if="row.role === 'estudiante'" class="text-[11.5px] text-text-muted">
+          1 expediente
+        </span>
+        <span v-else class="text-[11.5px] text-text-subtle">—</span>
+      </template>
+
+      <template #cell-lastAccess="{ row }">
+        <span
+          v-if="row.lastAccess"
+          class="text-[12px] text-text-muted"
+          :title="formatDateTime(row.lastAccess)"
+        >
+          {{ formatRelative(row.lastAccess) }}
+        </span>
+        <span v-else class="text-[11.5px] text-text-subtle">Sin acceso</span>
+      </template>
+
+      <template #cell-actions="{ row }">
+        <div class="flex items-center justify-end" @click.stop>
+          <UiDropdown align="end" :items="rowMenu(row)" label="Acciones de cuenta" @select="(item: DropdownItem) => onRowAction(row, item)">
+            <template #trigger>
+              <UiIconButton icon="more-vertical" label="Más acciones" size="sm" />
+            </template>
+          </UiDropdown>
+        </div>
+      </template>
+
+      <template #empty>
+        <UiEmptyState
+          icon="search"
+          title="Ningún usuario coincide"
+          description="Prueba con otros filtros o limpia la búsqueda."
+        >
+          <UiButton v-if="hasFilters" size="sm" variant="secondary" icon="x" @click="clearFilters">
+            Limpiar filtros
+          </UiButton>
+        </UiEmptyState>
+      </template>
+
+      <template #footer>
+        <UiPagination v-model="page" :total="filtered.length" :per-page="perPage" />
+      </template>
+    </UiTable>
+  </div>
+</template>
