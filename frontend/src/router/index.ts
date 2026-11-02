@@ -38,8 +38,8 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/jurado',
     name: 'panel-jurado',
-    component: () => import('@/views/PanelEnConstruccionView.vue'),
-    meta: { title: 'Panel jurado', role: 'jurado' },
+    component: () => import('@/views/PanelJuradoView.vue'),
+    meta: { title: 'Panel del jurado', role: 'jurado' },
   },
   {
     path: '/administrador',
