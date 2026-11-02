@@ -90,6 +90,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Mis estudiantes', role: 'docente' },
   },
   {
+    path: '/mis-estudiantes/:id',
+    name: 'estudiante-panel',
+    component: () => import('@/views/EstudiantePanelAsesorView.vue'),
+    meta: { title: 'Panel del estudiante', role: 'docente' },
+  },
+  {
     path: '/avances',
     name: 'avances',
     component: () => import('@/views/AvancesEstudianteView.vue'),
