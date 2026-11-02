@@ -51,7 +51,6 @@ const sectionsByRole: NavSection[] = [
       { label: 'Panel', icon: 'layout-dashboard' },
       { label: 'Tesis', icon: 'book-open', to: '/tesis', roles: ['docente', 'administrador'] },
       { label: 'Tesis asignadas', icon: 'book-open', to: '/tesis-asignadas', roles: ['jurado'] },
-      { label: 'Pendientes', icon: 'inbox', badge: 6 },
     ],
   },
   {
@@ -60,7 +59,6 @@ const sectionsByRole: NavSection[] = [
       { label: 'Mis estudiantes', icon: 'users', to: '/mis-estudiantes', roles: ['docente'] },
       { label: 'Mis tareas', icon: 'clipboard-list', to: '/tareas', roles: ['universitario'] },
       { label: 'Mis tutores', icon: 'users', to: '/tutores', roles: ['universitario'] },
-      { label: 'Avances', icon: 'list-checks', to: '/avances', roles: ['universitario'] },
       { label: 'Entregas', icon: 'clipboard-list', to: '/entregas', roles: ['docente'] },
       { label: 'Cronograma', icon: 'calendar', to: '/cronograma' },
       { label: 'Revisión', icon: 'inbox', to: '/revision', roles: ['docente'] },
@@ -77,20 +75,12 @@ const sectionsByRole: NavSection[] = [
     ],
   },
   {
-    title: 'Documentos',
-    links: [
-      { label: 'Archivos', icon: 'folder' },
-      { label: 'Constancias', icon: 'file-check' },
-    ],
-  },
-  {
     title: 'Administración',
     links: [
       { label: 'Usuarios y roles', icon: 'users', to: '/usuarios', roles: ['administrador'] },
       { label: 'Catálogos', icon: 'tag', roles: ['administrador'] },
       { label: 'Reportes', icon: 'bar-chart', roles: ['administrador'] },
       { label: 'Auditoría', icon: 'history', roles: ['administrador'] },
-      { label: 'Sistema de diseño', icon: 'sparkles', to: '/ui' },
     ],
   },
 ]
