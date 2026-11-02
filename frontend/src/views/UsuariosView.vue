@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 import {
   UiAvatar,
   UiBadge,
@@ -33,6 +34,7 @@ import {
 } from '@/ui'
 
 const toast = useToast()
+const auth = useAuthStore()
 const period = '2026-II'
 const currentUserName = 'Mg. José Alaniz Ramayo'
 
@@ -80,8 +82,8 @@ const seedRows: UserRow[] = [
     id: 'u-coord-01',
     name: currentUserName,
     email: 'jose.alaniz@siget.edu.pe',
-    role: 'coordinador',
-    secondaryRoles: ['asesor'],
+    role: 'administrador',
+    secondaryRoles: ['docente'],
     code: null,
     area: 'Coordinación de tesis',
     status: 'activo',
@@ -93,7 +95,7 @@ const seedRows: UserRow[] = [
     id: 'u-doc-01',
     name: 'Dr. Raúl Ticona Flores',
     email: 'raul.ticona@siget.edu.pe',
-    role: 'asesor',
+    role: 'docente',
     secondaryRoles: ['jurado'],
     code: null,
     area: 'Redes e infraestructura',
@@ -106,7 +108,7 @@ const seedRows: UserRow[] = [
     id: 'u-doc-02',
     name: 'Dr. Edwin Quispe Mamani',
     email: 'edwin.quispe@siget.edu.pe',
-    role: 'asesor',
+    role: 'docente',
     secondaryRoles: ['jurado'],
     code: null,
     area: 'Ingeniería de software',
@@ -119,7 +121,7 @@ const seedRows: UserRow[] = [
     id: 'u-doc-03',
     name: 'Dr. Hernán Cáceres Loayza',
     email: 'hernan.caceres@siget.edu.pe',
-    role: 'asesor',
+    role: 'docente',
     secondaryRoles: ['jurado'],
     code: null,
     area: 'Sistemas inteligentes',
@@ -132,7 +134,7 @@ const seedRows: UserRow[] = [
     id: 'u-doc-04',
     name: 'Mg. Carla Meneses Villar',
     email: 'carla.meneses@siget.edu.pe',
-    role: 'asesor',
+    role: 'docente',
     secondaryRoles: ['jurado'],
     code: null,
     area: 'Ciencia de datos',
@@ -145,7 +147,7 @@ const seedRows: UserRow[] = [
     id: 'u-doc-05',
     name: 'Mg. Sofía Ninaja Apaza',
     email: 'sofia.ninaja@siget.edu.pe',
-    role: 'asesor',
+    role: 'docente',
     secondaryRoles: ['jurado'],
     code: null,
     area: 'Gestión de TI',
@@ -158,7 +160,7 @@ const seedRows: UserRow[] = [
     id: 'u-doc-06',
     name: 'Mg. Lucía Paredes Rojas',
     email: 'lucia.paredes@siget.edu.pe',
-    role: 'asesor',
+    role: 'docente',
     secondaryRoles: ['jurado'],
     code: null,
     area: 'Ciberseguridad',
@@ -171,7 +173,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0188',
     name: 'Mariana Huanca Ccama',
     email: '2019-45120@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2019-45120',
     area: 'Ingeniería de software',
@@ -184,7 +186,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0191',
     name: 'Diego Mamani Peralta',
     email: '2019-45088@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2019-45088',
     area: 'Ciencia de datos',
@@ -197,7 +199,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0194',
     name: 'Rocío Condori Ayala',
     email: '2020-46011@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2020-46011',
     area: 'Ciberseguridad',
@@ -210,7 +212,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0197',
     name: 'Álvaro Pineda Luque',
     email: '2019-45203@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2019-45203',
     area: 'Redes e infraestructura',
@@ -223,7 +225,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0201',
     name: 'Brian Zapata Cutipa',
     email: '2018-44072@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2018-44072',
     area: 'Sistemas inteligentes',
@@ -236,7 +238,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0202',
     name: 'Nayeli Vargas Chambi',
     email: '2020-46255@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2020-46255',
     area: 'Gestión de TI',
@@ -249,7 +251,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0203',
     name: 'Óscar Benavides Calla',
     email: '2019-45311@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2019-45311',
     area: 'Sistemas inteligentes',
@@ -262,7 +264,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0185',
     name: 'Fiorella Núñez Tapia',
     email: '2020-46307@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2020-46307',
     area: 'Ingeniería de software',
@@ -275,7 +277,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0176',
     name: 'Jhonatan Arapa Yupanqui',
     email: '2018-44190@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2018-44190',
     area: 'Ciencia de datos',
@@ -288,7 +290,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0180',
     name: 'Ariana Flores Quenaya',
     email: '2020-46520@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2020-46520',
     area: 'Ingeniería de software',
@@ -301,7 +303,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0182',
     name: 'Luis Ccallo Mamani',
     email: '2019-45533@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2019-45533',
     area: 'Ciberseguridad',
@@ -314,7 +316,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0179',
     name: 'Camila Abarca Ruelas',
     email: '2018-44288@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2018-44288',
     area: 'Gestión de TI',
@@ -327,7 +329,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0190',
     name: 'Sebastián Rojas Inquilla',
     email: '2020-46618@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2020-46618',
     area: 'Sistemas inteligentes',
@@ -340,7 +342,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0163',
     name: 'Paola Choquehuanca Lipe',
     email: '2019-45640@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2019-45640',
     area: 'Ingeniería de software',
@@ -353,7 +355,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0171',
     name: 'Melisa Gutiérrez Pacho',
     email: '2020-46412@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2020-46412',
     area: 'Ciencia de datos',
@@ -366,7 +368,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0168',
     name: 'Renzo Salcedo Bustinza',
     email: '2019-45427@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2019-45427',
     area: 'Redes e infraestructura',
@@ -379,7 +381,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0155',
     name: 'Gabriel Aguilar Muñoz',
     email: '2018-44351@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2018-44351',
     area: 'Redes e infraestructura',
@@ -392,7 +394,7 @@ const seedRows: UserRow[] = [
     id: 'u-est-0142',
     name: 'Katherine Soto Rivera',
     email: '2020-46140@est.siget.edu.pe',
-    role: 'estudiante',
+    role: 'universitario',
     secondaryRoles: [],
     code: '2020-46140',
     area: 'Gestión de TI',
@@ -411,11 +413,10 @@ type Scope = 'todos' | UserRole
 
 const scopeMatchers: Record<Scope, (row: UserRow) => boolean> = {
   todos: () => true,
-  estudiante: (row) => row.role === 'estudiante',
-  asesor: (row) => row.role === 'asesor' || row.secondaryRoles.includes('asesor'),
+  universitario: (row) => row.role === 'universitario',
+  docente: (row) => row.role === 'docente' || row.secondaryRoles.includes('docente'),
   jurado: (row) => row.role === 'jurado' || row.secondaryRoles.includes('jurado'),
-  coordinador: (row) => row.role === 'coordinador' || row.secondaryRoles.includes('coordinador'),
-  administrador: (row) => row.role === 'administrador',
+  administrador: (row) => row.role === 'administrador' || row.secondaryRoles.includes('administrador'),
 }
 
 const scope = ref<Scope>('todos')
@@ -427,10 +428,9 @@ const tabs = computed<TabItem[]>(() =>
   (
     [
       ['todos', 'Todos', 'users'],
-      ['estudiante', 'Estudiantes', 'graduation-cap'],
-      ['asesor', 'Asesores', 'user-check'],
+      ['universitario', 'Universitarios', 'graduation-cap'],
+      ['docente', 'Docentes', 'user-check'],
       ['jurado', 'Jurado', 'scale'],
-      ['coordinador', 'Coordinación', 'clipboard-list'],
       ['administrador', 'Administración', 'shield-check'],
     ] as const
   ).map(([value, label, icon]) => ({
@@ -494,7 +494,7 @@ const stats = computed(() => {
   const total = rows.value.length
   const active = rows.value.filter((row) => row.status === 'activo').length
   const pending = rows.value.filter((row) => row.status === 'pendiente').length
-  const staff = rows.value.filter((row) => row.role !== 'estudiante')
+  const staff = rows.value.filter((row) => row.role !== 'universitario')
   const withoutQuota = staff.filter(
     (row) => row.capacity !== null && row.load >= row.capacity,
   ).length
@@ -523,12 +523,12 @@ const stats = computed(() => {
 
 const columns: TableColumn[] = [
   { key: 'name', label: 'Usuario' },
-  { key: 'role', label: 'Rol', width: '13rem' },
-  { key: 'area', label: 'Área / código', width: '13rem', hideOnMobile: true },
-  { key: 'status', label: 'Estado', width: '9rem' },
-  { key: 'load', label: 'Carga', width: '9rem', hideOnMobile: true },
-  { key: 'lastAccess', label: 'Último acceso', width: '9rem', align: 'right' },
-  { key: 'actions', label: '', width: '4rem', align: 'right' },
+  { key: 'role', label: 'Rol', width: '9.5rem' },
+  { key: 'area', label: 'Área / código', width: '11rem', hideOnMobile: true },
+  { key: 'status', label: 'Estado', width: '7.5rem' },
+  { key: 'load', label: 'Carga', width: '8rem', hideOnMobile: true },
+  { key: 'lastAccess', label: 'Último acceso', width: '8rem', align: 'right' },
+  { key: 'actions', label: '', width: '3.5rem', align: 'right' },
 ]
 
 const statusMeta: Record<AccountStatus, { label: string; tone: BadgeTone; icon: IconName }> = {
@@ -586,10 +586,10 @@ function bulkDeactivate() {
   selected.value = []
 }
 
-const crumbs: Crumb[] = [
-  { label: 'Panel', to: '/panel', icon: 'layout-dashboard' },
+const crumbs = computed<Crumb[]>(() => [
+  { label: 'Panel', to: `/${auth.user?.role ?? 'administrador'}`, icon: 'layout-dashboard' },
   { label: 'Usuarios y roles' },
-]
+])
 
 const exportMenu: DropdownItem[] = [
   { header: 'Descargar' },
@@ -716,7 +716,7 @@ function notImplemented(what: string) {
       :rows="paged"
       selectable
       fixed
-      min-width="60rem"
+      min-width="68rem"
       @row-click="(row: UserRow) => notImplemented(`Perfil de ${row.name}`)"
     >
       <template #cell-name="{ row }">
@@ -763,7 +763,7 @@ function notImplemented(what: string) {
           <UiProgress :value="row.load" :max="row.capacity" size="xs" :tone="loadTone(row)" />
           <span class="text-[11px] tabular-nums text-text-muted">{{ row.load }} / {{ row.capacity }}</span>
         </div>
-        <span v-else-if="row.role === 'estudiante'" class="text-[11.5px] text-text-muted">
+        <span v-else-if="row.role === 'universitario'" class="text-[11.5px] text-text-muted">
           1 expediente
         </span>
         <span v-else class="text-[11.5px] text-text-subtle">—</span>

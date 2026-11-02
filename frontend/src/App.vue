@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import { useRoute } from 'vue-router'
 import AppShell from '@/layouts/AppShell.vue'
 import { UiToaster } from '@/ui'
+
+const route = useRoute()
 </script>
 
 <template>
-  <AppShell>
+  <RouterView v-if="route.meta.public" />
+
+  <AppShell v-else>
     <RouterView v-slot="{ Component }">
       <Transition
         enter-active-class="transition-all duration-300 ease-[var(--ease-premium)]"

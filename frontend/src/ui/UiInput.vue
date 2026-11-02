@@ -78,7 +78,6 @@ const counterText = computed(() =>
         :placeholder="placeholder"
         :disabled="disabled"
         :readonly="readonly"
-        :required="required"
         :autocomplete="autocomplete"
         :max="max"
         :min="min"

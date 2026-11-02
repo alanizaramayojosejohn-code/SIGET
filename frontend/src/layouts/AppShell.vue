@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import {
   UiAvatar,
   UiBadge,
@@ -22,6 +24,8 @@ interface NavLink {
   icon: IconName
   to?: string
   badge?: number
+  /** Si se indica, el enlace solo aparece para estos roles. */
+  roles?: UserRole[]
 }
 
 interface NavSection {
@@ -29,46 +33,41 @@ interface NavSection {
   links: NavLink[]
 }
 
-const props = withDefaults(
-  defineProps<{
-    userName?: string
-    userRole?: UserRole
-    userEmail?: string
-  }>(),
-  {
-    userName: 'José Alaniz Ramayo',
-    userRole: 'coordinador',
-    userEmail: 'coordinacion@siget.edu.pe',
-  },
-)
+const router = useRouter()
+const auth = useAuthStore()
+
+const userName = computed(() => auth.user?.name ?? '')
+const userRole = computed(() => auth.user?.role ?? 'administrador')
+const userEmail = computed(() => auth.user?.email ?? '')
 
 const collapsed = ref(false)
 const mobileOpen = ref(false)
 const search = ref('')
 
-const sections: NavSection[] = [
+const sectionsByRole: NavSection[] = [
   {
     title: 'Principal',
     links: [
-      { label: 'Panel', icon: 'layout-dashboard', to: '/panel' },
-      { label: 'Tesis', icon: 'book-open', to: '/tesis' },
+      { label: 'Panel', icon: 'layout-dashboard' },
+      { label: 'Tesis', icon: 'book-open', to: '/tesis', roles: ['docente', 'jurado', 'administrador'] },
       { label: 'Pendientes', icon: 'inbox', badge: 6 },
     ],
   },
   {
     title: 'Seguimiento',
     links: [
-      { label: 'Avances', icon: 'list-checks' },
-      { label: 'Cronograma', icon: 'calendar' },
-      { label: 'Observaciones', icon: 'message-square', badge: 3 },
+      { label: 'Avances', icon: 'list-checks', to: '/avances', roles: ['universitario'] },
+      { label: 'Entregas', icon: 'clipboard-list', to: '/entregas', roles: ['docente'] },
+      { label: 'Cronograma', icon: 'calendar', to: '/cronograma' },
+      { label: 'Observaciones', icon: 'message-square', to: '/observaciones', roles: ['docente'] },
     ],
   },
   {
     title: 'Jurado',
     links: [
-      { label: 'Designaciones', icon: 'scale' },
-      { label: 'Sustentaciones', icon: 'calendar-check' },
-      { label: 'Actas', icon: 'award' },
+      { label: 'Designaciones', icon: 'scale', to: '/designaciones', roles: ['docente', 'jurado', 'administrador'] },
+      { label: 'Sustentaciones', icon: 'calendar-check', roles: ['docente', 'jurado', 'administrador'] },
+      { label: 'Actas', icon: 'award', roles: ['docente', 'jurado', 'administrador'] },
     ],
   },
   {
@@ -81,16 +80,27 @@ const sections: NavSection[] = [
   {
     title: 'Administración',
     links: [
-      { label: 'Usuarios y roles', icon: 'users', to: '/usuarios' },
-      { label: 'Catálogos', icon: 'tag' },
-      { label: 'Reportes', icon: 'bar-chart' },
-      { label: 'Auditoría', icon: 'history' },
+      { label: 'Usuarios y roles', icon: 'users', to: '/usuarios', roles: ['administrador'] },
+      { label: 'Catálogos', icon: 'tag', roles: ['administrador'] },
+      { label: 'Reportes', icon: 'bar-chart', roles: ['administrador'] },
+      { label: 'Auditoría', icon: 'history', roles: ['administrador'] },
       { label: 'Sistema de diseño', icon: 'sparkles', to: '/ui' },
     ],
   },
 ]
 
-const role = computed(() => roleMeta[props.userRole])
+const sections = computed<NavSection[]>(() =>
+  sectionsByRole
+    .map((section) => ({
+      ...section,
+      links: section.links
+        .filter((link) => !link.roles || link.roles.includes(userRole.value))
+        .map((link) => (link.label === 'Panel' ? { ...link, to: `/${userRole.value}` } : link)),
+    }))
+    .filter((section) => section.links.length > 0),
+)
+
+const role = computed(() => roleMeta[userRole.value])
 
 const userMenu: DropdownItem[] = [
   { header: 'Sesión' },
@@ -98,8 +108,15 @@ const userMenu: DropdownItem[] = [
   { label: 'Preferencias', icon: 'settings' },
   { label: 'Cambiar de rol', icon: 'chevrons-up-down' },
   { divider: true },
-  { label: 'Cerrar sesión', icon: 'log-out', danger: true },
+  { label: 'Cerrar sesión', icon: 'log-out', danger: true, value: 'logout' },
 ]
+
+function onUserMenuSelect(item: DropdownItem) {
+  if (item.value === 'logout') {
+    auth.logout()
+    router.push('/login')
+  }
+}
 
 const notifications = [
   {
@@ -332,7 +349,7 @@ const notifications = [
 
           <span class="mx-1 h-6 w-px bg-border" />
 
-          <UiDropdown align="end" :items="userMenu" label="Cuenta">
+          <UiDropdown align="end" :items="userMenu" label="Cuenta" @select="onUserMenuSelect">
             <template #trigger>
               <button
                 type="button"

@@ -51,7 +51,6 @@ const sizes = {
         :id="selectId"
         v-model="model"
         :disabled="disabled"
-        :required="required"
         :aria-invalid="Boolean(error) || undefined"
         :class="
           cn(

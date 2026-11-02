@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 import {
   UiAvatar,
   UiBadge,
@@ -32,6 +33,7 @@ import {
 } from '@/ui'
 
 const toast = useToast()
+const auth = useAuthStore()
 const period = '2026-II'
 
 /** ISO desplazado en días respecto a ahora. */
@@ -458,10 +460,10 @@ const rowMenu: DropdownItem[] = [
   { label: 'Archivar', icon: 'archive', danger: true },
 ]
 
-const crumbs: Crumb[] = [
-  { label: 'Panel', to: '/panel', icon: 'layout-dashboard' },
+const crumbs = computed<Crumb[]>(() => [
+  { label: 'Panel', to: `/${auth.user?.role ?? 'administrador'}`, icon: 'layout-dashboard' },
   { label: 'Tesis' },
-]
+])
 
 const exportMenu: DropdownItem[] = [
   { header: 'Descargar' },

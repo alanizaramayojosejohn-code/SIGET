@@ -1,21 +1,87 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import type { UserRole } from '@/ui'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    title?: string
+    /** No requiere sesión iniciada; oculta el AppShell (sidebar/header). */
+    public?: boolean
+    /** Panel propio de este rol: solo accesible si coincide con el rol de la sesión. */
+    role?: UserRole
+  }
+}
 
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
-    redirect: '/panel',
+    redirect: '/login',
   },
   {
-    path: '/panel',
-    name: 'panel',
-    component: () => import('@/views/PanelView.vue'),
-    meta: { title: 'Panel' },
+    path: '/login',
+    name: 'login',
+    component: () => import('@/views/LoginView.vue'),
+    meta: { title: 'Iniciar sesión', public: true },
+  },
+  {
+    path: '/universitario',
+    name: 'panel-universitario',
+    component: () => import('@/views/PanelEstudianteView.vue'),
+    meta: { title: 'Mi tesis', role: 'universitario' },
+  },
+  {
+    path: '/docente',
+    name: 'panel-docente',
+    component: () => import('@/views/PanelEnConstruccionView.vue'),
+    meta: { title: 'Panel docente', role: 'docente' },
+  },
+  {
+    path: '/jurado',
+    name: 'panel-jurado',
+    component: () => import('@/views/PanelEnConstruccionView.vue'),
+    meta: { title: 'Panel jurado', role: 'jurado' },
+  },
+  {
+    path: '/administrador',
+    name: 'panel-administrador',
+    component: () => import('@/views/PanelAdministradorView.vue'),
+    meta: { title: 'Panel', role: 'administrador' },
   },
   {
     path: '/tesis',
     name: 'tesis',
     component: () => import('@/views/TesisListView.vue'),
     meta: { title: 'Tesis' },
+  },
+  {
+    path: '/designaciones',
+    name: 'designaciones',
+    component: () => import('@/views/DesignacionesView.vue'),
+    meta: { title: 'Designaciones' },
+  },
+  {
+    path: '/cronograma',
+    name: 'cronograma',
+    component: () => import('@/views/CronogramaView.vue'),
+    meta: { title: 'Cronograma' },
+  },
+  {
+    path: '/avances',
+    name: 'avances',
+    component: () => import('@/views/AvancesEstudianteView.vue'),
+    meta: { title: 'Mis avances', role: 'universitario' },
+  },
+  {
+    path: '/entregas',
+    name: 'entregas',
+    component: () => import('@/views/EntregasView.vue'),
+    meta: { title: 'Entregas', role: 'docente' },
+  },
+  {
+    path: '/observaciones',
+    name: 'observaciones',
+    component: () => import('@/views/ObservacionesView.vue'),
+    meta: { title: 'Observaciones', role: 'docente' },
   },
   {
     path: '/usuarios',
@@ -37,8 +103,24 @@ export const router = createRouter({
   scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
 })
 
+router.beforeEach((to) => {
+  const auth = useAuthStore()
+
+  if (to.meta.public) {
+    if (auth.isAuthenticated && to.name === 'login') return { path: `/${auth.user!.role}` }
+    return true
+  }
+
+  if (!auth.isAuthenticated) return { path: '/login' }
+
+  // El panel de cada rol solo es visible para la sesión de ese mismo rol.
+  if (to.meta.role && to.meta.role !== auth.user!.role) return { path: `/${auth.user!.role}` }
+
+  return true
+})
+
 router.afterEach((to) => {
-  const title = to.meta.title as string | undefined
+  const title = to.meta.title
   document.title = title ? `${title} · SIGET` : 'SIGET · Sistema de Gestión de Tesis'
 })
 

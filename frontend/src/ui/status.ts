@@ -97,7 +97,7 @@ export const thesisFlow: ThesisStatus[] = [
 ]
 
 /** Roles del sistema. */
-export type UserRole = 'estudiante' | 'asesor' | 'jurado' | 'coordinador' | 'administrador'
+export type UserRole = 'universitario' | 'docente' | 'jurado' | 'administrador'
 
 export interface RoleMeta {
   label: string
@@ -106,9 +106,8 @@ export interface RoleMeta {
 }
 
 export const roleMeta: Record<UserRole, RoleMeta> = {
-  estudiante: { label: 'Estudiante', tone: 'accent', icon: 'graduation-cap' },
-  asesor: { label: 'Asesor', tone: 'primary', icon: 'user-check' },
+  universitario: { label: 'Universitario', tone: 'accent', icon: 'graduation-cap' },
+  docente: { label: 'Docente', tone: 'primary', icon: 'user-check' },
   jurado: { label: 'Jurado', tone: 'violet', icon: 'scale' },
-  coordinador: { label: 'Coordinador', tone: 'teal', icon: 'clipboard-list' },
   administrador: { label: 'Administrador', tone: 'danger', icon: 'shield-check' },
 }

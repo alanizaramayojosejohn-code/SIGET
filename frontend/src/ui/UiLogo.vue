@@ -3,7 +3,7 @@ import { cn } from './utils'
 
 withDefaults(
   defineProps<{
-    /** `full` muestra escudo + nombre; `mark` solo el escudo */
+    /** `full` muestra escudos + nombre; `mark` solo los escudos */
     variant?: 'full' | 'mark'
     size?: 'sm' | 'md' | 'lg'
     /** Fuerza texto claro (cabeceras sobre fondo de marca) */
@@ -12,7 +12,7 @@ withDefaults(
   { variant: 'full', size: 'md' },
 )
 
-const marks = { sm: 'size-8', md: 'size-10', lg: 'size-14' }
+const marks = { sm: 'size-6.5', md: 'size-8', lg: 'size-11' }
 const titles = { sm: 'text-sm', md: 'text-base', lg: 'text-xl' }
 const subs = { sm: 'text-[9.5px]', md: 'text-[10.5px]', lg: 'text-xs' }
 </script>
@@ -22,16 +22,40 @@ const subs = { sm: 'text-[9.5px]', md: 'text-[10.5px]', lg: 'text-xs' }
     <span
       :class="
         cn(
-          'grid shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-1 shadow-xs ring-1 ring-border dark:bg-white/92',
-          marks[size],
+          'inline-flex shrink-0 items-center',
+          variant === 'mark' ? 'flex-col -space-y-1.5' : 'gap-1',
         )
       "
     >
-      <img
-        src="/LOGO_SIS.webp"
-        alt="Escuela Profesional de Ingeniería de Sistemas"
-        class="h-full w-full object-contain"
-      />
+      <span
+        :class="
+          cn(
+            'grid place-items-center overflow-hidden rounded-lg bg-white p-1 shadow-xs ring-2 ring-navy-600 dark:bg-white/92',
+            variant === 'mark' && 'relative z-10',
+            marks[size],
+          )
+        "
+      >
+        <img
+          src="/LOGO_SIS.webp"
+          alt="Escuela Profesional de Ingeniería de Sistemas"
+          class="h-full w-full object-contain"
+        />
+      </span>
+      <span
+        :class="
+          cn(
+            'grid place-items-center overflow-hidden rounded-lg bg-white p-1 shadow-xs ring-2 ring-crimson-600 dark:bg-white/92',
+            marks[size],
+          )
+        "
+      >
+        <img
+          src="/LOGO_INF.webp"
+          alt="Escuela Profesional de Ingeniería Informática"
+          class="h-full w-full object-contain"
+        />
+      </span>
     </span>
 
     <span v-if="variant === 'full'" class="flex min-w-0 flex-col leading-none">

@@ -47,7 +47,6 @@ const counterText = computed(() =>
       :placeholder="placeholder"
       :disabled="disabled"
       :readonly="readonly"
-      :required="required"
       :maxlength="maxlength"
       :aria-invalid="Boolean(error) || undefined"
       :class="
