@@ -226,6 +226,88 @@ export const useAsesorStore = defineStore('asesor', () => {
       .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime()),
   )
 
+  // ── Entregas del asesor (crear · editar · eliminar) ──────────
+
+  type DatosMaestra = Omit<Maestra, 'id'>
+
+  function instanciar(m: Maestra, estudianteId: string) {
+    const tarea: Tarea = {
+      id: `${estudianteId}-${m.id}`,
+      tutorId: ASESOR_TUTOR_ID,
+      maestraId: m.id,
+      titulo: m.titulo,
+      descripcion: m.descripcion,
+      limite: m.limite,
+      estado: 'pendiente',
+      entregas: [],
+    }
+    if (estudianteId === ESTUDIANTE_VINCULADO) {
+      est.tareas.push(tarea)
+      est.eventos.push({
+        id: `ev-${tarea.id}`,
+        titulo: `Entrega: ${m.titulo}`,
+        detalle: 'Mg. Carla Meneses',
+        at: m.limite,
+        tipo: 'entrega',
+      })
+    } else {
+      tareasLocales.value.push({ ...tarea, estudianteId })
+    }
+  }
+
+  function quitarInstancia(maestraId: string, estudianteId: string) {
+    if (estudianteId === ESTUDIANTE_VINCULADO) {
+      const t = est.tareas.find((x) => x.maestraId === maestraId)
+      est.tareas = est.tareas.filter((x) => x.maestraId !== maestraId)
+      if (t) est.eventos = est.eventos.filter((e) => e.id !== `ev-${t.id}`)
+    } else {
+      tareasLocales.value = tareasLocales.value.filter(
+        (x) => !(x.maestraId === maestraId && x.estudianteId === estudianteId),
+      )
+    }
+  }
+
+  function crearMaestra(datos: DatosMaestra) {
+    const m: Maestra = { ...datos, id: `m-${Date.now()}` }
+    maestras.value.unshift(m)
+    m.estudianteIds.forEach((id) => instanciar(m, id))
+    return m
+  }
+
+  function editarMaestra(id: string, datos: DatosMaestra) {
+    const m = maestras.value.find((x) => x.id === id)
+    if (!m) return
+    const anteriores = m.estudianteIds
+    Object.assign(m, datos)
+
+    anteriores.filter((e) => !datos.estudianteIds.includes(e)).forEach((e) => quitarInstancia(id, e))
+    datos.estudianteIds.filter((e) => !anteriores.includes(e)).forEach((e) => instanciar(m, e))
+
+    // Las tareas que se conservan reciben los nuevos datos.
+    for (const { tarea } of asignaciones.value.filter((a) => a.tarea.maestraId === id)) {
+      tarea.titulo = datos.titulo
+      tarea.descripcion = datos.descripcion
+      tarea.limite = datos.limite
+    }
+    const evento = est.eventos.find((e) => e.id === `ev-${ESTUDIANTE_VINCULADO}-${id}`)
+    if (evento) {
+      evento.titulo = `Entrega: ${datos.titulo}`
+      evento.at = datos.limite
+    }
+  }
+
+  function eliminarMaestra(id: string) {
+    const m = maestras.value.find((x) => x.id === id)
+    if (!m) return
+    m.estudianteIds.forEach((e) => quitarInstancia(id, e))
+    maestras.value = maestras.value.filter((x) => x.id !== id)
+  }
+
+  /** Cuántos estudiantes ya entregaron esta entrega maestra. */
+  function entregadosDe(id: string) {
+    return asignaciones.value.filter((a) => a.tarea.maestraId === id && a.tarea.entregas.length > 0).length
+  }
+
   return {
     estudiantes,
     maestras,
@@ -241,5 +323,9 @@ export const useAsesorStore = defineStore('asesor', () => {
     avanceDe,
     porRevisarDe,
     proximosEventos,
+    crearMaestra,
+    editarMaestra,
+    eliminarMaestra,
+    entregadosDe,
   }
 })
