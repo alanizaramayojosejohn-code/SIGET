@@ -247,6 +247,34 @@ export const useJuradoStore = defineStore('jurado', () => {
     }
   }
 
+  // ── Actas ────────────────────────────────────────────────────
+
+  /** Nota final del acta: promedio de los miembros; null hasta que todos hayan calificado. */
+  function notaActa(s: Sustentacion): number | null {
+    if (s.acta.yo === null) return null
+    const notas = [s.acta.yo, ...Object.values(s.acta.otros)]
+    if (notas.length < s.colegas.length + 1) return null
+    return Math.round((notas.reduce((a, b) => a + b, 0) / notas.length) * 10) / 10
+  }
+
+  function ponerNotaActa(id: string, valor: number | null) {
+    const s = sustentaciones.value.find((x) => x.id === id)
+    if (!s || s.cerrada) return
+    s.acta.yo = valor === null ? null : Math.min(20, Math.max(0, valor))
+  }
+
+  function cerrarActa(id: string) {
+    const s = sustentaciones.value.find((x) => x.id === id)
+    if (!s || s.cerrada || notaActa(s) === null) return
+    s.cerrada = true
+  }
+
+  const actas = computed(() =>
+    sustentaciones.value
+      .filter((s) => s.estado === 'realizada')
+      .sort((a, b) => Number(a.cerrada) - Number(b.cerrada) || new Date(b.at).getTime() - new Date(a.at).getTime()),
+  )
+
   return {
     tesis,
     evaluaciones,
@@ -265,5 +293,9 @@ export const useJuradoStore = defineStore('jurado', () => {
     quitarObservacion,
     evaluacionCompleta,
     dictaminar,
+    notaActa,
+    ponerNotaActa,
+    cerrarActa,
+    actas,
   }
 })
