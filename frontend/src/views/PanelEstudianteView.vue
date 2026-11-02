@@ -122,6 +122,12 @@ const timeFmt = (iso: string) =>
           title="Todo al día"
           description="No tienes entregas pendientes por ahora."
         />
+
+        <template #footer>
+          <UiButton variant="secondary" size="sm" icon="clipboard-list" to="/tareas" class="max-sm:w-full">
+            Ver todas mis tareas
+          </UiButton>
+        </template>
       </UiCard>
 
       <!-- ── Próximos eventos ───────────────────────────── -->
