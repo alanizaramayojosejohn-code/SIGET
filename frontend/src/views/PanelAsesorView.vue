@@ -8,6 +8,7 @@ import {
   UiAlert,
   UiAvatar,
   UiBadge,
+  UiButton,
   UiCard,
   UiEmptyState,
   UiIcon,
@@ -125,6 +126,12 @@ const timeFmt = (iso: string) =>
           <UiProgress :value="store.avanceDe(e.id)" size="xs" tone="accent" show-value />
         </li>
       </ul>
+
+      <template #footer>
+        <UiButton variant="secondary" size="sm" icon="users" to="/mis-estudiantes" class="max-sm:w-full">
+          Ver todos
+        </UiButton>
+      </template>
     </UiCard>
   </div>
 </template>
