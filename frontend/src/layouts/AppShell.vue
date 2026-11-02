@@ -56,6 +56,7 @@ const sectionsByRole: NavSection[] = [
   {
     title: 'Seguimiento',
     links: [
+      { label: 'Mis tareas', icon: 'clipboard-list', to: '/tareas', roles: ['universitario'] },
       { label: 'Avances', icon: 'list-checks', to: '/avances', roles: ['universitario'] },
       { label: 'Entregas', icon: 'clipboard-list', to: '/entregas', roles: ['docente'] },
       { label: 'Cronograma', icon: 'calendar', to: '/cronograma' },

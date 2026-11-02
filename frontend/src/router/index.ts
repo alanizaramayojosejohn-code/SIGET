@@ -66,6 +66,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Cronograma' },
   },
   {
+    path: '/tareas',
+    name: 'tareas',
+    component: () => import('@/views/TareasEstudianteView.vue'),
+    meta: { title: 'Mis tareas', role: 'universitario' },
+  },
+  {
     path: '/avances',
     name: 'avances',
     component: () => import('@/views/AvancesEstudianteView.vue'),
