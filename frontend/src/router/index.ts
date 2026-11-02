@@ -32,8 +32,8 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/docente',
     name: 'panel-docente',
-    component: () => import('@/views/PanelEnConstruccionView.vue'),
-    meta: { title: 'Panel docente', role: 'docente' },
+    component: () => import('@/views/PanelAsesorView.vue'),
+    meta: { title: 'Panel del asesor', role: 'docente' },
   },
   {
     path: '/jurado',
