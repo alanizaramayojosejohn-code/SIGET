@@ -62,7 +62,7 @@ const sectionsByRole: NavSection[] = [
       { label: 'Avances', icon: 'list-checks', to: '/avances', roles: ['universitario'] },
       { label: 'Entregas', icon: 'clipboard-list', to: '/entregas', roles: ['docente'] },
       { label: 'Cronograma', icon: 'calendar', to: '/cronograma' },
-      { label: 'Observaciones', icon: 'message-square', to: '/observaciones', roles: ['docente'] },
+      { label: 'Revisión', icon: 'inbox', to: '/revision', roles: ['docente'] },
     ],
   },
   {

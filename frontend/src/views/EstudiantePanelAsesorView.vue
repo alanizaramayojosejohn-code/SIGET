@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { useAsesorStore } from '@/stores/asesor'
+import RevisionModal from '@/components/RevisionModal.vue'
+import { useAsesorStore, type Asignacion } from '@/stores/asesor'
 import { tareaEstadoMeta } from '@/stores/estudiante'
 import {
   UiAvatar,
@@ -54,6 +55,14 @@ const tabs = computed<TabItem[]>(() => [
   { value: 'observaciones', label: 'Observ.', count: observaciones.value.length },
 ])
 
+const abierto = ref(false)
+const objetivo = ref<Asignacion | null>(null)
+
+function revisar(a: Asignacion) {
+  objetivo.value = a
+  abierto.value = true
+}
+
 function vencida(estado: string, limite: string) {
   return (estado === 'pendiente' || estado === 'observado') && new Date(limite).getTime() < Date.now()
 }
@@ -94,24 +103,27 @@ function vencida(estado: string, limite: string) {
 
     <!-- ── Entregas ─────────────────────────────────────── -->
     <ul v-if="seccion === 'entregas'" class="flex flex-col gap-3">
-      <li v-for="{ tarea } in asignaciones" :key="tarea.id">
+      <li v-for="a in asignaciones" :key="a.tarea.id">
         <UiCard>
           <div class="flex items-start justify-between gap-2">
-            <h2 class="min-w-0 text-[15px] font-semibold text-text">{{ tarea.titulo }}</h2>
-            <UiBadge :tone="tareaEstadoMeta[tarea.estado].tone" :icon="tareaEstadoMeta[tarea.estado].icon" size="sm" class="shrink-0">
-              {{ tareaEstadoMeta[tarea.estado].label }}
+            <h2 class="min-w-0 text-[15px] font-semibold text-text">{{ a.tarea.titulo }}</h2>
+            <UiBadge :tone="tareaEstadoMeta[a.tarea.estado].tone" :icon="tareaEstadoMeta[a.tarea.estado].icon" size="sm" class="shrink-0">
+              {{ tareaEstadoMeta[a.tarea.estado].label }}
             </UiBadge>
           </div>
           <p
-            :class="cn('mt-3 flex items-center gap-2 text-[12.5px]', vencida(tarea.estado, tarea.limite) ? 'text-danger' : 'text-text-subtle')"
+            :class="cn('mt-3 flex items-center gap-2 text-[12.5px]', vencida(a.tarea.estado, a.tarea.limite) ? 'text-danger' : 'text-text-subtle')"
           >
             <UiIcon name="clock" :size="14" />
-            {{ vencida(tarea.estado, tarea.limite) ? 'Venció' : 'Límite' }} {{ formatDate(tarea.limite) }}
+            {{ vencida(a.tarea.estado, a.tarea.limite) ? 'Venció' : 'Límite' }} {{ formatDate(a.tarea.limite) }}
           </p>
-          <p v-if="store.ultimaEntrega(tarea)" class="mt-1.5 flex items-center gap-2 text-[12.5px] text-text-muted">
+          <p v-if="store.ultimaEntrega(a.tarea)" class="mt-1.5 flex items-center gap-2 text-[12.5px] text-text-muted">
             <UiIcon name="paperclip" :size="14" />
-            <span class="truncate">{{ store.ultimaEntrega(tarea).archivo }}</span>
+            <span class="truncate">{{ store.ultimaEntrega(a.tarea).archivo }}</span>
           </p>
+          <template v-if="a.tarea.estado === 'entregado'" #footer>
+            <UiButton size="sm" icon="file-check" class="max-sm:w-full" @click="revisar(a)">Revisar</UiButton>
+          </template>
         </UiCard>
       </li>
       <UiEmptyState v-if="!asignaciones.length" bordered icon="clipboard-list" title="Sin entregas asignadas" />
@@ -158,5 +170,7 @@ function vencida(estado: string, limite: string) {
       </div>
       <UiEmptyState v-if="!observaciones.length" bordered icon="check-circle" title="Sin observaciones registradas" />
     </div>
+
+    <RevisionModal v-model:open="abierto" :asignacion="objetivo" />
   </div>
 </template>

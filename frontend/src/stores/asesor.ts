@@ -308,6 +308,33 @@ export const useAsesorStore = defineStore('asesor', () => {
     return asignaciones.value.filter((a) => a.tarea.maestraId === id && a.tarea.entregas.length > 0).length
   }
 
+  // ── Revisión de entregas ─────────────────────────────────────
+
+  function aprobar(a: Asignacion) {
+    a.tarea.estado = 'aprobado'
+  }
+
+  function observar(a: Asignacion, detalle: string) {
+    a.tarea.estado = 'observado'
+    const obs: Observacion = {
+      id: `o-${Date.now()}`,
+      tareaId: a.tarea.id,
+      tutorId: ASESOR_TUTOR_ID,
+      detalle,
+      at: new Date().toISOString(),
+      resuelta: false,
+    }
+    if (a.estudianteId === ESTUDIANTE_VINCULADO) est.observaciones.unshift(obs)
+    else observacionesLocales.value.unshift(obs)
+  }
+
+  /** Entregas ya revisadas (aprobadas u observadas), la más reciente primero. */
+  const revisadas = computed(() =>
+    asignaciones.value
+      .filter((a) => (a.tarea.estado === 'aprobado' || a.tarea.estado === 'observado') && a.tarea.entregas.length)
+      .sort((a, b) => new Date(ultimaEntrega(b.tarea).at).getTime() - new Date(ultimaEntrega(a.tarea).at).getTime()),
+  )
+
   return {
     estudiantes,
     maestras,
@@ -327,5 +354,8 @@ export const useAsesorStore = defineStore('asesor', () => {
     editarMaestra,
     eliminarMaestra,
     entregadosDe,
+    aprobar,
+    observar,
+    revisadas,
   }
 })
