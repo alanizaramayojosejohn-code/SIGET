@@ -49,7 +49,8 @@ const sectionsByRole: NavSection[] = [
     title: 'Principal',
     links: [
       { label: 'Panel', icon: 'layout-dashboard' },
-      { label: 'Tesis', icon: 'book-open', to: '/tesis', roles: ['docente', 'jurado', 'administrador'] },
+      { label: 'Tesis', icon: 'book-open', to: '/tesis', roles: ['docente', 'administrador'] },
+      { label: 'Tesis asignadas', icon: 'book-open', to: '/tesis-asignadas', roles: ['jurado'] },
       { label: 'Pendientes', icon: 'inbox', badge: 6 },
     ],
   },
