@@ -1,0 +1,187 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { criterios, dictamenMeta, useJuradoStore, type Dictamen } from '@/stores/jurado'
+import {
+  UiAlert,
+  UiBadge,
+  UiButton,
+  UiCard,
+  UiEmptyState,
+  UiIcon,
+  UiInput,
+  UiPageHeader,
+  UiRadioGroup,
+  UiTextarea,
+  formatDate,
+  formatRelative,
+  useToast,
+  type Crumb,
+  type RadioOption,
+} from '@/ui'
+
+const route = useRoute()
+const store = useJuradoStore()
+const toast = useToast()
+
+const tesis = computed(() => store.tesisPorId(String(route.params.id)))
+const ev = computed(() => (tesis.value ? store.evaluaciones[tesis.value.id] : undefined))
+const cerrada = computed(() => Boolean(ev.value?.dictamen))
+const nota = computed(() => (tesis.value ? store.notaDe(tesis.value.id) : null))
+const completa = computed(() => (tesis.value ? store.evaluacionCompleta(tesis.value.id) : false))
+
+const crumbs = computed<Crumb[]>(() => [
+  { label: 'Tesis asignadas', to: '/tesis-asignadas', icon: 'book-open' },
+  { label: tesis.value?.codigo ?? 'Evaluación' },
+])
+
+function onNota(criterioId: string, raw: string | number | null) {
+  if (!tesis.value) return
+  const texto = String(raw ?? "").trim()
+  store.ponerNota(tesis.value.id, criterioId, texto === '' || Number.isNaN(Number(texto)) ? null : Number(texto))
+}
+
+// ── Observaciones ────────────────────────────────────────────
+
+const nuevaObs = ref('')
+
+function agregar() {
+  if (!tesis.value || !nuevaObs.value.trim()) return
+  store.agregarObservacion(tesis.value.id, nuevaObs.value)
+  nuevaObs.value = ''
+}
+
+// ── Dictamen ─────────────────────────────────────────────────
+
+const dictamen = ref<Dictamen | null>(null)
+
+const opciones: RadioOption[] = (Object.keys(dictamenMeta) as Dictamen[]).map((k) => ({
+  value: k,
+  label: dictamenMeta[k].label,
+  icon: dictamenMeta[k].icon,
+}))
+
+const aprobadoConNotaBaja = computed(
+  () => dictamen.value === 'aprobado' && nota.value !== null && nota.value < store.NOTA_APROBATORIA,
+)
+const puedeEmitir = computed(() => completa.value && dictamen.value && !aprobadoConNotaBaja.value)
+
+function emitir() {
+  if (!tesis.value || !dictamen.value || !puedeEmitir.value) return
+  store.dictaminar(tesis.value.id, dictamen.value)
+  toast.success('Dictamen emitido', { description: dictamenMeta[dictamen.value].label, icon: 'check-circle' })
+}
+
+function descargar() {
+  toast.info('Descarga', { description: 'Se habilitará al conectar el backend.', icon: 'info' })
+}
+</script>
+
+<template>
+  <UiEmptyState
+    v-if="!tesis || !ev"
+    bordered
+    icon="book-open"
+    title="Tesis no encontrada"
+    description="Vuelve a la lista para elegir una de tus tesis."
+  >
+    <UiButton to="/tesis-asignadas" variant="secondary" icon="arrow-left">Tesis asignadas</UiButton>
+  </UiEmptyState>
+
+  <div v-else class="flex flex-col gap-5 sm:gap-6">
+    <UiPageHeader :title="tesis.estudiante" :description="tesis.titulo" icon="file-check" :breadcrumbs="crumbs">
+      <template #meta>
+        <UiBadge v-if="ev.dictamen" :tone="dictamenMeta[ev.dictamen].tone" :icon="dictamenMeta[ev.dictamen].icon">
+          {{ dictamenMeta[ev.dictamen].label }}
+        </UiBadge>
+        <UiBadge tone="outline" icon="user-check">Asesor: {{ tesis.asesor }}</UiBadge>
+      </template>
+    </UiPageHeader>
+
+    <UiCard title="Informe" icon="file-text">
+      <div class="flex items-center gap-3">
+        <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-3 text-text-muted">
+          <UiIcon name="file-text" :size="17" />
+        </span>
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-[13.5px] font-medium text-text">{{ tesis.informe.archivo }}</p>
+          <p class="text-[12px] text-text-subtle">
+            Versión {{ tesis.informe.version }} · {{ formatDate(tesis.informe.at) }}
+          </p>
+        </div>
+        <UiButton variant="secondary" size="sm" icon="download" @click="descargar">Descargar</UiButton>
+      </div>
+    </UiCard>
+
+    <!-- ── Rúbrica ──────────────────────────────────────── -->
+    <UiCard title="Rúbrica" description="Califica cada criterio de 0 a 20." icon="list-checks">
+      <ul class="flex flex-col gap-3">
+        <li
+          v-for="c in criterios"
+          :key="c.id"
+          class="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 p-3"
+        >
+          <div class="min-w-0">
+            <p class="text-[13.5px] font-medium text-text">{{ c.nombre }}</p>
+            <p class="text-[11.5px] text-text-subtle">Peso {{ c.peso }}%</p>
+          </div>
+          <UiInput
+            :model-value="ev.notas[c.id] ?? ''"
+            type="number"
+            :min="0"
+            :max="20"
+            :step="0.5"
+            placeholder="—"
+            :disabled="cerrada"
+            class="w-24 shrink-0"
+            @update:model-value="onNota(c.id, $event)"
+          />
+        </li>
+      </ul>
+
+      <template #footer>
+        <p class="flex-1 text-[12.5px] text-text-muted">Nota final ponderada</p>
+        <span class="text-[22px] font-bold text-text">{{ nota ?? '—' }}<span class="text-[13px] font-medium text-text-subtle"> / 20</span></span>
+      </template>
+    </UiCard>
+
+    <!-- ── Observaciones ────────────────────────────────── -->
+    <UiCard title="Observaciones al informe" icon="message-square">
+      <div v-if="!cerrada" class="flex flex-col gap-2.5">
+        <UiTextarea v-model="nuevaObs" :rows="2" placeholder="Escribe una observación para el estudiante…" />
+        <UiButton variant="soft" icon="plus" :disabled="!nuevaObs.trim()" class="max-sm:w-full sm:self-end" @click="agregar">
+          Agregar observación
+        </UiButton>
+      </div>
+
+      <ul v-if="ev.observaciones.length" :class="['flex flex-col gap-2.5', !cerrada && 'mt-4']">
+        <li v-for="o in ev.observaciones" :key="o.id" class="rounded-xl border border-warning/30 bg-warning-soft/40 p-3.5">
+          <p class="text-[13px] leading-relaxed text-text">{{ o.detalle }}</p>
+          <div class="mt-2 flex items-center justify-between">
+            <span class="text-[11.5px] text-text-subtle">{{ formatRelative(o.at) }}</span>
+            <UiButton v-if="!cerrada" variant="danger-soft" size="xs" icon="trash" @click="store.quitarObservacion(tesis.id, o.id)">
+              Quitar
+            </UiButton>
+          </div>
+        </li>
+      </ul>
+      <UiEmptyState v-else-if="cerrada" icon="message-square" title="Sin observaciones" size="sm" />
+    </UiCard>
+
+    <!-- ── Dictamen ─────────────────────────────────────── -->
+    <UiCard v-if="!cerrada" title="Dictamen" description="Es definitivo una vez emitido." icon="award">
+      <UiAlert v-if="!completa" tone="info" icon="info" title="Completa la rúbrica">
+        Debes calificar los 5 criterios antes de emitir el dictamen.
+      </UiAlert>
+      <UiAlert v-if="aprobadoConNotaBaja" tone="warning" icon="alert-triangle" title="Nota insuficiente">
+        Para aprobar se necesita al menos {{ store.NOTA_APROBATORIA }}. Elige observado o desaprobado.
+      </UiAlert>
+
+      <UiRadioGroup v-model="dictamen" :options="opciones" :class="!completa || aprobadoConNotaBaja ? 'mt-4' : ''" />
+
+      <template #footer>
+        <UiButton icon="check" :disabled="!puedeEmitir" class="max-sm:w-full" @click="emitir">Emitir dictamen</UiButton>
+      </template>
+    </UiCard>
+  </div>
+</template>

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { useEstudianteStore } from '@/stores/estudiante'
 import type { BadgeTone, IconName } from '@/ui'
 
 /** Jurado de las cuentas simuladas: Dr. Raúl Ticona Flores. */
@@ -81,6 +82,8 @@ function inDays(days: number, hour = 12, minute = 0): string {
 }
 
 export const useJuradoStore = defineStore('jurado', () => {
+  const est = useEstudianteStore()
+
   const tesis = ref<TesisAsignada[]>([
     {
       id: TESIS_VINCULADA,
@@ -204,6 +207,46 @@ export const useJuradoStore = defineStore('jurado', () => {
   /** Sustentaciones realizadas cuya acta sigue abierta. */
   const actasPendientes = computed(() => sustentaciones.value.filter((s) => s.estado === 'realizada' && !s.cerrada))
 
+  // ── Evaluación ───────────────────────────────────────────────
+
+  const NOTA_APROBATORIA = 11
+
+  function ponerNota(tesisId: string, criterioId: string, valor: number | null) {
+    const ev = evaluaciones.value[tesisId]
+    if (!ev || ev.dictamen) return
+    ev.notas[criterioId] = valor === null ? null : Math.min(20, Math.max(0, valor))
+  }
+
+  function agregarObservacion(tesisId: string, detalle: string) {
+    const ev = evaluaciones.value[tesisId]
+    if (!ev || ev.dictamen || !detalle.trim()) return
+    ev.observaciones.unshift({ id: `jo-${Date.now()}`, detalle: detalle.trim(), at: new Date().toISOString() })
+  }
+
+  function quitarObservacion(tesisId: string, id: string) {
+    const ev = evaluaciones.value[tesisId]
+    if (ev && !ev.dictamen) ev.observaciones = ev.observaciones.filter((o) => o.id !== id)
+  }
+
+  const evaluacionCompleta = (tesisId: string) =>
+    criterios.every((c) => evaluaciones.value[tesisId]?.notas[c.id] !== null)
+
+  function dictaminar(tesisId: string, dictamen: Dictamen) {
+    const ev = evaluaciones.value[tesisId]
+    if (!ev || ev.dictamen || !evaluacionCompleta(tesisId)) return
+    ev.dictamen = dictamen
+    // El estudiante vinculado ve en su cronograma que el informe fue aprobado.
+    if (tesisId === TESIS_VINCULADA && dictamen === 'aprobado') {
+      est.eventos.push({
+        id: `ev-dictamen-${tesisId}`,
+        titulo: 'Informe aprobado por el jurado',
+        detalle: 'Sustentación por programar',
+        at: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+        tipo: 'hito',
+      })
+    }
+  }
+
   return {
     tesis,
     evaluaciones,
@@ -216,5 +259,11 @@ export const useJuradoStore = defineStore('jurado', () => {
     porEvaluar,
     proximasSustentaciones,
     actasPendientes,
+    NOTA_APROBATORIA,
+    ponerNota,
+    agregarObservacion,
+    quitarObservacion,
+    evaluacionCompleta,
+    dictaminar,
   }
 })

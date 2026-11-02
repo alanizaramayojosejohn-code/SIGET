@@ -88,6 +88,12 @@ function descargar() {
             <UiButton variant="ghost" size="sm" icon="download" @click="descargar">Ver</UiButton>
           </div>
 
+          <template #footer>
+            <UiButton :to="`/evaluaciones/${t.id}`" :icon="store.estadoEval(t.id) === 'dictaminada' ? 'eye' : 'pencil'" block>
+              {{ store.estadoEval(t.id) === 'dictaminada' ? 'Ver evaluación' : 'Evaluar' }}
+            </UiButton>
+          </template>
+
           <div v-if="store.evaluaciones[t.id].dictamen" class="mt-3">
             <UiBadge
               :tone="dictamenMeta[store.evaluaciones[t.id].dictamen!].tone"
