@@ -105,6 +105,12 @@ const monthFmt = (iso: string) =>
           </li>
         </ul>
         <UiEmptyState v-else icon="calendar" title="Sin sustentaciones próximas" />
+
+        <template #footer>
+          <UiButton variant="secondary" size="sm" icon="calendar-check" to="/sustentaciones" class="max-sm:w-full">
+            Ver agenda
+          </UiButton>
+        </template>
       </UiCard>
     </div>
   </div>
