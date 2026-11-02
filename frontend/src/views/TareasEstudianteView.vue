@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
+import EntregaModal from '@/components/EntregaModal.vue'
 import { tareaEstadoMeta, useEstudianteStore, type Tarea, type TareaEstado } from '@/stores/estudiante'
 import {
   UiAvatar,
@@ -8,20 +9,15 @@ import {
   UiButton,
   UiCard,
   UiEmptyState,
-  UiFileDrop,
   UiIcon,
-  UiModal,
   UiPageHeader,
   UiTabs,
-  UiTextarea,
   cn,
   formatDate,
   formatRelative,
-  useToast,
   type TabItem,
 } from '@/ui'
 
-const toast = useToast()
 const store = useEstudianteStore()
 const { tareas } = storeToRefs(store)
 
@@ -59,21 +55,10 @@ function puedeEntregar(estado: TareaEstado): boolean {
 
 const abierta = ref(false)
 const objetivo = ref<Tarea | null>(null)
-const archivos = ref<File[]>([])
-const comentario = ref('')
 
 function abrirEntrega(tarea: Tarea) {
   objetivo.value = tarea
-  archivos.value = []
-  comentario.value = ''
   abierta.value = true
-}
-
-function enviar() {
-  if (!objetivo.value || !archivos.value.length) return
-  store.entregar(objetivo.value.id, archivos.value[0].name, comentario.value.trim())
-  toast.success('Entrega enviada', { description: objetivo.value.titulo, icon: 'check-circle' })
-  abierta.value = false
 }
 </script>
 
@@ -152,22 +137,6 @@ function enviar() {
       description="No hay tareas en esta lista."
     />
 
-    <UiModal
-      v-model:open="abierta"
-      title="Enviar entrega"
-      :description="objetivo?.titulo"
-      icon="upload"
-      size="md"
-    >
-      <div class="flex flex-col gap-5">
-        <UiFileDrop v-model="archivos" label="Archivo" accept=".pdf,.docx,.zip" required />
-        <UiTextarea v-model="comentario" label="Comentario para tu tutor" hint="Opcional." :rows="3" />
-      </div>
-
-      <template #footer>
-        <UiButton variant="ghost" @click="abierta = false">Cancelar</UiButton>
-        <UiButton icon="send" :disabled="!archivos.length" @click="enviar">Enviar</UiButton>
-      </template>
-    </UiModal>
+    <EntregaModal v-model:open="abierta" :tarea="objetivo" />
   </div>
 </template>
