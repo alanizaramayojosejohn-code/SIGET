@@ -7,6 +7,7 @@ import {
   UiAlert,
   UiAvatar,
   UiBadge,
+  UiButton,
   UiCard,
   UiEmptyState,
   UiIcon,
@@ -79,6 +80,12 @@ const monthFmt = (iso: string) =>
           </li>
         </ul>
         <UiEmptyState v-else icon="check-circle" title="Todo evaluado" description="No tienes tesis pendientes." />
+
+        <template #footer>
+          <UiButton variant="secondary" size="sm" icon="book-open" to="/tesis-asignadas" class="max-sm:w-full">
+            Ver tesis asignadas
+          </UiButton>
+        </template>
       </UiCard>
 
       <UiCard class="min-w-0 lg:col-span-2" title="Próximas sustentaciones" icon="calendar-check">

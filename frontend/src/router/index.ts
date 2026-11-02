@@ -96,6 +96,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Panel del estudiante', role: 'docente' },
   },
   {
+    path: '/tesis-asignadas',
+    name: 'tesis-asignadas',
+    component: () => import('@/views/TesisJuradoView.vue'),
+    meta: { title: 'Tesis asignadas', role: 'jurado' },
+  },
+  {
     path: '/avances',
     name: 'avances',
     component: () => import('@/views/AvancesEstudianteView.vue'),
