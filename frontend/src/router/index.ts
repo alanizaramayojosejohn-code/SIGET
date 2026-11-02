@@ -108,6 +108,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Evaluación', role: 'jurado' },
   },
   {
+    path: '/sustentaciones',
+    name: 'sustentaciones',
+    component: () => import('@/views/SustentacionesJuradoView.vue'),
+    meta: { title: 'Sustentaciones', role: 'jurado' },
+  },
+  {
     path: '/avances',
     name: 'avances',
     component: () => import('@/views/AvancesEstudianteView.vue'),
