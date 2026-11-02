@@ -84,6 +84,10 @@ const timeFmt = (iso: string) =>
           </li>
         </ul>
         <UiEmptyState v-else icon="check-circle" title="Todo revisado" description="No hay entregas esperando." />
+
+        <template #footer>
+          <UiButton variant="secondary" size="sm" icon="inbox" to="/revision" class="max-sm:w-full">Ir a revisión</UiButton>
+        </template>
       </UiCard>
 
       <UiCard class="min-w-0 lg:col-span-2" title="Próximos eventos" description="Tu agenda." icon="calendar">
