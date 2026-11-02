@@ -32,6 +32,8 @@ export interface Entrega {
 export interface Tarea {
   id: string
   tutorId: string
+  /** Entrega maestra del asesor de la que nace esta tarea. */
+  maestraId?: string
   titulo: string
   descripcion: string
   /** Fecha límite fijada por el tutor. */
@@ -105,6 +107,7 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     {
       id: 'k1',
       tutorId: 't1',
+      maestraId: 'm1',
       titulo: 'Informe final · versión 2',
       descripcion: 'Incluye la corrección de los capítulos III y IV con las métricas por clase.',
       limite: inDays(4, 23, 59),
@@ -116,6 +119,7 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     {
       id: 'k2',
       tutorId: 't1',
+      maestraId: 'm2',
       titulo: 'Resumen ejecutivo',
       descripcion: 'Una página con problema, método y resultados principales.',
       limite: inDays(9, 23, 59),
