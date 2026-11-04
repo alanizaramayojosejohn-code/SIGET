@@ -1,0 +1,68 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import type { UpdateUserDto } from './dto/update-user.dto.js';
+import { User } from './user.entity.js';
+
+export interface Identity {
+  uid: string;
+  email: string;
+  name?: string;
+}
+
+const POSTGRES_UNIQUE_VIOLATION = '23505';
+
+@Injectable()
+export class UsersService {
+  constructor(
+    @InjectRepository(User) private readonly users: Repository<User>,
+    private readonly config: ConfigService,
+  ) {}
+
+  findAll() {
+    return this.users.find({ order: { createdAt: 'ASC' } });
+  }
+
+  async findOne(id: string) {
+    const user = await this.users.findOneBy({ id });
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+    return user;
+  }
+
+  async update(id: string, dto: UpdateUserDto) {
+    const user = await this.findOne(id);
+    Object.assign(user, dto);
+    return this.users.save(user);
+  }
+
+  /**
+   * Devuelve el usuario de esta identidad de Firebase; si es su primer ingreso lo crea.
+   * Todo usuario nuevo es «universitario», salvo el correo definido en BOOTSTRAP_ADMIN_EMAIL,
+   * que nace administrador para poder asignar los demás roles.
+   */
+  async findOrProvision({ uid, email, name }: Identity): Promise<User> {
+    const existing = await this.users.findOneBy({ firebaseUid: uid });
+    if (existing) return existing;
+
+    const bootstrap = this.config.get<string>('BOOTSTRAP_ADMIN_EMAIL');
+    const user = this.users.create({
+      firebaseUid: uid,
+      email,
+      name: name?.trim() || email.split('@')[0],
+      role: bootstrap && bootstrap === email ? 'administrador' : 'universitario',
+    });
+
+    try {
+      return await this.users.save(user);
+    } catch (error) {
+      // Dos peticiones simultáneas del primer ingreso: la segunda lee lo que creó la primera.
+      if ((error as { code?: string }).code === POSTGRES_UNIQUE_VIOLATION) {
+        const created = await this.users.findOneBy({ firebaseUid: uid });
+        if (created) return created;
+        throw new ConflictException('Ya existe una cuenta con este correo');
+      }
+      throw error;
+    }
+  }
+}
