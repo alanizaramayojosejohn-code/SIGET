@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -7,5 +9,10 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.e2e-spec.ts'],
+    env: {
+      // Las subidas de las pruebas van a una carpeta temporal, con un límite chico para probar el 413.
+      UPLOADS_DIR: join(tmpdir(), 'siget-e2e-uploads'),
+      MAX_UPLOAD_MB: '1',
+    },
   },
 });

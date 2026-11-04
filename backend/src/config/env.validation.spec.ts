@@ -22,6 +22,12 @@ describe('validateEnv', () => {
     expect(env.BOOTSTRAP_ADMIN_EMAIL).toBe('admin@una.edu.pe');
   });
 
+  it('valida el límite de subida', () => {
+    expect(validateEnv({ MAX_UPLOAD_MB: '5' }).MAX_UPLOAD_MB).toBe(5);
+    expect(() => validateEnv({ MAX_UPLOAD_MB: '0' })).toThrow('MAX_UPLOAD_MB inválido');
+    expect(() => validateEnv({ MAX_UPLOAD_MB: 'mucho' })).toThrow('MAX_UPLOAD_MB inválido');
+  });
+
   it('rechaza un puerto inválido', () => {
     expect(() => validateEnv({ PORT: 'abc' })).toThrow('PORT inválido');
   });

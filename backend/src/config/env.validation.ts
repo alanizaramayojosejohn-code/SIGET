@@ -11,6 +11,10 @@ export interface Env {
   INSTITUTIONAL_EMAIL_DOMAIN: string;
   /** Correo que nace como administrador en su primer ingreso (opcional). */
   BOOTSTRAP_ADMIN_EMAIL: string;
+  /** Carpeta donde se guardan los archivos subidos (disco local). */
+  UPLOADS_DIR: string;
+  /** Tamaño máximo por archivo, en megabytes. */
+  MAX_UPLOAD_MB: number;
   /** Credenciales de la cuenta de servicio de Firebase (opcionales hasta configurarlas). */
   FIREBASE_PROJECT_ID: string;
   FIREBASE_CLIENT_EMAIL: string;
@@ -32,6 +36,11 @@ export function validateEnv(config: Record<string, unknown>): Env {
     throw new Error(`NODE_ENV inválido: "${nodeEnv}"`);
   }
 
+  const maxUpload = Number(texto(config.MAX_UPLOAD_MB, '20'));
+  if (!Number.isFinite(maxUpload) || maxUpload <= 0 || maxUpload > 200) {
+    throw new Error(`MAX_UPLOAD_MB inválido: "${texto(config.MAX_UPLOAD_MB, '')}"`);
+  }
+
   return {
     PORT: port,
     NODE_ENV: nodeEnv as Env['NODE_ENV'],
@@ -45,6 +54,8 @@ export function validateEnv(config: Record<string, unknown>): Env {
     DATABASE_SSL: texto(config.DATABASE_SSL, 'false') === 'true',
     INSTITUTIONAL_EMAIL_DOMAIN: texto(config.INSTITUTIONAL_EMAIL_DOMAIN, 'siget.edu.pe').replace(/^@/, '').toLowerCase(),
     BOOTSTRAP_ADMIN_EMAIL: texto(config.BOOTSTRAP_ADMIN_EMAIL, '').toLowerCase(),
+    UPLOADS_DIR: texto(config.UPLOADS_DIR, './uploads'),
+    MAX_UPLOAD_MB: maxUpload,
     FIREBASE_PROJECT_ID: texto(config.FIREBASE_PROJECT_ID, ''),
     FIREBASE_CLIENT_EMAIL: texto(config.FIREBASE_CLIENT_EMAIL, ''),
     FIREBASE_PRIVATE_KEY: texto(config.FIREBASE_PRIVATE_KEY, ''),

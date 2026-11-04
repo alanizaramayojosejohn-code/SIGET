@@ -1,0 +1,27 @@
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { BaseEntity } from '../database/base.entity.js';
+import { User } from '../users/user.entity.js';
+import { Task } from './task.entity.js';
+
+/** Entrega que un docente crea y asigna a uno o varios estudiantes. */
+@Entity('assignments')
+export class Assignment extends BaseEntity {
+  @Column({ type: 'varchar', length: 200 })
+  title: string;
+
+  @Column({ type: 'text', default: '' })
+  description: string;
+
+  @Column({ type: 'timestamptz' })
+  dueAt: Date;
+
+  @Column({ name: 'created_by', type: 'uuid' })
+  createdBy: string;
+
+  @ManyToOne(() => User, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'created_by' })
+  creator: User;
+
+  @OneToMany(() => Task, (t) => t.assignment)
+  tasks: Task[];
+}

@@ -1,0 +1,374 @@
+import { vi } from 'vitest';
+import { readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { INestApplication } from '@nestjs/common';
+import type { DataSource } from 'typeorm';
+import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
+
+vi.hoisted(() => {
+  process.env.BOOTSTRAP_ADMIN_EMAIL = 'admin@siget.edu.pe';
+});
+
+const T = {
+  admin: token('a1', 'admin@siget.edu.pe', true, 'Coordinación'),
+  diego: token('s1', 'diego@siget.edu.pe', true, 'Diego Mamani Peralta'),
+  mariana: token('s2', 'mariana@siget.edu.pe', true, 'Mariana Huanca'),
+  carla: token('d1', 'carla@siget.edu.pe', true, 'Carla Meneses'),
+  hernan: token('d2', 'hernan@siget.edu.pe', true, 'Hernán Cáceres'),
+  raul: token('j1', 'raul@siget.edu.pe', true, 'Raúl Ticona'),
+};
+
+const pdf = (extra = 'contenido') => Buffer.from(`%PDF-1.4\n${extra}\n%%EOF`);
+const zip = () => Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('resto del zip')]);
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+const days = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+
+async function filesOnDisk(): Promise<number> {
+  try {
+    const entries = await readdir(process.env.UPLOADS_DIR!, { recursive: true });
+    return entries.filter((e) => /\.(pdf|docx|zip)$/.test(e)).length;
+  } catch {
+    return 0;
+  }
+}
+
+describe('Entregas, tareas y archivos (e2e)', () => {
+  let app: INestApplication;
+  let db: DataSource;
+  let http: Awaited<ReturnType<typeof createTestApp>>['http'];
+  const ids: Record<string, string> = {};
+  const thesis: Record<string, string> = {};
+
+  beforeAll(async () => {
+    ({ app, db, http } = await createTestApp());
+  });
+
+  beforeEach(async () => {
+    await resetDatabase(db);
+    for (const [name, t] of Object.entries(T)) {
+      ids[name] = (await http().get('/api/auth/me').set(bearer(t))).body.id;
+    }
+    const role = (who: string, r: string) =>
+      http().patch(`/api/users/${ids[who]}`).set(bearer(T.admin)).send({ role: r }).expect(200);
+    await role('carla', 'docente');
+    await role('hernan', 'docente');
+    await role('raul', 'jurado');
+
+    const mk = async (student: string, tutor: string) =>
+      (
+        await http()
+          .post('/api/theses')
+          .set(bearer(T.admin))
+          .send({
+            studentId: ids[student],
+            title: `Tesis de ${student}`,
+            line: 'Ciencia de datos',
+            modality: 'tesis',
+            period: '2026-II',
+            tutors: [{ tutorId: ids[tutor], role: 'asesor' }],
+          })
+          .expect(201)
+      ).body.id as string;
+    thesis.diego = await mk('diego', 'carla');
+    thesis.mariana = await mk('mariana', 'hernan');
+  });
+
+  afterAll(async () => {
+    await resetDatabase(db);
+    await app.close();
+  });
+
+  const createAssignment = (who = T.carla, over: Record<string, unknown> = {}) =>
+    http()
+      .post('/api/assignments')
+      .set(bearer(who))
+      .send({ title: 'Capítulo I · Marco teórico', description: 'Antecedentes y bases', dueAt: days(5), thesisIds: [thesis.diego], ...over });
+
+  /** Crea una entrega para Diego y devuelve el id de su tarea. */
+  async function diegoTask(over: Record<string, unknown> = {}) {
+    const res = await createAssignment(T.carla, over).expect(201);
+    return { assignmentId: res.body.id as string, taskId: res.body.tasks[0].id as string };
+  }
+
+  const submit = (taskId: string, who = T.diego, file: Buffer = pdf(), name = 'avance.pdf', comment?: string) => {
+    const req = http().post(`/api/tasks/${taskId}/submissions`).set(bearer(who)).attach('file', file, name);
+    return comment ? req.field('comment', comment) : req;
+  };
+
+  describe('crear entregas (docente)', () => {
+    it('crea la entrega y una tarea pendiente por estudiante', async () => {
+      const res = await createAssignment().expect(201);
+      expect(res.body).toMatchObject({ title: 'Capítulo I · Marco teórico', stats: { total: 1, submitted: 0, approved: 0 } });
+      expect(res.body.createdBy.name).toBe('Carla Meneses');
+      expect(res.body.tasks).toHaveLength(1);
+      expect(res.body.tasks[0]).toMatchObject({ status: 'pendiente', student: { name: 'Diego Mamani Peralta' } });
+    });
+
+    it('un docente solo asigna a estudiantes que tutora', async () => {
+      await createAssignment(T.carla, { thesisIds: [thesis.mariana] }).expect(403);
+      await createAssignment(T.carla, { thesisIds: [thesis.diego, thesis.mariana] }).expect(403);
+      await createAssignment(T.admin, { thesisIds: [thesis.diego, thesis.mariana] }).expect(201);
+    });
+
+    it('los estudiantes y el jurado no crean entregas', async () => {
+      await createAssignment(T.diego).expect(403);
+      await createAssignment(T.raul).expect(403);
+    });
+
+    it('valida los datos', async () => {
+      await createAssignment(T.carla, { title: 'ab' }).expect(400);
+      await createAssignment(T.carla, { dueAt: 'mañana' }).expect(400);
+      await createAssignment(T.carla, { thesisIds: [] }).expect(400);
+      await createAssignment(T.carla, { thesisIds: [thesis.diego, thesis.diego] }).expect(400);
+      await createAssignment(T.carla, { thesisIds: ['x'] }).expect(400);
+      await createAssignment(T.carla, { thesisIds: ['0190a1b2-0000-7000-8000-000000000000'] }).expect(400);
+    });
+  });
+
+  describe('consultar y editar entregas', () => {
+    it('cada docente ve solo las suyas; el administrador, todas', async () => {
+      await createAssignment(T.carla).expect(201);
+      await createAssignment(T.hernan, { thesisIds: [thesis.mariana] }).expect(201);
+
+      expect((await http().get('/api/assignments').set(bearer(T.carla))).body.total).toBe(1);
+      expect((await http().get('/api/assignments').set(bearer(T.hernan))).body.total).toBe(1);
+      expect((await http().get('/api/assignments').set(bearer(T.admin))).body.total).toBe(2);
+      await http().get('/api/assignments').set(bearer(T.diego)).expect(403);
+    });
+
+    it('otro docente no accede al detalle', async () => {
+      const { assignmentId } = await diegoTask();
+      await http().get(`/api/assignments/${assignmentId}`).set(bearer(T.carla)).expect(200);
+      await http().get(`/api/assignments/${assignmentId}`).set(bearer(T.hernan)).expect(403);
+      await http().get('/api/assignments/0190a1b2-0000-7000-8000-000000000000').set(bearer(T.carla)).expect(404);
+    });
+
+    it('edita título y fecha, y la tarea del estudiante lo refleja', async () => {
+      const { assignmentId, taskId } = await diegoTask();
+      await http()
+        .patch(`/api/assignments/${assignmentId}`)
+        .set(bearer(T.carla))
+        .send({ title: 'Capítulo I (corregido)', dueAt: days(9) })
+        .expect(200);
+
+      const task = await http().get(`/api/tasks/${taskId}`).set(bearer(T.diego)).expect(200);
+      expect(task.body.assignment.title).toBe('Capítulo I (corregido)');
+    });
+
+    it('agrega y quita estudiantes; no quita a quien ya subió archivos', async () => {
+      await db.query(`INSERT INTO thesis_tutors (id, thesis_id, tutor_id, role) VALUES (gen_random_uuid(), $1, $2, 'coasesor')`, [
+        thesis.mariana,
+        ids.carla,
+      ]);
+      const { assignmentId, taskId } = await diegoTask();
+      const patch = (thesisIds: string[]) =>
+        http().patch(`/api/assignments/${assignmentId}`).set(bearer(T.carla)).send({ thesisIds });
+
+      const added = await patch([thesis.diego, thesis.mariana]).expect(200);
+      expect(added.body.stats.total).toBe(2);
+      expect((await patch([thesis.diego]).expect(200)).body.stats.total).toBe(1);
+
+      await submit(taskId).expect(201);
+      await patch([thesis.mariana]).expect(409);
+    });
+
+    it('al editar no se puede asignar a un estudiante ajeno', async () => {
+      const { assignmentId } = await diegoTask();
+      await http()
+        .patch(`/api/assignments/${assignmentId}`)
+        .set(bearer(T.carla))
+        .send({ thesisIds: [thesis.diego, thesis.mariana] })
+        .expect(403);
+    });
+
+    it('eliminar borra tareas y archivos del disco', async () => {
+      const { assignmentId, taskId } = await diegoTask();
+      await submit(taskId).expect(201);
+      expect(await filesOnDisk()).toBe(1);
+
+      await http().delete(`/api/assignments/${assignmentId}`).set(bearer(T.hernan)).expect(403);
+      await http().delete(`/api/assignments/${assignmentId}`).set(bearer(T.carla)).expect(204);
+
+      expect(await filesOnDisk()).toBe(0);
+      await http().get(`/api/tasks/${taskId}`).set(bearer(T.admin)).expect(404);
+      expect(await db.query('SELECT count(*)::int AS n FROM "submissions"')).toEqual([{ n: 0 }]);
+    });
+  });
+
+  describe('tareas del estudiante', () => {
+    it('cada quien ve las tareas que le corresponden', async () => {
+      await diegoTask();
+      await createAssignment(T.hernan, { thesisIds: [thesis.mariana], title: 'Plan de tesis' }).expect(201);
+
+      const list = async (who: string, qs = '') => (await http().get(`/api/tasks${qs}`).set(bearer(who)).expect(200)).body;
+      expect((await list(T.diego)).total).toBe(1);
+      expect((await list(T.mariana)).total).toBe(1);
+      expect((await list(T.carla)).data[0].assignment.title).toBe('Capítulo I · Marco teórico');
+      expect((await list(T.hernan)).total).toBe(1);
+      expect((await list(T.admin)).total).toBe(2);
+      expect((await list(T.raul)).total).toBe(0);
+    });
+
+    it('filtra por estado, tesis y tutor, y pagina', async () => {
+      await diegoTask();
+      await diegoTask({ title: 'Resumen ejecutivo' });
+      const q = (qs: string) => http().get(`/api/tasks?${qs}`).set(bearer(T.admin));
+
+      expect((await q('status=pendiente')).body.total).toBe(2);
+      expect((await q('status=aprobado')).body.total).toBe(0);
+      expect((await q(`thesisId=${thesis.mariana}`)).body.total).toBe(0);
+      expect((await q(`createdBy=${ids.carla}`)).body.total).toBe(2);
+      expect((await q(`createdBy=${ids.hernan}`)).body.total).toBe(0);
+
+      const page = await q('limit=1&page=2');
+      expect(page.body).toMatchObject({ total: 2, page: 2, limit: 1 });
+      expect(page.body.data).toHaveLength(1);
+      await q('limit=1000').then((r) => expect(r.status).toBe(400));
+      await q('createdBy=no-uuid').then((r) => expect(r.status).toBe(400));
+    });
+
+    it('marca vencidas las pendientes con fecha pasada', async () => {
+      const { taskId } = await diegoTask({ dueAt: days(-2) });
+      const res = await http().get(`/api/tasks/${taskId}`).set(bearer(T.diego)).expect(200);
+      expect(res.body.overdue).toBe(true);
+    });
+
+    it('el detalle solo lo ve quien corresponde', async () => {
+      const { taskId } = await diegoTask();
+      await http().get(`/api/tasks/${taskId}`).set(bearer(T.diego)).expect(200);
+      await http().get(`/api/tasks/${taskId}`).set(bearer(T.carla)).expect(200);
+      await http().get(`/api/tasks/${taskId}`).set(bearer(T.admin)).expect(200);
+      await http().get(`/api/tasks/${taskId}`).set(bearer(T.mariana)).expect(403);
+      await http().get(`/api/tasks/${taskId}`).set(bearer(T.hernan)).expect(403);
+      await http().get(`/api/tasks/${taskId}`).set(bearer(T.raul)).expect(403);
+    });
+  });
+
+  describe('subir archivos', () => {
+    it('sube un PDF: versión 1, tarea en revisión, archivo en disco', async () => {
+      const { taskId } = await diegoTask();
+      const res = await submit(taskId, T.diego, pdf(), 'avance.pdf', 'Primera versión').expect(201);
+      expect(res.body).toMatchObject({
+        version: 1,
+        originalName: 'avance.pdf',
+        mimeType: 'application/pdf',
+        comment: 'Primera versión',
+        late: false,
+      });
+      expect(await filesOnDisk()).toBe(1);
+
+      const task = await http().get(`/api/tasks/${taskId}`).set(bearer(T.diego));
+      expect(task.body.status).toBe('entregado');
+      expect(task.body.latestSubmission.version).toBe(1);
+    });
+
+    it('acepta DOCX y ZIP, y conserva nombres con tildes y ñ', async () => {
+      const a = await diegoTask();
+      const docx = await submit(a.taskId, T.diego, zip(), 'Informe final ñandú.docx').expect(201);
+      expect(docx.body.originalName).toBe('Informe final ñandú.docx');
+      expect(docx.body.mimeType).toBe(DOCX);
+
+      const b = await diegoTask({ title: 'Código' });
+      await submit(b.taskId, T.diego, zip(), 'codigo.zip').expect(201);
+    });
+
+    it('rechaza tipos no permitidos y contenido que no coincide con la extensión', async () => {
+      const { taskId } = await diegoTask();
+      await submit(taskId, T.diego, Buffer.from('MZ binario'), 'virus.exe').expect(400);
+      await submit(taskId, T.diego, Buffer.from('esto no es un pdf'), 'falso.pdf').expect(400);
+      await submit(taskId, T.diego, Buffer.alloc(0), 'vacio.pdf').expect(400);
+      await http().post(`/api/tasks/${taskId}/submissions`).set(bearer(T.diego)).expect(400);
+      expect(await filesOnDisk()).toBe(0);
+    });
+
+    it('rechaza archivos que superan el límite', async () => {
+      const { taskId } = await diegoTask();
+      await submit(taskId, T.diego, Buffer.concat([pdf(), Buffer.alloc(1.2 * 1024 * 1024)])).expect(413);
+      expect(await filesOnDisk()).toBe(0);
+    });
+
+    it('solo el estudiante dueño sube', async () => {
+      const { taskId } = await diegoTask();
+      await submit(taskId, T.mariana).expect(403);
+      await submit(taskId, T.carla).expect(403);
+      await submit(taskId, T.admin).expect(403);
+      await submit('0190a1b2-0000-7000-8000-000000000000').expect(404);
+    });
+
+    it('no admite una segunda subida mientras está en revisión', async () => {
+      const { taskId } = await diegoTask();
+      await submit(taskId).expect(201);
+      await submit(taskId).expect(409);
+      expect(await filesOnDisk()).toBe(1);
+    });
+
+    it('permite corregir cuando la tarea queda observada (versión 2) y bloquea si se aprueba', async () => {
+      const { taskId } = await diegoTask();
+      await submit(taskId).expect(201);
+
+      await db.query(`UPDATE tasks SET status = 'observado' WHERE id = $1`, [taskId]);
+      const v2 = await submit(taskId, T.diego, pdf('corregido'), 'avance-v2.pdf').expect(201);
+      expect(v2.body.version).toBe(2);
+
+      await db.query(`UPDATE tasks SET status = 'aprobado' WHERE id = $1`, [taskId]);
+      await submit(taskId).expect(409);
+      expect(await filesOnDisk()).toBe(2);
+    });
+
+    it('marca como tardía la entrega posterior a la fecha límite', async () => {
+      const { taskId } = await diegoTask({ dueAt: days(-1) });
+      const res = await submit(taskId).expect(201);
+      expect(res.body.late).toBe(true);
+    });
+
+    it('dos subidas simultáneas: una entra y la otra recibe 409, sin archivos huérfanos', async () => {
+      const { taskId } = await diegoTask();
+      const [a, b] = await Promise.all([submit(taskId), submit(taskId)]);
+      expect([a.status, b.status].sort((x, y) => x - y)).toEqual([201, 409]);
+      expect(await filesOnDisk()).toBe(1);
+      expect(await db.query('SELECT count(*)::int AS n FROM "submissions"')).toEqual([{ n: 1 }]);
+    });
+  });
+
+  describe('descargar archivos', () => {
+    let taskId: string;
+    let submissionId: string;
+
+    beforeEach(async () => {
+      ({ taskId } = await diegoTask());
+      submissionId = (await submit(taskId, T.diego, pdf('mi contenido'), 'Informe ñ.pdf').expect(201)).body.id;
+    });
+
+    const download = (who: string, task = taskId, sub = submissionId) =>
+      http().get(`/api/tasks/${task}/submissions/${sub}/file`).set(bearer(who)).buffer(true);
+
+    it('el estudiante y su tutor descargan el contenido exacto', async () => {
+      for (const who of [T.diego, T.carla, T.admin]) {
+        const res = await download(who).expect(200);
+        expect(res.headers['content-type']).toContain('application/pdf');
+        expect(res.headers['content-disposition']).toBe("attachment; filename*=UTF-8''Informe%20%C3%B1.pdf");
+        expect(res.headers['x-content-type-options']).toBe('nosniff');
+        expect(res.body.toString()).toBe(pdf('mi contenido').toString());
+      }
+    });
+
+    it('nadie más puede descargar', async () => {
+      await download(T.mariana).expect(403);
+      await download(T.hernan).expect(403);
+      await download(T.raul).expect(403);
+    });
+
+    it('404 si el archivo no existe o ya no está en disco', async () => {
+      await download(T.diego, taskId, '0190a1b2-0000-7000-8000-000000000000').expect(404);
+      const [{ storage_key }] = await db.query<{ storage_key: string }[]>(`SELECT storage_key FROM submissions`);
+      await rm(join(process.env.UPLOADS_DIR!, storage_key));
+      await download(T.diego).expect(404);
+    });
+
+    it('no se puede pedir el archivo de una versión por la tarea equivocada', async () => {
+      const other = await diegoTask({ title: 'Otra' });
+      await download(T.diego, other.taskId, submissionId).expect(404);
+    });
+  });
+});
