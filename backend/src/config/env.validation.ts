@@ -15,6 +15,8 @@ export interface Env {
   UPLOADS_DIR: string;
   /** Tamaño máximo por archivo, en megabytes. */
   MAX_UPLOAD_MB: number;
+  /** Máximo de tesis que un docente puede asesorar como asesor principal. */
+  ADVISOR_CAPACITY: number;
   /** Credenciales de la cuenta de servicio de Firebase (opcionales hasta configurarlas). */
   FIREBASE_PROJECT_ID: string;
   FIREBASE_CLIENT_EMAIL: string;
@@ -41,6 +43,11 @@ export function validateEnv(config: Record<string, unknown>): Env {
     throw new Error(`MAX_UPLOAD_MB inválido: "${texto(config.MAX_UPLOAD_MB, '')}"`);
   }
 
+  const capacity = Number(texto(config.ADVISOR_CAPACITY, '8'));
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > 100) {
+    throw new Error(`ADVISOR_CAPACITY inválido: "${texto(config.ADVISOR_CAPACITY, '')}"`);
+  }
+
   return {
     PORT: port,
     NODE_ENV: nodeEnv as Env['NODE_ENV'],
@@ -56,6 +63,7 @@ export function validateEnv(config: Record<string, unknown>): Env {
     BOOTSTRAP_ADMIN_EMAIL: texto(config.BOOTSTRAP_ADMIN_EMAIL, '').toLowerCase(),
     UPLOADS_DIR: texto(config.UPLOADS_DIR, './uploads'),
     MAX_UPLOAD_MB: maxUpload,
+    ADVISOR_CAPACITY: capacity,
     FIREBASE_PROJECT_ID: texto(config.FIREBASE_PROJECT_ID, ''),
     FIREBASE_CLIENT_EMAIL: texto(config.FIREBASE_CLIENT_EMAIL, ''),
     FIREBASE_PRIVATE_KEY: texto(config.FIREBASE_PRIVATE_KEY, ''),

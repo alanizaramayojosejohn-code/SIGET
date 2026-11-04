@@ -39,6 +39,7 @@ Las migraciones se ejecutan solas al arrancar. Para las pruebas e2e hace falta u
 | `DATABASE_SSL` | `false` | TLS hacia la base de datos |
 | `INSTITUTIONAL_EMAIL_DOMAIN` | `siget.edu.pe` | Único dominio de correo que puede ingresar |
 | `BOOTSTRAP_ADMIN_EMAIL` | _(vacío)_ | Correo que nace administrador en su primer ingreso |
+| `ADVISOR_CAPACITY` | `8` | Máximo de tesis por docente como asesor principal |
 | `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` | _(vacío)_ | Cuenta de servicio de Firebase |
 
 ## Base de datos
@@ -84,7 +85,7 @@ Cada estudiante (usuario `universitario`) tiene **una** tesis; a cada tesis se l
 | PATCH | `/api/theses/:id` | `administrador` edita todo; el asesor de la tesis solo cambia el estado a `observada`, `en_desarrollo` o `en_revision` |
 | PUT | `/api/theses/:id/tutors/:tutorId` | `administrador`: asigna o cambia el rol de un tutor |
 | DELETE | `/api/theses/:id/tutors/:tutorId` | `administrador` |
-| GET | `/api/users?role=docente` | `administrador`: docentes disponibles para asignar |
+| GET | `/api/users?role=docente,jurado` | `administrador`: uno o varios roles, para elegir tutores y jurados |
 
 `PATCH /api/users/:id` ahora también acepta `studentCode` (`2019-45088`) y `area`.
 
@@ -150,3 +151,23 @@ Un solo endpoint devuelve la agenda del usuario, mezclando eventos guardados y f
 
 Cada elemento trae `ref: { type, id }` (`event`, `task` o `assignment`) para enlazar con su pantalla. La base de datos
 garantiza que un hito no lleve tesis y que una reunión sí la lleve.
+
+## Designaciones: cupo de asesores y jurado
+
+**Cupo.** Un docente no puede ser asesor principal de más de `ADVISOR_CAPACITY` tesis (409 si se excede, al crear la tesis o
+al asignarlo). Ser coasesor o metodólogo no consume cupo. La comprobación toma un candado por docente, así que dos
+asignaciones simultáneas no superan el límite.
+
+**Jurado.** Cada tesis tiene tres miembros distintos: `presidente`, `secretario` y `vocal`. Pueden ser usuarios con rol
+`docente` o `jurado`, activos, y **nunca un tutor de esa misma tesis**. Designarlo pasa la tesis a estado `jurado`.
+
+| Método | Ruta | Acceso |
+| --- | --- | --- |
+| GET | `/api/advisors/load` | `administrador`: carga de cada docente activo frente al cupo |
+| GET | `/api/theses?withoutAdvisor=true` | Bandeja de propuestas sin asesor (`false` = con asesor) |
+| GET | `/api/theses?status=en_revision&withoutJury=true` | Bandeja de expedientes sin jurado (`false` = con jurado) |
+| PUT | `/api/theses/:id/jury` | `administrador`. `{ presidentId, secretaryId, vocalId }`. Solo con la tesis en `en_revision` o `jurado` (para rehacerlo) |
+| DELETE | `/api/theses/:id/jury` | `administrador`. Devuelve la tesis a `en_revision`; solo mientras esté en `jurado` |
+
+`GET /api/theses` y `GET /api/theses/:id` ahora incluyen `jury`, y un jurado designado (rol `jurado`, o un docente) **ve las
+tesis donde fue designado**. Una vez la tesis pasa a `jurado` o más allá, el asesor ya no puede cambiar su estado.

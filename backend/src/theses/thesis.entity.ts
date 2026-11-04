@@ -2,6 +2,7 @@ import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { User } from '../users/user.entity.js';
 import { THESIS_MODALITIES, THESIS_STATUSES, type ThesisModality, type ThesisStatus } from './thesis.constants.js';
+import { JuryMember } from './jury-member.entity.js';
 import { ThesisTutor } from './thesis-tutor.entity.js';
 
 @Entity('theses')
@@ -37,4 +38,7 @@ export class Thesis extends BaseEntity {
 
   @OneToMany(() => ThesisTutor, (t) => t.thesis)
   tutors: ThesisTutor[];
+
+  @OneToMany(() => JuryMember, (j) => j.thesis)
+  jury: JuryMember[];
 }
