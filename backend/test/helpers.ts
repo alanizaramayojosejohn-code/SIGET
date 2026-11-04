@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises';
 import { Test } from '@nestjs/testing';
 import { UnauthorizedException, type INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -31,8 +32,9 @@ export async function createTestApp() {
   return { app, db: app.get(DataSource), http: () => request(app.getHttpServer()) };
 }
 
-/** Vacía las tablas de negocio y reinicia el contador de códigos de expediente. */
+/** Vacía las tablas de negocio, los archivos subidos y el contador de códigos de expediente. */
 export async function resetDatabase(db: DataSource) {
-  await db.query('TRUNCATE TABLE "thesis_tutors", "theses", "users" CASCADE');
+  await db.query('TRUNCATE TABLE "submissions", "tasks", "assignments", "thesis_tutors", "theses", "users" CASCADE');
+  await rm(process.env.UPLOADS_DIR!, { recursive: true, force: true });
   await db.query('ALTER SEQUENCE thesis_code_seq RESTART WITH 1');
 }

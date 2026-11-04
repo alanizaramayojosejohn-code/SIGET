@@ -87,3 +87,27 @@ Cada estudiante (usuario `universitario`) tiene **una** tesis; a cada tesis se l
 | GET | `/api/users?role=docente` | `administrador`: docentes disponibles para asignar |
 
 `PATCH /api/users/:id` ahora también acepta `studentCode` (`2019-45088`) y `area`.
+
+## Entregas, tareas y archivos
+
+Un docente crea una **entrega** (`assignment`: título, indicaciones, fecha límite) y la asigna a una o varias tesis; cada
+estudiante recibe su **tarea** (`task`) con estado `pendiente → entregado → observado | aprobado`. El estudiante sube
+**versiones** de archivo (v1, v2…) mientras la tarea esté `pendiente` u `observada`. (Aprobar u observar es el siguiente módulo.)
+
+| Método | Ruta | Acceso |
+| --- | --- | --- |
+| POST | `/api/assignments` | `docente` (solo a estudiantes que tutora) · `administrador` |
+| GET | `/api/assignments` · `/api/assignments/:id` | Su creador · `administrador` |
+| PATCH | `/api/assignments/:id` | Su creador · `administrador`. No se quita a quien ya subió archivos (409) |
+| DELETE | `/api/assignments/:id` | Su creador · `administrador`. Borra también los archivos |
+| GET | `/api/tasks?status&thesisId&createdBy&page&limit` | Cada rol ve lo suyo: estudiante las suyas, docente las de sus tesis |
+| GET | `/api/tasks/:id` | Estudiante dueño, tutor de la tesis, creador, administrador |
+| POST | `/api/tasks/:id/submissions` | `universitario` dueño. `multipart/form-data`: `file` (PDF, DOCX o ZIP) y `comment` opcional |
+| GET | `/api/tasks/:id/submissions/:submissionId/file` | Quien puede ver la tarea. Descarga con `Content-Disposition: attachment` |
+
+Para el «panel de cada tutor» del estudiante: `GET /api/tasks?createdBy=<id del docente>`.
+
+**Archivos.** Se validan por extensión **y por contenido** (firma del archivo), no por el tipo MIME que declara el cliente.
+Límite por archivo: `MAX_UPLOAD_MB` (413 si se excede). Las subidas simultáneas de una misma tarea se serializan: una entra y la
+otra recibe 409. El almacenamiento está detrás de `FileStorage`; hoy es disco local (`UPLOADS_DIR`, ignorado por git) y se puede
+reemplazar por otro destino implementando esa clase.

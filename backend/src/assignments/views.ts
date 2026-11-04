@@ -1,0 +1,56 @@
+import type { Assignment } from './assignment.entity.js';
+import type { Submission } from './submission.entity.js';
+import type { Task } from './task.entity.js';
+
+export const submissionView = (s: Submission) => ({
+  id: s.id,
+  version: s.version,
+  originalName: s.originalName,
+  mimeType: s.mimeType,
+  sizeBytes: s.sizeBytes,
+  comment: s.comment,
+  late: s.late,
+  submittedAt: s.createdAt,
+});
+
+const byVersion = (a: Submission, b: Submission) => a.version - b.version;
+
+/** Vista de una tarea de estudiante (necesita assignment+creator, thesis+student y submissions cargados). */
+export function taskView(t: Task) {
+  const submissions = [...t.submissions].sort(byVersion).map(submissionView);
+  const dueAt = t.assignment.dueAt;
+  return {
+    id: t.id,
+    status: t.status,
+    dueAt,
+    overdue: (t.status === 'pendiente' || t.status === 'observado') && dueAt.getTime() < Date.now(),
+    assignment: { id: t.assignment.id, title: t.assignment.title, description: t.assignment.description },
+    tutor: { id: t.assignment.creator.id, name: t.assignment.creator.name },
+    thesis: { id: t.thesis.id, code: t.thesis.code },
+    student: {
+      id: t.thesis.student.id,
+      name: t.thesis.student.name,
+      studentCode: t.thesis.student.studentCode,
+    },
+    submissions,
+    latestSubmission: submissions.at(-1) ?? null,
+  };
+}
+
+/** Resumen de una entrega maestra con avance de sus tareas. */
+export function assignmentView(a: Assignment) {
+  const tasks = a.tasks ?? [];
+  return {
+    id: a.id,
+    title: a.title,
+    description: a.description,
+    dueAt: a.dueAt,
+    createdAt: a.createdAt,
+    createdBy: { id: a.creator.id, name: a.creator.name },
+    stats: {
+      total: tasks.length,
+      submitted: tasks.filter((t) => t.status !== 'pendiente').length,
+      approved: tasks.filter((t) => t.status === 'aprobado').length,
+    },
+  };
+}
