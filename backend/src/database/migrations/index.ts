@@ -6,6 +6,7 @@ import { CreateReviews1730000003000 } from './1730000003000-create-reviews.js';
 import { CreateEvents1730000004000 } from './1730000004000-create-events.js';
 import { CreateJury1730000005000 } from './1730000005000-create-jury.js';
 import { CreateThesisReports1730000006000 } from './1730000006000-create-thesis-reports.js';
+import { CreateEvaluations1730000007000 } from './1730000007000-create-evaluations.js';
 
 /** Migraciones en orden cronológico. Se registran aquí de forma explícita (sin globs). */
 export const migrations: (new () => MigrationInterface)[] = [
@@ -16,4 +17,5 @@ export const migrations: (new () => MigrationInterface)[] = [
   CreateEvents1730000004000,
   CreateJury1730000005000,
   CreateThesisReports1730000006000,
+  CreateEvaluations1730000007000,
 ];

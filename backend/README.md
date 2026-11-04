@@ -186,3 +186,37 @@ luego evalúa el jurado. Solo PDF o DOCX, con el mismo límite de tamaño y vali
 Cuándo se puede subir: con la tesis en `en_desarrollo`, `observada` o `en_revision`. Antes (`propuesta`, `tema_aprobado`) todavía no
 corresponde, y con el jurado designado (`jurado`) o después el informe queda fijo (409): si el jurado lo observa, la tesis vuelve
 a `observada` y se habilita una nueva versión. `GET /api/theses/:id` incluye `report` con la última versión.
+
+## Evaluación del jurado
+
+Cada miembro del jurado (presidente, secretario y vocal) evalúa **por su cuenta** la última versión del informe final con una
+**rúbrica ponderada** de cinco criterios (nota de 0 a 20, en pasos de 0,5), puede dejar observaciones y emite un **dictamen
+definitivo**: `aprobado`, `observado` o `desaprobado`.
+
+| Criterio | Peso |
+| --- | --- |
+| `c1` Planteamiento del problema | 20 % |
+| `c2` Marco teórico | 20 % |
+| `c3` Metodología | 25 % |
+| `c4` Resultados y discusión | 25 % |
+| `c5` Redacción y formato | 10 % |
+
+Reglas del dictamen: exige los cinco criterios; **aprobar** exige nota final ≥ 11; **observar** exige al menos una observación.
+Una vez emitido, la evaluación ya no se modifica. Solo se evalúa con la tesis en estado `jurado` y con informe subido.
+
+**Resultado de la tesis.** Cuando los tres miembros dictaminaron sobre el mismo informe, la tesis cambia de estado:
+todos `aprobado` → `sustentacion` · dos o más `desaprobado` → `desaprobada` · en cualquier otro caso → `observada`.
+Si queda `observada`, el estudiante sube una nueva versión del informe, el asesor la pasa a `en_revision` y coordinación vuelve a
+designar el jurado: cada miembro parte de cero sobre la nueva versión y el historial de rondas se conserva.
+
+| Método | Ruta | Acceso |
+| --- | --- | --- |
+| GET | `/api/rubric` | Cualquier usuario: criterios, pesos y nota mínima |
+| GET | `/api/evaluations/mine` | `jurado` · `docente`: mis tesis como jurado y el estado de mi evaluación en cada una |
+| GET | `/api/theses/:id/evaluation` | Miembro del jurado: mi evaluación (borrador vacío si aún no empecé) |
+| PUT | `/api/theses/:id/evaluation/scores` | Miembro del jurado. `{ scores: { c1: 15, c2: 14.5 } }`; solo cambia los criterios enviados |
+| POST · DELETE | `/api/theses/:id/evaluation/observations[/:observationId]` | Miembro del jurado (solo las propias, antes de dictaminar) |
+| POST | `/api/theses/:id/evaluation/verdict` | Miembro del jurado. `{ verdict }`, definitivo |
+| GET | `/api/theses/:id/evaluations` | Administrador y tutores: todo, por ronda. Estudiante: dictámenes y observaciones, sin notas. Un jurado no ve las de sus colegas |
+
+Los tres dictámenes simultáneos se serializan (la tesis se bloquea en la transacción), así que la consolidación nunca se pierde.
