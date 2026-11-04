@@ -7,6 +7,14 @@ export interface Env {
   DATABASE_URL: string;
   /** Activa TLS hacia la base de datos (proveedores en la nube). */
   DATABASE_SSL: boolean;
+  /** Dominio de correo permitido para iniciar sesión (sin @). */
+  INSTITUTIONAL_EMAIL_DOMAIN: string;
+  /** Correo que nace como administrador en su primer ingreso (opcional). */
+  BOOTSTRAP_ADMIN_EMAIL: string;
+  /** Credenciales de la cuenta de servicio de Firebase (opcionales hasta configurarlas). */
+  FIREBASE_PROJECT_ID: string;
+  FIREBASE_CLIENT_EMAIL: string;
+  FIREBASE_PRIVATE_KEY: string;
 }
 
 const texto = (valor: unknown, porDefecto: string) =>
@@ -35,5 +43,10 @@ export function validateEnv(config: Record<string, unknown>): Env {
         : 'postgres://siget:siget@localhost:5432/siget',
     ),
     DATABASE_SSL: texto(config.DATABASE_SSL, 'false') === 'true',
+    INSTITUTIONAL_EMAIL_DOMAIN: texto(config.INSTITUTIONAL_EMAIL_DOMAIN, 'siget.edu.pe').replace(/^@/, '').toLowerCase(),
+    BOOTSTRAP_ADMIN_EMAIL: texto(config.BOOTSTRAP_ADMIN_EMAIL, '').toLowerCase(),
+    FIREBASE_PROJECT_ID: texto(config.FIREBASE_PROJECT_ID, ''),
+    FIREBASE_CLIENT_EMAIL: texto(config.FIREBASE_CLIENT_EMAIL, ''),
+    FIREBASE_PRIVATE_KEY: texto(config.FIREBASE_PRIVATE_KEY, ''),
   };
 }

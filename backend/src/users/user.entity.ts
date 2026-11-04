@@ -1,0 +1,24 @@
+import { Column, Entity } from 'typeorm';
+import { BaseEntity } from '../database/base.entity.js';
+import { USER_ROLES, type UserRole } from './user-role.js';
+
+@Entity('users')
+export class User extends BaseEntity {
+  /** Identificador del usuario en Firebase Authentication. */
+  @Column({ type: 'varchar', length: 128, unique: true })
+  firebaseUid: string;
+
+  /** Correo institucional, siempre en minúsculas. */
+  @Column({ type: 'varchar', length: 255, unique: true })
+  email: string;
+
+  @Column({ type: 'varchar', length: 200 })
+  name: string;
+
+  @Column({ type: 'enum', enum: USER_ROLES, enumName: 'user_role', default: 'universitario' })
+  role: UserRole;
+
+  /** Un usuario inactivo no puede usar la API aunque su token sea válido. */
+  @Column({ type: 'boolean', default: true })
+  active: boolean;
+}

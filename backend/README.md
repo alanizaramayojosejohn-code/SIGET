@@ -37,8 +37,35 @@ Las migraciones se ejecutan solas al arrancar. Para las pruebas e2e hace falta u
 | `FRONTEND_URL` | `http://localhost:5173` | Origen(es) permitidos por CORS |
 | `DATABASE_URL` | `postgres://siget:siget@localhost:5432/siget` | Conexión a PostgreSQL |
 | `DATABASE_SSL` | `false` | TLS hacia la base de datos |
+| `INSTITUTIONAL_EMAIL_DOMAIN` | `siget.edu.pe` | Único dominio de correo que puede ingresar |
+| `BOOTSTRAP_ADMIN_EMAIL` | _(vacío)_ | Correo que nace administrador en su primer ingreso |
+| `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` | _(vacío)_ | Cuenta de servicio de Firebase |
 
 ## Base de datos
 
 - PostgreSQL con TypeORM. El esquema cambia **solo** con migraciones (`src/database/migrations`), nunca con `synchronize`.
 - Todas las entidades extienden `BaseEntity`: clave primaria **UUIDv7** generada en la aplicación.
+
+## Autenticación
+
+El frontend inicia sesión con **Firebase Authentication** y envía el ID token en cada petición:
+
+```
+Authorization: Bearer <ID token de Firebase>
+```
+
+La API valida el token con Firebase Admin y exige un correo **verificado** del dominio institucional
+(`INSTITUTIONAL_EMAIL_DOMAIN`). El **rol vive en la base de datos**, no en Firebase:
+
+- Primer ingreso → se crea el usuario como `universitario` (o `administrador` si coincide con `BOOTSTRAP_ADMIN_EMAIL`).
+- El administrador cambia roles y activa/desactiva cuentas con `PATCH /api/users/:id`.
+- Todo endpoint exige sesión salvo los marcados con `@Public()`; los permisos se declaran con `@Roles(...)`.
+
+| Método | Ruta | Acceso |
+| --- | --- | --- |
+| GET | `/api/auth/me` | Cualquier usuario autenticado |
+| GET | `/api/users` · `/api/users/:id` | `administrador` |
+| PATCH | `/api/users/:id` | `administrador` |
+
+Configurar Firebase: Consola → Configuración del proyecto → Cuentas de servicio → *Generar nueva clave privada*,
+y copiar `project_id`, `client_email` y `private_key` al `.env` (la clave con los saltos de línea como `\n`).
