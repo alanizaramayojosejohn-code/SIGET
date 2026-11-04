@@ -111,3 +111,22 @@ Para el «panel de cada tutor» del estudiante: `GET /api/tasks?createdBy=<id de
 Límite por archivo: `MAX_UPLOAD_MB` (413 si se excede). Las subidas simultáneas de una misma tarea se serializan: una entra y la
 otra recibe 409. El almacenamiento está detrás de `FileStorage`; hoy es disco local (`UPLOADS_DIR`, ignorado por git) y se puede
 reemplazar por otro destino implementando esa clase.
+
+## Revisión y observaciones
+
+El creador de una entrega **revisa** la última versión que subió el estudiante: la **aprueba** o la **observa** con uno o más
+puntos a corregir. Cada punto es una *observación* que el estudiante marca como **levantada** cuando la resuelve.
+
+Flujo de una tarea: `pendiente → entregado → aprobado` · `entregado → observado → (nueva versión) → entregado → …`
+
+| Método | Ruta | Acceso |
+| --- | --- | --- |
+| POST | `/api/tasks/:id/review` | Creador de la entrega · `administrador`. Cuerpo: `{ decision: 'aprobado' \| 'observado', comment?, observations?: string[] }` |
+| GET | `/api/observations?resolved&taskId&thesisId&createdBy&page&limit` | Cada rol ve lo suyo: estudiante las propias, docente las de sus tesis |
+| POST | `/api/observations/:id/resolve` | `universitario` dueño de la tesis (idempotente) |
+| GET | `/api/tasks/:id` | Ahora incluye `reviews` (historial de dictámenes) y `observations` |
+
+Reglas: solo se revisa una tarea en estado `entregado` (si no, 409); observar exige al menos un punto y aprobar no admite
+ninguno; dos revisiones simultáneas de la misma tarea se serializan (una entra, la otra recibe 409). Cada versión se revisa
+una sola vez. El listado `GET /api/tasks` informa `openObservations` (pendientes) sin cargar el detalle.
+Para la bandeja «por revisar» del docente: `GET /api/tasks?status=entregado&createdBy=<su id>`.

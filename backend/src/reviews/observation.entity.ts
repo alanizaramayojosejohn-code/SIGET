@@ -1,0 +1,32 @@
+import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { Task } from '../assignments/task.entity.js';
+import { BaseEntity } from '../database/base.entity.js';
+import { Review } from './review.entity.js';
+
+/** Un punto concreto que el estudiante debe corregir; él mismo lo marca como levantado. */
+@Entity('observations')
+export class Observation extends BaseEntity {
+  @Column({ name: 'review_id', type: 'uuid' })
+  reviewId: string;
+
+  @ManyToOne(() => Review, (r) => r.observations, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'review_id' })
+  review: Review;
+
+  /** Copia del id de la tarea para consultar observaciones sin pasar por la revisión. */
+  @Column({ name: 'task_id', type: 'uuid' })
+  taskId: string;
+
+  @ManyToOne(() => Task, (t) => t.observations, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'task_id' })
+  task: Task;
+
+  @Column({ type: 'text' })
+  detail: string;
+
+  @Column({ type: 'boolean', default: false })
+  resolved: boolean;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  resolvedAt: Date | null;
+}

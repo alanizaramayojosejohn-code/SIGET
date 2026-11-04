@@ -1,5 +1,7 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, Unique } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
+import { Observation } from '../reviews/observation.entity.js';
+import { Review } from '../reviews/review.entity.js';
 import { Thesis } from '../theses/thesis.entity.js';
 import { TASK_STATUSES, type TaskStatus } from './assignment.constants.js';
 import { Assignment } from './assignment.entity.js';
@@ -28,4 +30,10 @@ export class Task extends BaseEntity {
 
   @OneToMany(() => Submission, (s) => s.task)
   submissions: Submission[];
+
+  @OneToMany(() => Review, (r) => r.task)
+  reviews: Review[];
+
+  @OneToMany(() => Observation, (o) => o.task)
+  observations: Observation[];
 }
