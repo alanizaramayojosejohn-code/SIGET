@@ -3,6 +3,10 @@ export interface Env {
   NODE_ENV: 'development' | 'production' | 'test';
   /** Origen del frontend permitido por CORS (varios separados por coma). */
   FRONTEND_URL: string;
+  /** Cadena de conexión a PostgreSQL. */
+  DATABASE_URL: string;
+  /** Activa TLS hacia la base de datos (proveedores en la nube). */
+  DATABASE_SSL: boolean;
 }
 
 const texto = (valor: unknown, porDefecto: string) =>
@@ -24,5 +28,12 @@ export function validateEnv(config: Record<string, unknown>): Env {
     PORT: port,
     NODE_ENV: nodeEnv as Env['NODE_ENV'],
     FRONTEND_URL: texto(config.FRONTEND_URL, 'http://localhost:5173'),
+    DATABASE_URL: texto(
+      config.DATABASE_URL,
+      nodeEnv === 'test'
+        ? 'postgres://siget:siget@localhost:5432/siget_test'
+        : 'postgres://siget:siget@localhost:5432/siget',
+    ),
+    DATABASE_SSL: texto(config.DATABASE_SSL, 'false') === 'true',
   };
 }
