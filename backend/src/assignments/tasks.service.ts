@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -12,7 +11,8 @@ import { v7 as uuidv7 } from 'uuid';
 import { FileStorage } from '../storage/file-storage.js';
 import { ThesisTutor } from '../theses/thesis-tutor.entity.js';
 import type { User } from '../users/user.entity.js';
-import { ALLOWED_FILES, SUBMITTABLE } from './assignment.constants.js';
+import { validateUpload } from '../storage/uploads.js';
+import { SUBMITTABLE } from './assignment.constants.js';
 import type { ListTasksQuery } from './dto/assignment.dto.js';
 import { Submission } from './submission.entity.js';
 import { Task } from './task.entity.js';
@@ -25,13 +25,6 @@ const RELATIONS = {
   reviews: { reviewer: true, submission: true },
   observations: { review: { reviewer: true, submission: true } },
 } as const;
-
-/** Nombre de archivo seguro: sin rutas ni caracteres de control, y corregida la codificación de multer. */
-function cleanFileName(raw: string): string {
-  const utf8 = Buffer.from(raw, 'latin1').toString('utf8');
-  const base = Array.from(utf8, (c) => (c === '/' || c === '\\' || c.charCodeAt(0) < 32 ? '_' : c)).join('').trim();
-  return base.slice(-255) || 'archivo';
-}
 
 @Injectable()
 export class TasksService {
@@ -113,22 +106,14 @@ export class TasksService {
   // ── Entrega de archivos ──────────────────────────────────────
 
   async submit(user: User, id: string, file: Express.Multer.File | undefined, comment?: string) {
-    if (!file) throw new BadRequestException('Adjunta un archivo en el campo "file"');
-
     const task = await this.load(id);
     if (task.thesis.studentId !== user.id) throw new ForbiddenException('Esta tarea no es tuya');
     this.assertSubmittable(task.status);
 
-    const originalName = cleanFileName(file.originalname);
-    const extension = originalName.split('.').pop()?.toLowerCase() ?? '';
-    const allowed = ALLOWED_FILES[extension];
-    if (!allowed) throw new BadRequestException('Solo se admiten archivos PDF, DOCX o ZIP');
-    if (!file.size || !file.buffer.subarray(0, allowed.magic.length).equals(allowed.magic)) {
-      throw new BadRequestException(`El contenido no corresponde a un archivo .${extension} válido`);
-    }
+    const { originalName, extension, mime } = validateUpload(file, ['pdf', 'docx', 'zip']);
 
     const key = `submissions/${task.id}/${uuidv7()}.${extension}`;
-    await this.storage.save(key, file.buffer);
+    await this.storage.save(key, file!.buffer);
 
     try {
       const submission = await this.db.transaction(async (tx) => {
@@ -144,8 +129,8 @@ export class TasksService {
             version: last + 1,
             originalName,
             storageKey: key,
-            mimeType: allowed.mime,
-            sizeBytes: file.size,
+            mimeType: mime,
+            sizeBytes: file!.size,
             comment: comment?.trim() ?? '',
             late: Date.now() > task.assignment.dueAt.getTime(),
             submittedBy: user.id,

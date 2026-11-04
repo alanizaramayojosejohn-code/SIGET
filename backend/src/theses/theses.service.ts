@@ -23,11 +23,17 @@ import { Thesis } from './thesis.entity.js';
 const POSTGRES_UNIQUE_VIOLATION = '23505';
 const isUniqueViolation = (error: unknown) => (error as { code?: string }).code === POSTGRES_UNIQUE_VIOLATION;
 
-export const RELATIONS = { student: true, tutors: { tutor: true }, jury: { juror: true } } as const;
+export const RELATIONS = {
+  student: true,
+  tutors: { tutor: true },
+  jury: { juror: true },
+  reports: true,
+} as const;
 
 /** Lo que la API expone de una tesis (sin datos internos de la base). */
 export function toView(t: Thesis) {
   const orden = (r: TutorRole) => TUTOR_ROLES.indexOf(r);
+  const latest = [...t.reports].sort((a, b) => b.version - a.version)[0];
   return {
     id: t.id,
     code: t.code,
@@ -38,6 +44,10 @@ export function toView(t: Thesis) {
     period: t.period,
     createdAt: t.createdAt,
     updatedAt: t.updatedAt,
+    /** Última versión del informe final, o `null` si el estudiante aún no sube ninguna. */
+    report: latest
+      ? { id: latest.id, version: latest.version, originalName: latest.originalName, submittedAt: latest.createdAt }
+      : null,
     student: {
       id: t.student.id,
       name: t.student.name,
@@ -85,7 +95,8 @@ export class ThesesService {
       .leftJoinAndSelect('t.tutors', 'tt')
       .leftJoinAndSelect('tt.tutor', 'tu')
       .leftJoinAndSelect('t.jury', 'jm')
-      .leftJoinAndSelect('jm.juror', 'ju');
+      .leftJoinAndSelect('jm.juror', 'ju')
+      .leftJoinAndSelect('t.reports', 'rp');
 
     // Un docente ve las tesis que asesora y también aquellas donde fue designado jurado.
     const asJuror = 't.id IN (SELECT thesis_id FROM jury_members WHERE juror_id = :uid)';
@@ -129,6 +140,13 @@ export class ThesesService {
     const thesis = await this.load(id);
     this.assertCanView(user, thesis);
     return toView(thesis);
+  }
+
+  /** Carga la tesis comprobando que el usuario tiene acceso a ella (404 si no existe, 403 si no es suya). */
+  async access(user: User, id: string): Promise<Thesis> {
+    const thesis = await this.load(id);
+    this.assertCanView(user, thesis);
+    return thesis;
   }
 
   private async load(id: string) {
