@@ -28,6 +28,13 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ MAX_UPLOAD_MB: 'mucho' })).toThrow('MAX_UPLOAD_MB inválido');
   });
 
+  it('valida el cupo de asesoría', () => {
+    expect(validateEnv({}).ADVISOR_CAPACITY).toBe(8);
+    expect(validateEnv({ ADVISOR_CAPACITY: '3' }).ADVISOR_CAPACITY).toBe(3);
+    expect(() => validateEnv({ ADVISOR_CAPACITY: '0' })).toThrow('ADVISOR_CAPACITY inválido');
+    expect(() => validateEnv({ ADVISOR_CAPACITY: '2.5' })).toThrow('ADVISOR_CAPACITY inválido');
+  });
+
   it('rechaza un puerto inválido', () => {
     expect(() => validateEnv({ PORT: 'abc' })).toThrow('PORT inválido');
   });

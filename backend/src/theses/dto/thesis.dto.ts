@@ -1,8 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -22,6 +23,9 @@ import {
   type ThesisStatus,
   type TutorRole,
 } from '../thesis.constants.js';
+
+const toBoolean = ({ value }: { value: unknown }) =>
+  value === 'true' ? true : value === 'false' ? false : value;
 
 export class TutorAssignmentDto {
   @ApiProperty({ format: 'uuid', description: 'Usuario con rol docente.' })
@@ -116,9 +120,35 @@ export class ListThesesQuery {
   @IsIn(THESIS_STATUSES)
   status?: ThesisStatus;
 
+  @ApiPropertyOptional({ description: 'true = tesis sin asesor; false = con asesor.' })
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  withoutAdvisor?: boolean;
+
+  @ApiPropertyOptional({ description: 'true = tesis sin jurado designado; false = con jurado.' })
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  withoutJury?: boolean;
+
   @ApiPropertyOptional({ description: 'Busca en título, código y nombre del estudiante.' })
   @IsOptional()
   @IsString()
   @Length(1, 100)
   q?: string;
+}
+
+export class DesignateJuryDto {
+  @ApiProperty({ format: 'uuid', description: 'Presidente del jurado (docente o jurado).' })
+  @IsUUID()
+  presidentId: string;
+
+  @ApiProperty({ format: 'uuid', description: 'Secretario del jurado.' })
+  @IsUUID()
+  secretaryId: string;
+
+  @ApiProperty({ format: 'uuid', description: 'Vocal del jurado.' })
+  @IsUUID()
+  vocalId: string;
 }

@@ -6,17 +6,24 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { User } from '../users/user.entity.js';
 import type { CreateThesisDto, ListThesesQuery, TutorAssignmentDto, UpdateThesisDto } from './dto/thesis.dto.js';
-import { ASESOR_STATUSES, TUTOR_ROLES, type TutorRole } from './thesis.constants.js';
+import {
+  ASESOR_STATUSES,
+  JURY_ROLES,
+  POST_JURY_STATUSES,
+  TUTOR_ROLES,
+  type TutorRole,
+} from './thesis.constants.js';
 import { ThesisTutor } from './thesis-tutor.entity.js';
 import { Thesis } from './thesis.entity.js';
 
 const POSTGRES_UNIQUE_VIOLATION = '23505';
 const isUniqueViolation = (error: unknown) => (error as { code?: string }).code === POSTGRES_UNIQUE_VIOLATION;
 
-const RELATIONS = { student: true, tutors: { tutor: true } } as const;
+export const RELATIONS = { student: true, tutors: { tutor: true }, jury: { juror: true } } as const;
 
 /** Lo que la API expone de una tesis (sin datos internos de la base). */
 export function toView(t: Thesis) {
@@ -46,6 +53,15 @@ export function toView(t: Thesis) {
         area: x.tutor.area,
         role: x.role,
       })),
+    jury: [...t.jury]
+      .sort((a, b) => JURY_ROLES.indexOf(a.role) - JURY_ROLES.indexOf(b.role))
+      .map((x) => ({
+        id: x.juror.id,
+        name: x.juror.name,
+        email: x.juror.email,
+        area: x.juror.area,
+        role: x.role,
+      })),
   };
 }
 
@@ -56,6 +72,7 @@ export class ThesesService {
     @InjectRepository(ThesisTutor) private readonly tutors: Repository<ThesisTutor>,
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly db: DataSource,
+    private readonly config: ConfigService,
   ) {}
 
   // ── Lectura ──────────────────────────────────────────────────
@@ -66,12 +83,26 @@ export class ThesesService {
       .createQueryBuilder('t')
       .innerJoinAndSelect('t.student', 's')
       .leftJoinAndSelect('t.tutors', 'tt')
-      .leftJoinAndSelect('tt.tutor', 'tu');
+      .leftJoinAndSelect('tt.tutor', 'tu')
+      .leftJoinAndSelect('t.jury', 'jm')
+      .leftJoinAndSelect('jm.juror', 'ju');
 
+    // Un docente ve las tesis que asesora y también aquellas donde fue designado jurado.
+    const asJuror = 't.id IN (SELECT thesis_id FROM jury_members WHERE juror_id = :uid)';
     if (user.role === 'universitario') qb.andWhere('t.studentId = :uid', { uid: user.id });
     else if (user.role === 'docente') {
-      qb.andWhere('t.id IN (SELECT thesis_id FROM thesis_tutors WHERE tutor_id = :uid)', { uid: user.id });
-    } else if (user.role !== 'administrador') qb.andWhere('1 = 0');
+      qb.andWhere(`(t.id IN (SELECT thesis_id FROM thesis_tutors WHERE tutor_id = :uid) OR ${asJuror})`, {
+        uid: user.id,
+      });
+    } else if (user.role === 'jurado') qb.andWhere(asJuror, { uid: user.id });
+    else if (user.role !== 'administrador') qb.andWhere('1 = 0');
+
+    const hasAdvisor = `EXISTS (SELECT 1 FROM thesis_tutors x WHERE x.thesis_id = t.id AND x.role = 'asesor')`;
+    if (query.withoutAdvisor !== undefined) {
+      qb.andWhere(query.withoutAdvisor ? `NOT ${hasAdvisor}` : hasAdvisor);
+    }
+    const hasJury = 'EXISTS (SELECT 1 FROM jury_members x WHERE x.thesis_id = t.id)';
+    if (query.withoutJury !== undefined) qb.andWhere(query.withoutJury ? `NOT ${hasJury}` : hasJury);
 
     if (query.status) qb.andWhere('t.status = :status', { status: query.status });
     if (query.q) {
@@ -110,6 +141,7 @@ export class ThesesService {
     const allowed =
       user.role === 'administrador' ||
       (user.role === 'universitario' && thesis.studentId === user.id) ||
+      (['docente', 'jurado'].includes(user.role) && thesis.jury.some((j) => j.jurorId === user.id)) ||
       (user.role === 'docente' && thesis.tutors.some((t) => t.tutorId === user.id));
     if (!allowed) throw new ForbiddenException('No tienes acceso a esta tesis');
   }
@@ -141,6 +173,7 @@ export class ThesesService {
         });
         await tx.save(thesis);
         for (const a of assignments) {
+          if (a.role === 'asesor') await this.lockAndCheckCapacity(tx, a.tutorId);
           await tx.save(tx.create(ThesisTutor, { thesisId: thesis.id, tutorId: a.tutorId, role: a.role }));
         }
         return thesis.id;
@@ -162,6 +195,10 @@ export class ThesesService {
     if (user.role !== 'administrador') {
       const isAsesor = thesis.tutors.some((t) => t.tutorId === user.id && t.role === 'asesor');
       if (!isAsesor) throw new ForbiddenException('Solo el asesor de la tesis puede actualizarla');
+
+      if (dto.status && POST_JURY_STATUSES.includes(thesis.status)) {
+        throw new ForbiddenException('La tesis ya pasó a jurado: el estado lo decide coordinación');
+      }
 
       const { status, ...others } = dto;
       if (Object.values(others).some((v) => v !== undefined)) {
@@ -186,13 +223,16 @@ export class ThesesService {
     await this.assertValidAssignments([{ tutorId, role }]);
 
     try {
-      const existing = await this.tutors.findOneBy({ thesisId, tutorId });
-      if (existing) {
-        existing.role = role;
-        await this.tutors.save(existing);
-      } else {
-        await this.tutors.save(this.tutors.create({ thesisId, tutorId, role }));
-      }
+      await this.db.transaction(async (tx) => {
+        if (role === 'asesor') await this.lockAndCheckCapacity(tx, tutorId, thesisId);
+        const existing = await tx.findOneBy(ThesisTutor, { thesisId, tutorId });
+        if (existing) {
+          existing.role = role;
+          await tx.save(existing);
+        } else {
+          await tx.save(tx.create(ThesisTutor, { thesisId, tutorId, role }));
+        }
+      });
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException('La tesis ya tiene un asesor');
       throw error;
@@ -203,6 +243,48 @@ export class ThesesService {
   async removeTutor(thesisId: string, tutorId: string) {
     const result = await this.tutors.delete({ thesisId, tutorId });
     if (!result.affected) throw new NotFoundException('Ese tutor no está asignado a la tesis');
+  }
+
+  /** Tesis que un docente asesora como asesor principal. */
+  private advisorLoad(manager: EntityManager, tutorId: string, exceptThesisId?: string) {
+    const qb = manager
+      .createQueryBuilder(ThesisTutor, 'tt')
+      .where(`tt.tutorId = :tutorId AND tt.role = 'asesor'`, { tutorId });
+    if (exceptThesisId) qb.andWhere('tt.thesisId != :exceptThesisId', { exceptThesisId });
+    return qb.getCount();
+  }
+
+  /**
+   * Comprueba el cupo del asesor. Toma un candado por docente durante la transacción, para que
+   * dos asignaciones simultáneas no superen el cupo.
+   */
+  private async lockAndCheckCapacity(tx: EntityManager, tutorId: string, exceptThesisId?: string) {
+    await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`advisor:${tutorId}`]);
+    const capacity = this.config.get<number>('ADVISOR_CAPACITY')!;
+    if ((await this.advisorLoad(tx, tutorId, exceptThesisId)) >= capacity) {
+      throw new ConflictException(`Este docente ya asesora el máximo de ${capacity} tesis`);
+    }
+  }
+
+  /** Carga de cada docente activo como asesor, con su cupo. */
+  async advisorsLoad() {
+    const capacity = this.config.get<number>('ADVISOR_CAPACITY')!;
+    const rows = await this.users
+      .createQueryBuilder('u')
+      .leftJoin(ThesisTutor, 'tt', `tt.tutorId = u.id AND tt.role = 'asesor'`)
+      .select('u.id', 'id')
+      .addSelect('u.name', 'name')
+      .addSelect('u.area', 'area')
+      .addSelect('count(tt.id)::int', 'load')
+      .where(`u.role = 'docente' AND u.active = true`)
+      .groupBy('u.id')
+      .orderBy('count(tt.id)', 'DESC')
+      .addOrderBy('u.name', 'ASC')
+      .getRawMany<{ id: string; name: string; area: string | null; load: number }>();
+    return {
+      capacity,
+      data: rows.map((r) => ({ ...r, capacity, full: r.load >= capacity })),
+    };
   }
 
   /** Cada tutor debe ser un docente activo, sin repetirse, y como máximo un asesor. */

@@ -2,14 +2,24 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../auth/decorators.js';
 import type { User } from '../users/user.entity.js';
-import { CreateThesisDto, ListThesesQuery, SetTutorRoleDto, UpdateThesisDto } from './dto/thesis.dto.js';
+import {
+  CreateThesisDto,
+  DesignateJuryDto,
+  ListThesesQuery,
+  SetTutorRoleDto,
+  UpdateThesisDto,
+} from './dto/thesis.dto.js';
+import { JuryService } from './jury.service.js';
 import { ThesesService } from './theses.service.js';
 
 @ApiTags('Tesis')
 @ApiBearerAuth()
 @Controller('theses')
 export class ThesesController {
-  constructor(private readonly theses: ThesesService) {}
+  constructor(
+    private readonly theses: ThesesService,
+    private readonly jury: JuryService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Lista tesis: todas (administrador), las que asesoras (docente) o la propia (universitario)' })
@@ -61,5 +71,24 @@ export class ThesesController {
   @ApiOperation({ summary: 'Quita un tutor de la tesis' })
   removeTutor(@Param('id', ParseUUIDPipe) id: string, @Param('tutorId', ParseUUIDPipe) tutorId: string) {
     return this.theses.removeTutor(id, tutorId);
+  }
+
+  @Put(':id/jury')
+  @Roles('administrador')
+  @ApiOperation({ summary: 'Designa (o reemplaza) el jurado: presidente, secretario y vocal. La tesis pasa a «jurado»' })
+  designateJury(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DesignateJuryDto,
+  ) {
+    return this.jury.designate(user, id, dto);
+  }
+
+  @Delete(':id/jury')
+  @HttpCode(204)
+  @Roles('administrador')
+  @ApiOperation({ summary: 'Quita el jurado y devuelve la tesis a «en revisión» (solo antes de la sustentación)' })
+  clearJury(@Param('id', ParseUUIDPipe) id: string) {
+    return this.jury.clear(id);
   }
 }

@@ -13,6 +13,8 @@ export default defineConfig({
       // Las subidas de las pruebas van a una carpeta temporal, con un límite chico para probar el 413.
       UPLOADS_DIR: join(tmpdir(), 'siget-e2e-uploads'),
       MAX_UPLOAD_MB: '1',
+      // Cupo chico para poder probar el límite de asesoría sin crear decenas de tesis.
+      ADVISOR_CAPACITY: '2',
     },
   },
 });

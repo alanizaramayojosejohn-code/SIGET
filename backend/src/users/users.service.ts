@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
 import { User } from './user.entity.js';
 import type { UserRole } from './user-role.js';
@@ -21,8 +21,8 @@ export class UsersService {
     private readonly config: ConfigService,
   ) {}
 
-  findAll(role?: UserRole) {
-    return this.users.find({ where: role ? { role } : {}, order: { createdAt: 'ASC' } });
+  findAll(roles?: UserRole[]) {
+    return this.users.find({ where: roles?.length ? { role: In(roles) } : {}, order: { createdAt: 'ASC' } });
   }
 
   async findOne(id: string) {
