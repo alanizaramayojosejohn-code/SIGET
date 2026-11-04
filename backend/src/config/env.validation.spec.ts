@@ -1,0 +1,19 @@
+import { validateEnv } from './env.validation.js';
+
+describe('validateEnv', () => {
+  it('aplica valores por defecto', () => {
+    expect(validateEnv({})).toEqual({
+      PORT: 3000,
+      NODE_ENV: 'development',
+      FRONTEND_URL: 'http://localhost:5173',
+    });
+  });
+
+  it('rechaza un puerto inválido', () => {
+    expect(() => validateEnv({ PORT: 'abc' })).toThrow('PORT inválido');
+  });
+
+  it('rechaza un NODE_ENV desconocido', () => {
+    expect(() => validateEnv({ NODE_ENV: 'staging' })).toThrow('NODE_ENV inválido');
+  });
+});
