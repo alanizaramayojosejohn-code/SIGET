@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/decorators.js';
+import { ListUsersQuery } from './dto/list-users.query.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UsersService } from './users.service.js';
 
@@ -13,8 +14,8 @@ export class UsersController {
 
   @Get()
   @ApiOperation({ summary: 'Lista los usuarios' })
-  findAll() {
-    return this.users.findAll();
+  findAll(@Query() query: ListUsersQuery) {
+    return this.users.findAll(query.role);
   }
 
   @Get(':id')

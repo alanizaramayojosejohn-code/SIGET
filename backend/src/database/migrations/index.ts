@@ -1,5 +1,9 @@
 import type { MigrationInterface } from 'typeorm';
 import { CreateUsers1730000000000 } from './1730000000000-create-users.js';
+import { CreateTheses1730000001000 } from './1730000001000-create-theses.js';
 
 /** Migraciones en orden cronológico. Se registran aquí de forma explícita (sin globs). */
-export const migrations: (new () => MigrationInterface)[] = [CreateUsers1730000000000];
+export const migrations: (new () => MigrationInterface)[] = [
+  CreateUsers1730000000000,
+  CreateTheses1730000001000,
+];
