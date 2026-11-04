@@ -130,3 +130,23 @@ Reglas: solo se revisa una tarea en estado `entregado` (si no, 409); observar ex
 ninguno; dos revisiones simultáneas de la misma tarea se serializan (una entra, la otra recibe 409). Cada versión se revisa
 una sola vez. El listado `GET /api/tasks` informa `openObservations` (pendientes) sin cargar el detalle.
 Para la bandeja «por revisar» del docente: `GET /api/tasks?status=entregado&createdBy=<su id>`.
+
+## Cronograma
+
+Un solo endpoint devuelve la agenda del usuario, mezclando eventos guardados y fechas que se derivan de las entregas:
+
+| `kind` | Qué es | Quién lo ve |
+| --- | --- | --- |
+| `reunion` | Cita de un docente con el estudiante de una tesis | Ese estudiante, sus tutores, el administrador |
+| `hito` | Fecha global del periodo (cierre de informes, etc.) | Todos |
+| `entrega` | Fecha límite de una entrega **aún abierta** (`pendiente` u `observado`). No se guarda: se calcula. Estudiante: una por tarea. Docente: una por entrega suya, con cuántos faltan | Estudiante dueño · docente creador |
+
+| Método | Ruta | Acceso |
+| --- | --- | --- |
+| GET | `/api/schedule?from&to` | Cualquier rol. Por defecto desde ahora y 60 días; rango máximo 366 días; orden cronológico |
+| POST | `/api/events` | `docente` crea reuniones con estudiantes que tutora · `administrador` crea hitos y cualquier reunión |
+| PATCH | `/api/events/:id` | Su creador · `administrador` (título, detalle, fecha, lugar) |
+| DELETE | `/api/events/:id` | Su creador · `administrador` |
+
+Cada elemento trae `ref: { type, id }` (`event`, `task` o `assignment`) para enlazar con su pantalla. La base de datos
+garantiza que un hito no lleve tesis y que una reunión sí la lleve.

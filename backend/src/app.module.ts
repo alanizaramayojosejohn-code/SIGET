@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AssignmentsModule } from './assignments/assignments.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
+import { ScheduleModule } from './schedule/schedule.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { ThesesModule } from './theses/theses.module.js';
@@ -9,7 +10,7 @@ import { validateEnv } from './config/env.validation.js';
 import { HealthController } from './health/health.controller.js';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }), DatabaseModule, AuthModule, ThesesModule, AssignmentsModule, ReviewsModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }), DatabaseModule, AuthModule, ThesesModule, AssignmentsModule, ReviewsModule, ScheduleModule],
   controllers: [HealthController],
 })
 export class AppModule {}
