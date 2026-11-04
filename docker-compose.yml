@@ -1,0 +1,22 @@
+# Base de datos local para desarrollo:  docker compose up -d
+services:
+  db:
+    image: postgres:16
+    container_name: siget-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: siget
+      POSTGRES_PASSWORD: siget
+      POSTGRES_DB: siget
+    ports:
+      - '5432:5432'
+    volumes:
+      - siget-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U siget -d siget']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  siget-db-data:
