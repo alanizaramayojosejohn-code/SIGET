@@ -1,3 +1,4 @@
+import { observationView, reviewView } from '../reviews/views.js';
 import type { Assignment } from './assignment.entity.js';
 import type { Submission } from './submission.entity.js';
 import type { Task } from './task.entity.js';
@@ -13,10 +14,21 @@ export const submissionView = (s: Submission) => ({
   submittedAt: s.createdAt,
 });
 
+/**
+ * Orden cronológico estable. Los registros creados en una misma transacción comparten `createdAt`,
+ * así que se desempata por el id (UUIDv7, que crece con el tiempo de creación).
+ */
+const chronological = (a: { createdAt: Date; id: string }, b: { createdAt: Date; id: string }) =>
+  a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id);
+
 const byVersion = (a: Submission, b: Submission) => a.version - b.version;
 
-/** Vista de una tarea de estudiante (necesita assignment+creator, thesis+student y submissions cargados). */
-export function taskView(t: Task) {
+/**
+ * Vista de una tarea de estudiante (necesita assignment+creator, thesis+student y submissions cargados).
+ * Si además vienen cargadas `reviews` y `observations` (detalle) se incluyen completas; en los
+ * listados solo se informa cuántas observaciones siguen pendientes (`openObservations`).
+ */
+export function taskView(t: Task & { openObservations?: number }) {
   const submissions = [...t.submissions].sort(byVersion).map(submissionView);
   const dueAt = t.assignment.dueAt;
   return {
@@ -34,6 +46,13 @@ export function taskView(t: Task) {
     },
     submissions,
     latestSubmission: submissions.at(-1) ?? null,
+    openObservations: t.openObservations ?? t.observations?.filter((o) => !o.resolved).length ?? 0,
+    ...(t.reviews && t.observations
+      ? {
+          reviews: [...t.reviews].sort(chronological).map(reviewView),
+          observations: [...t.observations].sort(chronological).map((o) => observationView(o, t.assignment.title)),
+        }
+      : {}),
   };
 }
 

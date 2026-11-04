@@ -18,7 +18,13 @@ import { Submission } from './submission.entity.js';
 import { Task } from './task.entity.js';
 import { submissionView, taskView } from './views.js';
 
-const RELATIONS = { assignment: { creator: true }, thesis: { student: true }, submissions: true } as const;
+const RELATIONS = {
+  assignment: { creator: true },
+  thesis: { student: true },
+  submissions: true,
+  reviews: { reviewer: true, submission: true },
+  observations: { review: { reviewer: true, submission: true } },
+} as const;
 
 /** Nombre de archivo seguro: sin rutas ni caracteres de control, y corregida la codificación de multer. */
 function cleanFileName(raw: string): string {
@@ -63,7 +69,22 @@ export class TasksService {
       .take(query.limit)
       .getManyAndCount();
 
-    return { data: rows.map(taskView), total, page: query.page, limit: query.limit };
+    // Observaciones pendientes de cada tarea de la página, en una sola consulta.
+    const pending = rows.length
+      ? await this.db.query<{ task_id: string; n: number }[]>(
+          `SELECT task_id, count(*)::int AS n FROM observations
+           WHERE resolved = false AND task_id = ANY($1) GROUP BY task_id`,
+          [rows.map((r) => r.id)],
+        )
+      : [];
+    const openByTask = new Map(pending.map((p) => [p.task_id, p.n]));
+
+    return {
+      data: rows.map((t) => taskView(Object.assign(t, { openObservations: openByTask.get(t.id) ?? 0 }))),
+      total,
+      page: query.page,
+      limit: query.limit,
+    };
   }
 
   async get(user: User, id: string) {

@@ -27,5 +27,6 @@ import { TasksService } from './tasks.service.js';
   ],
   controllers: [AssignmentsController, TasksController],
   providers: [AssignmentsService, TasksService],
+  exports: [TasksService],
 })
 export class AssignmentsModule {}
