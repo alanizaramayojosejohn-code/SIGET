@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
 import { User } from './user.entity.js';
+import type { UserRole } from './user-role.js';
 
 export interface Identity {
   uid: string;
@@ -20,8 +21,8 @@ export class UsersService {
     private readonly config: ConfigService,
   ) {}
 
-  findAll() {
-    return this.users.find({ order: { createdAt: 'ASC' } });
+  findAll(role?: UserRole) {
+    return this.users.find({ where: role ? { role } : {}, order: { createdAt: 'ASC' } });
   }
 
   async findOne(id: string) {
@@ -33,7 +34,14 @@ export class UsersService {
   async update(id: string, dto: UpdateUserDto) {
     const user = await this.findOne(id);
     Object.assign(user, dto);
-    return this.users.save(user);
+    try {
+      return await this.users.save(user);
+    } catch (error) {
+      if ((error as { code?: string }).code === POSTGRES_UNIQUE_VIOLATION) {
+        throw new ConflictException('Ese código universitario ya está asignado a otro usuario');
+      }
+      throw error;
+    }
   }
 
   /**
@@ -49,6 +57,8 @@ export class UsersService {
     const user = this.users.create({
       firebaseUid: uid,
       email,
+      studentCode: null,
+      area: null,
       name: name?.trim() || email.split('@')[0],
       role: bootstrap && bootstrap === email ? 'administrador' : 'universitario',
     });

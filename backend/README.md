@@ -69,3 +69,21 @@ La API valida el token con Firebase Admin y exige un correo **verificado** del d
 
 Configurar Firebase: Consola → Configuración del proyecto → Cuentas de servicio → *Generar nueva clave privada*,
 y copiar `project_id`, `client_email` y `private_key` al `.env` (la clave con los saltos de línea como `\n`).
+
+## Tesis y tutores
+
+Cada estudiante (usuario `universitario`) tiene **una** tesis; a cada tesis se le asignan docentes con un rol:
+`asesor` (uno solo), `coasesor` o `metodologo`. El código de expediente (`EXP-2026-0001`) se genera solo.
+
+| Método | Ruta | Acceso |
+| --- | --- | --- |
+| GET | `/api/theses?page&limit&status&q` | Cada rol ve lo suyo: administrador todas, docente las que asesora, universitario la propia |
+| GET | `/api/theses/mine` | `universitario`: su tesis con sus tutores |
+| GET | `/api/theses/:id` | Si tienes acceso a esa tesis |
+| POST | `/api/theses` | `administrador` (acepta `tutors: [{ tutorId, role }]`) |
+| PATCH | `/api/theses/:id` | `administrador` edita todo; el asesor de la tesis solo cambia el estado a `observada`, `en_desarrollo` o `en_revision` |
+| PUT | `/api/theses/:id/tutors/:tutorId` | `administrador`: asigna o cambia el rol de un tutor |
+| DELETE | `/api/theses/:id/tutors/:tutorId` | `administrador` |
+| GET | `/api/users?role=docente` | `administrador`: docentes disponibles para asignar |
+
+`PATCH /api/users/:id` ahora también acepta `studentCode` (`2019-45088`) y `area`.

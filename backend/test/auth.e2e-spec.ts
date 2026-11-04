@@ -1,54 +1,29 @@
 import { vi } from 'vitest';
-import { Test } from '@nestjs/testing';
-import { UnauthorizedException, type INestApplication } from '@nestjs/common';
-import request from 'supertest';
-import { DataSource } from 'typeorm';
-import { AppModule } from './../src/app.module.js';
-import { TokenVerifier, type VerifiedToken } from './../src/auth/token-verifier.js';
-import { configureApp } from './../src/setup.js';
+import type { INestApplication } from '@nestjs/common';
+import type { DataSource } from 'typeorm';
+import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
 
 // El entorno se lee al importar AppModule, así que debe fijarse antes de los imports.
 vi.hoisted(() => {
   process.env.BOOTSTRAP_ADMIN_EMAIL = 'admin@siget.edu.pe';
 });
 
-/** Token simulado: `uid|correo|verificado|nombre` (cualquier otro texto es inválido). */
-class FakeVerifier extends TokenVerifier {
-  async verify(token: string): Promise<VerifiedToken> {
-    const [uid, email, verified, name] = token.split('|');
-    if (!uid || !email) throw new UnauthorizedException('Token inválido o vencido');
-    return { uid, email, emailVerified: verified === 'true', name: name ? decodeURIComponent(name) : undefined };
-  }
-}
-
-const token = (uid: string, email: string, verified = true, name = '') =>
-  `${uid}|${email}|${verified}|${encodeURIComponent(name)}`;
-const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
-
 describe('Autenticación y usuarios (e2e)', () => {
   let app: INestApplication;
   let db: DataSource;
+  let http: ReturnType<typeof createTestApp> extends Promise<infer T> ? T['http'] : never;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(TokenVerifier)
-      .useClass(FakeVerifier)
-      .compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app);
-    await app.init();
-    db = app.get(DataSource);
+    ({ app, db, http } = await createTestApp());
   });
 
   beforeEach(async () => {
-    await db.query('TRUNCATE TABLE "users"');
+    await resetDatabase(db);
   });
 
   afterAll(async () => {
     await app.close();
   });
-
-  const http = () => request(app.getHttpServer());
 
   it('rechaza peticiones sin token', async () => {
     await http().get('/api/auth/me').expect(401);
