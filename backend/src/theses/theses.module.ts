@@ -13,5 +13,6 @@ import { ThesesService } from './theses.service.js';
   imports: [TypeOrmModule.forFeature([Thesis, ThesisTutor, JuryMember, User])],
   controllers: [ThesesController, AdvisorsController],
   providers: [ThesesService, JuryService],
+  exports: [ThesesService],
 })
 export class ThesesModule {}

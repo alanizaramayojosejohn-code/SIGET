@@ -1,0 +1,36 @@
+import { cleanFileName, validateUpload } from './uploads.js';
+
+const file = (name: string, content: Buffer | string): Express.Multer.File =>
+  ({ originalname: name, buffer: Buffer.from(content), size: Buffer.from(content).length }) as Express.Multer.File;
+
+describe('validateUpload', () => {
+  it('acepta un PDF y un DOCX por su firma', () => {
+    expect(validateUpload(file('a.pdf', '%PDF-1.4 x'), ['pdf'])).toMatchObject({ extension: 'pdf', mime: 'application/pdf' });
+    expect(validateUpload(file('b.DOCX', Buffer.from([0x50, 0x4b, 0x03, 0x04, 1])), ['pdf', 'docx']).extension).toBe('docx');
+  });
+
+  it('rechaza extensiones fuera de la lista permitida', () => {
+    expect(() => validateUpload(file('a.zip', Buffer.from([0x50, 0x4b, 0x03, 0x04])), ['pdf', 'docx'])).toThrow('PDF, DOCX');
+    expect(() => validateUpload(file('virus.exe', 'MZ'), ['pdf'])).toThrow('Solo se admiten');
+  });
+
+  it('rechaza contenido que no coincide con la extensión', () => {
+    expect(() => validateUpload(file('falso.pdf', 'no es pdf'), ['pdf'])).toThrow('no corresponde');
+  });
+
+  it('rechaza archivo ausente o vacío', () => {
+    expect(() => validateUpload(undefined, ['pdf'])).toThrow('Adjunta un archivo');
+    expect(() => validateUpload(file('vacio.pdf', ''), ['pdf'])).toThrow('no corresponde');
+  });
+});
+
+describe('cleanFileName', () => {
+  it('quita rutas y caracteres de control', () => {
+    expect(cleanFileName('../../etc/passwd')).toBe('.._.._etc_passwd');
+    expect(cleanFileName('a\u0000b.pdf')).toBe('a_b.pdf');
+  });
+
+  it('corrige los nombres con tildes que multer entrega en latin1', () => {
+    expect(cleanFileName(Buffer.from('Informe ñ.pdf', 'utf8').toString('latin1'))).toBe('Informe ñ.pdf');
+  });
+});

@@ -171,3 +171,18 @@ asignaciones simultáneas no superan el límite.
 
 `GET /api/theses` y `GET /api/theses/:id` ahora incluyen `jury`, y un jurado designado (rol `jurado`, o un docente) **ve las
 tesis donde fue designado**. Una vez la tesis pasa a `jurado` o más allá, el asesor ya no puede cambiar su estado.
+
+## Informe final
+
+El estudiante sube el informe final **aparte de las entregas**: son versiones (v1, v2…) ligadas a la tesis. Es el documento que
+luego evalúa el jurado. Solo PDF o DOCX, con el mismo límite de tamaño y validación por contenido que las entregas.
+
+| Método | Ruta | Acceso |
+| --- | --- | --- |
+| POST | `/api/theses/:id/report` | `universitario` dueño de la tesis. `multipart/form-data`: `file` y `comment` opcional |
+| GET | `/api/theses/:id/report` | Historial de versiones (la más reciente primero). Quien tenga acceso a la tesis: estudiante, tutores, jurado designado, administrador |
+| GET | `/api/theses/:id/report/:reportId/file` | Descarga una versión (mismo acceso) |
+
+Cuándo se puede subir: con la tesis en `en_desarrollo`, `observada` o `en_revision`. Antes (`propuesta`, `tema_aprobado`) todavía no
+corresponde, y con el jurado designado (`jurado`) o después el informe queda fijo (409): si el jurado lo observa, la tesis vuelve
+a `observada` y se habilita una nueva versión. `GET /api/theses/:id` incluye `report` con la última versión.
