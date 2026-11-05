@@ -4,8 +4,10 @@ import {
   UiAlert,
   UiAvatar,
   UiBadge,
+  UiBarChart,
   UiButton,
   UiCard,
+  UiDonutChart,
   UiDropdown,
   UiIcon,
   UiIconButton,
@@ -17,13 +19,13 @@ import {
   UiTabs,
   UiTimeline,
   UiTooltip,
-  cn,
   formatDateTime,
   formatRelative,
   thesisFlow,
   thesisStatusMeta,
   useToast,
   type BadgeTone,
+  type ChartDatum,
   type DropdownItem,
   type IconName,
   type TabItem,
@@ -121,21 +123,40 @@ const funnel = computed(() =>
   })),
 )
 
-const funnelMax = computed(() => Math.max(...funnel.value.map((s) => s.count), 1))
+const funnelChart = computed<ChartDatum[]>(() =>
+  funnel.value.map((stage) => ({
+    key: stage.status,
+    label: stage.meta.label,
+    value: stage.count,
+    hint: stage.meta.hint,
+  })),
+)
 
-/** Mapa de clases completas: Tailwind no detecta `bg-${tone}`. */
-const barClass: Record<BadgeTone, string> = {
-  neutral: 'bg-text-subtle',
-  primary: 'bg-primary',
-  accent: 'bg-accent',
-  success: 'bg-success',
-  warning: 'bg-warning',
-  danger: 'bg-danger',
-  info: 'bg-info',
-  violet: 'bg-violet-500',
-  teal: 'bg-teal-500',
-  outline: 'bg-border-strong',
-}
+// ── Sustentaciones por mes (últimos seis) ──────────────────
+
+const monthName = new Intl.DateTimeFormat('es-PE', { month: 'short' })
+const defensesPerMonth = computed<ChartDatum[]>(() =>
+  [3, 4, 2, 5, 6, 7].map((value, i) => {
+    const date = new Date()
+    date.setDate(1)
+    date.setMonth(date.getMonth() - (5 - i))
+    const label = monthName.format(date).replace('.', '')
+    return {
+      key: `${date.getFullYear()}-${date.getMonth()}`,
+      label: label.charAt(0).toUpperCase() + label.slice(1),
+      value,
+      hint: i === 5 ? 'Mes en curso' : undefined,
+    }
+  }),
+)
+
+// ── Dictámenes del jurado en el periodo ────────────────────
+
+const verdicts: ChartDatum[] = [
+  { key: 'aprobado', label: 'Aprobados', value: 14, color: 'good', icon: 'check-circle' },
+  { key: 'observado', label: 'Observados', value: 6, color: 'warning', icon: 'alert-triangle' },
+  { key: 'desaprobado', label: 'Desaprobados', value: 1, color: 'critical', icon: 'x-circle' },
+]
 
 // ── Bandeja de pendientes ──────────────────────────────────
 
@@ -479,31 +500,13 @@ function notImplemented(what: string) {
         </UiButton>
       </template>
 
-      <ol class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-        <li
-          v-for="stage in funnel"
-          :key="stage.status"
-          class="group rounded-xl border border-border bg-surface-2 p-3 transition-colors hover:border-border-strong"
-        >
-          <div class="flex items-baseline justify-between gap-2">
-            <span class="font-display text-[22px] leading-none font-bold tabular-nums text-text">
-              {{ stage.count }}
-            </span>
-            <UiIcon :name="stage.meta.icon" :size="15" class="text-text-subtle" />
-          </div>
-
-          <p class="mt-2 truncate text-[12.5px] font-medium text-text-muted" :title="stage.meta.hint">
-            {{ stage.meta.label }}
-          </p>
-
-          <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-3">
-            <div
-              :class="cn('h-full rounded-full transition-[width] duration-500', barClass[stage.meta.tone])"
-              :style="{ width: `${Math.round((stage.count / funnelMax) * 100)}%` }"
-            />
-          </div>
-        </li>
-      </ol>
+      <UiBarChart
+        :items="funnelChart"
+        label="Expedientes por etapa del flujo"
+        orientation="vertical"
+        value-label="Expedientes"
+        :height="190"
+      />
     </UiCard>
 
     <!-- ── Bandeja de pendientes ────────────────────────── -->
@@ -587,6 +590,33 @@ function notImplemented(what: string) {
         </UiButton>
       </template>
     </UiCard>
+
+    <!-- ── Tendencia y resultados ──────────────────────── -->
+    <div class="grid items-start gap-5 lg:grid-cols-5">
+      <UiCard
+        class="min-w-0 lg:col-span-3"
+        title="Sustentaciones por mes"
+        description="Últimos seis meses, incluido el mes en curso."
+        icon="calendar-check"
+      >
+        <UiBarChart
+          :items="defensesPerMonth"
+          label="Sustentaciones realizadas por mes"
+          orientation="vertical"
+          value-label="Sustentaciones"
+          :height="170"
+        />
+      </UiCard>
+
+      <UiCard
+        class="min-w-0 lg:col-span-2"
+        title="Dictámenes del jurado"
+        :description="`Periodo ${period}.`"
+        icon="scale"
+      >
+        <UiDonutChart :items="verdicts" label="Dictámenes del jurado en el periodo" center-label="Dictámenes" :size="152" />
+      </UiCard>
+    </div>
 
     <!-- ── Sustentaciones · carga · actividad ───────────── -->
     <div class="grid items-start gap-5 lg:grid-cols-2 xl:grid-cols-3">
