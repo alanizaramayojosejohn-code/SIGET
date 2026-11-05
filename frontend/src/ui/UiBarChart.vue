@@ -133,9 +133,10 @@ const motion = (i: number) => ({
           tabindex="0"
           :aria-label="`${item.label}: ${fmt(item.value)}${item.hint ? ` · ${item.hint}` : ''}`"
           :title="item.hint"
-          class="group grid grid-cols-[minmax(0,7.5rem)_1fr] items-center gap-3 rounded-lg px-1 py-1.5 outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[minmax(0,11rem)_1fr]"
+          class="group grid grid-cols-1 items-center gap-0.5 rounded-lg px-1 py-1.5 outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[minmax(0,11rem)_1fr] sm:gap-3"
         >
-          <span class="truncate text-[12.5px] text-text-muted" :title="item.label">{{ item.label }}</span>
+          <!-- En móvil la etiqueta va sobre su barra, completa; desde sm, a su izquierda -->
+          <span class="text-[12.5px] text-text-muted sm:truncate" :title="item.label">{{ item.label }}</span>
           <div class="relative h-[22px] w-[calc(100%-3.25rem)]">
             <div
               v-if="reference"

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
-import { evalEstadoMeta, useJuradoStore } from '@/stores/jurado'
+import { dictamenMeta, evalEstadoMeta, useJuradoStore } from '@/stores/jurado'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiAlert,
   UiAvatar,
   UiBadge,
+  UiBarChart,
   UiButton,
   UiCard,
   UiEmptyState,
@@ -15,6 +16,7 @@ import {
   UiStatCard,
   formatDateTime,
   formatRelative,
+  type ChartDatum,
 } from '@/ui'
 
 const auth = useAuthStore()
@@ -22,6 +24,17 @@ const store = useJuradoStore()
 const { tesis, porEvaluar, proximasSustentaciones, actasPendientes } = storeToRefs(store)
 
 const nombre = computed(() => auth.user?.name.replace(/^(Mg\.|Dr\.|Dra\.)\s*/, '').split(' ')[0] ?? '')
+
+/** Nota final de cada tesis que ya dictaminé, de mayor a menor. */
+const notas = computed<ChartDatum[]>(() =>
+  tesis.value
+    .filter((t) => store.estadoEval(t.id) === 'dictaminada' && store.notaDe(t.id) !== null)
+    .map((t) => {
+      const dictamen = store.evaluaciones[t.id].dictamen!
+      return { key: t.id, label: t.estudiante, value: store.notaDe(t.id)!, hint: `${t.codigo} · ${dictamenMeta[dictamen].label}` }
+    })
+    .sort((a, b) => b.value - a.value),
+)
 
 const dayFmt = (iso: string) => new Date(iso).getDate()
 const monthFmt = (iso: string) =>
@@ -113,5 +126,20 @@ const monthFmt = (iso: string) =>
         </template>
       </UiCard>
     </div>
+
+    <UiCard
+      v-if="notas.length"
+      title="Notas de tus dictámenes"
+      description="Nota final ponderada de cada tesis que dictaminaste, frente al mínimo para aprobar."
+      icon="bar-chart"
+    >
+      <UiBarChart
+        :items="notas"
+        label="Nota final de las tesis dictaminadas"
+        value-label="Nota (0–20)"
+        :max="20"
+        :reference="{ value: store.NOTA_APROBATORIA, label: 'Mínimo para aprobar' }"
+      />
+    </UiCard>
   </div>
 </template>
