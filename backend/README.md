@@ -225,7 +225,7 @@ Los tres dictámenes simultáneos se serializan (la tesis se bloquea en la trans
 
 Cuando el jurado aprueba el informe, la tesis queda en `sustentacion` y coordinación **programa** la sustentación: fecha, hora,
 modalidad (`presencial` o `virtual`) y lugar. Cada tesis tiene una sola. Después se da por **realizada**, y desde ahí el jurado
-registra sus notas en el acta (siguiente módulo).
+registra sus notas en el acta.
 
 Reglas: la tesis debe estar en `sustentacion` con el jurado completo (presidente, secretario y vocal); la fecha debe ser futura;
 y **ningún miembro del jurado puede tener otra sustentación a menos de 2 horas** de diferencia (409). Si dos programaciones que se
@@ -242,3 +242,22 @@ cruzan llegan a la vez, una entra y la otra recibe 409.
 
 Las sustentaciones programadas aparecen en `GET /api/schedule` como `kind: 'sustentacion'` (con `ref.type: 'defense'`) para el
 estudiante, los tutores, el jurado y el administrador, y salen de la agenda al realizarse.
+
+## Actas
+
+Con la sustentación **realizada**, cada miembro del jurado registra su nota (0 a 20, en pasos de 0,5) y puede corregirla mientras el
+acta siga abierta. Con las **tres notas** puestas, un miembro del jurado o coordinación **cierra el acta**: la nota final es el
+promedio (a un decimal) y con **11 o más** la tesis queda `aprobada`; con menos, `desaprobada`. El cierre es definitivo.
+
+| Método | Ruta | Acceso |
+| --- | --- | --- |
+| PUT | `/api/defenses/:id/score` | Miembro del jurado de esa tesis: `{ score }`. Solo con la sustentación realizada y el acta abierta |
+| POST | `/api/defenses/:id/close` | Miembro del jurado o `administrador`. Exige las tres notas y la tesis en `sustentacion` |
+| GET | `/api/defenses?status=realizada&closed=false` | Actas pendientes (`closed=true`: ya cerradas) |
+
+El campo `acta` de `GET /api/defenses[/:id]` informa `closed`, `finalScore` y `result` (visibles para todos con acceso **una vez
+cerrada**). Las notas de cada miembro (`scores`) las ven el jurado y el administrador desde el principio y los tutores solo con el acta
+cerrada; el estudiante nunca ve notas individuales. Cada miembro del jurado recibe además `myScore` y `complete`.
+
+**Recorrido completo de una tesis:** `propuesta → tema_aprobado → en_desarrollo` (informe final subido) `→ en_revision → jurado`
+(evaluación de los tres miembros) `→ sustentacion` (programada y realizada) `→ aprobada | desaprobada` (acta cerrada).

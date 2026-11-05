@@ -1,9 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../auth/decorators.js';
 import type { User } from '../users/user.entity.js';
 import { DefensesService } from './defenses.service.js';
-import { CreateDefenseDto, ListDefensesQuery, UpdateDefenseDto } from './dto/defense.dto.js';
+import { CreateDefenseDto, ListDefensesQuery, ScoreDto, UpdateDefenseDto } from './dto/defense.dto.js';
 
 @ApiTags('Sustentaciones')
 @ApiBearerAuth()
@@ -51,5 +51,20 @@ export class DefensesController {
   @ApiOperation({ summary: 'Da la sustentación por realizada (coordinación o presidente del jurado, una vez llegada la fecha)' })
   hold(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.defenses.hold(user, id);
+  }
+
+  @Put(':id/score')
+  @Roles('jurado', 'docente')
+  @ApiOperation({ summary: 'Un miembro del jurado registra o corrige su nota en el acta (0–20, pasos de 0,5)' })
+  score(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ScoreDto) {
+    return this.defenses.score(user, id, dto);
+  }
+
+  @Post(':id/close')
+  @HttpCode(200)
+  @Roles('administrador', 'jurado', 'docente')
+  @ApiOperation({ summary: 'Cierra el acta con las tres notas: la tesis queda aprobada o desaprobada' })
+  close(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
+    return this.defenses.close(user, id);
   }
 }
