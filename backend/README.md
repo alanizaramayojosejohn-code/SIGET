@@ -220,3 +220,25 @@ designar el jurado: cada miembro parte de cero sobre la nueva versión y el hist
 | GET | `/api/theses/:id/evaluations` | Administrador y tutores: todo, por ronda. Estudiante: dictámenes y observaciones, sin notas. Un jurado no ve las de sus colegas |
 
 Los tres dictámenes simultáneos se serializan (la tesis se bloquea en la transacción), así que la consolidación nunca se pierde.
+
+## Sustentaciones
+
+Cuando el jurado aprueba el informe, la tesis queda en `sustentacion` y coordinación **programa** la sustentación: fecha, hora,
+modalidad (`presencial` o `virtual`) y lugar. Cada tesis tiene una sola. Después se da por **realizada**, y desde ahí el jurado
+registra sus notas en el acta (siguiente módulo).
+
+Reglas: la tesis debe estar en `sustentacion` con el jurado completo (presidente, secretario y vocal); la fecha debe ser futura;
+y **ningún miembro del jurado puede tener otra sustentación a menos de 2 horas** de diferencia (409). Si dos programaciones que se
+cruzan llegan a la vez, una entra y la otra recibe 409.
+
+| Método | Ruta | Acceso |
+| --- | --- | --- |
+| GET | `/api/defenses?status&from&to&page&limit` | Cada rol ve las de las tesis a las que tiene acceso (estudiante, tutores, jurado, administrador), por fecha |
+| GET | `/api/defenses/:id` | Si tienes acceso a la tesis |
+| POST | `/api/defenses` | `administrador`: `{ thesisId, startsAt, mode, place, note? }` |
+| PATCH | `/api/defenses/:id` | `administrador`: reprograma o corrige, solo mientras esté `programada` |
+| DELETE | `/api/defenses/:id` | `administrador`: cancela una programada |
+| POST | `/api/defenses/:id/hold` | `administrador` o el **presidente** del jurado: la da por realizada, solo cuando ya llegó la fecha |
+
+Las sustentaciones programadas aparecen en `GET /api/schedule` como `kind: 'sustentacion'` (con `ref.type: 'defense'`) para el
+estudiante, los tutores, el jurado y el administrador, y salen de la agenda al realizarse.

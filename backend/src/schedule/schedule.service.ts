@@ -8,6 +8,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 import { Assignment } from '../assignments/assignment.entity.js';
 import { Task } from '../assignments/task.entity.js';
+import { Defense } from '../defenses/defense.entity.js';
 import { ThesisTutor } from '../theses/thesis-tutor.entity.js';
 import { Thesis } from '../theses/thesis.entity.js';
 import type { User } from '../users/user.entity.js';
@@ -22,14 +23,14 @@ const MAX_ITEMS = 300;
 /** Lo que el cronograma muestra: eventos guardados y fechas límite que se derivan de las entregas. */
 export interface ScheduleItem {
   id: string;
-  kind: 'reunion' | 'hito' | 'entrega';
+  kind: 'reunion' | 'hito' | 'entrega' | 'sustentacion';
   title: string;
   detail: string;
   startsAt: string;
   location: string | null;
   thesis: { id: string; code: string; studentName: string } | null;
   /** De dónde sale el elemento, para que el frontend pueda enlazarlo. */
-  ref: { type: 'event' | 'task' | 'assignment'; id: string };
+  ref: { type: 'event' | 'task' | 'assignment' | 'defense'; id: string };
 }
 
 const OPEN_STATUSES = ['pendiente', 'observado'];
@@ -51,6 +52,7 @@ export class ScheduleService {
     @InjectRepository(CalendarEvent) private readonly events: Repository<CalendarEvent>,
     @InjectRepository(Task) private readonly tasks: Repository<Task>,
     @InjectRepository(Assignment) private readonly assignments: Repository<Assignment>,
+    @InjectRepository(Defense) private readonly defenses: Repository<Defense>,
     @InjectRepository(Thesis) private readonly theses: Repository<Thesis>,
     @InjectRepository(ThesisTutor) private readonly thesisTutors: Repository<ThesisTutor>,
   ) {}
@@ -65,9 +67,13 @@ export class ScheduleService {
       throw new BadRequestException(`El rango no puede superar ${MAX_RANGE_DAYS} días`);
     }
 
-    const [stored, deadlines] = await Promise.all([this.storedEvents(user, from, to), this.deadlines(user, from, to)]);
+    const [stored, deadlines, defenses] = await Promise.all([
+      this.storedEvents(user, from, to),
+      this.deadlines(user, from, to),
+      this.defenseItems(user, from, to),
+    ]);
 
-    const data = [...stored, ...deadlines]
+    const data = [...stored, ...deadlines, ...defenses]
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id))
       .slice(0, MAX_ITEMS);
     return { from: from.toISOString(), to: to.toISOString(), data };
@@ -106,6 +112,35 @@ export class ScheduleService {
       location: e.location,
       thesis: e.thesis ? { id: e.thesis.id, code: e.thesis.code, studentName: e.thesis.student.name } : null,
       ref: { type: 'event', id: e.id },
+    }));
+  }
+
+  /** Sustentaciones programadas de las tesis a las que el usuario tiene acceso. */
+  private async defenseItems(user: User, from: Date, to: Date): Promise<ScheduleItem[]> {
+    const qb = this.defenses
+      .createQueryBuilder('d')
+      .innerJoinAndSelect('d.thesis', 't')
+      .innerJoinAndSelect('t.student', 's')
+      .where(`d.status = 'programada'`)
+      .andWhere('d.startsAt BETWEEN :from AND :to', { from, to });
+
+    const asJuror = 't.id IN (SELECT thesis_id FROM jury_members WHERE juror_id = :uid)';
+    if (user.role === 'universitario') qb.andWhere('t.studentId = :uid', { uid: user.id });
+    else if (user.role === 'docente') {
+      qb.andWhere(`(t.id IN (SELECT thesis_id FROM thesis_tutors WHERE tutor_id = :uid) OR ${asJuror})`, { uid: user.id });
+    } else if (user.role === 'jurado') qb.andWhere(asJuror, { uid: user.id });
+    else if (user.role !== 'administrador') return [];
+
+    const rows = await qb.orderBy('d.startsAt', 'ASC').take(MAX_ITEMS).getMany();
+    return rows.map((d) => ({
+      id: d.id,
+      kind: 'sustentacion',
+      title: `Sustentación: ${d.thesis.student.name}`,
+      detail: d.thesis.title,
+      startsAt: d.startsAt.toISOString(),
+      location: d.place,
+      thesis: { id: d.thesis.id, code: d.thesis.code, studentName: d.thesis.student.name },
+      ref: { type: 'defense', id: d.id },
     }));
   }
 
