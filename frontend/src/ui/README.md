@@ -27,10 +27,11 @@ anti-parpadeo en `index.html`.
 | Contenedores | `UiCard` `UiPageHeader` `UiStatCard` `UiDescriptionList` `UiEmptyState` |
 | Formularios | `UiFormField` `UiInput` `UiTextarea` `UiSelect` `UiCheckbox` `UiRadioGroup` `UiSwitch` `UiFileDrop` |
 | Datos | `UiTable` `UiPagination` `UiProgress` `UiSkeleton` `UiTimeline` `UiStepper` |
+| Gráficas | `UiBarChart` `UiDonutChart` |
 | Navegación | `UiTabs` `UiBreadcrumb` `UiDropdown` |
 | Superposiciones | `UiModal` `UiDrawer` `UiAlert` `UiTooltip` `UiToaster` `UiThemeToggle` |
 
-Composables: `useTheme()`, `useToast()`.
+Composables: `useTheme()`, `useToast()`, `useReveal()` y `useCountUp()` (animación de gráficas).
 Utilidades: `cn()`, `uid()`, `formatDate()`, `formatDateTime()`, `formatRelative()`, `initials()`, `formatBytes()`.
 
 ## Dominio
@@ -57,3 +58,19 @@ Utilidades: `cn()`, `uid()`, `formatDate()`, `formatDateTime()`, `formatRelative
 
 `/ui` (`src/views/ShowcaseView.vue`) renderiza todo el catálogo con datos del dominio. Sirve para
 validar cambios de diseño en ambos temas antes de llevarlos a las vistas reales.
+
+## Gráficas
+
+- **`UiBarChart`** — una sola serie, horizontal o vertical (en móvil la vertical se dibuja horizontal). Barras de ≤ 24 px
+  con punta redondeada y base recta, valor en la punta, línea de referencia opcional (`reference`) y botón **Ver tabla**.
+- **`UiDonutChart`** — partes de un todo con pocos estados (≤ 6). Su leyenda lista nombre, cantidad y porcentaje, así que es
+  también la vista de tabla; al pasar por un segmento o por su fila, el centro muestra ese valor.
+- Animación: las marcas crecen al montarse (`--ease-premium`, escalonadas) y la cifra central cuenta hasta su valor.
+  Con `prefers-reduced-motion` se dibujan sin animar.
+
+**Colores (`--chart-*` en `style.css`).** `series` para la serie única; los estados tienen significado fijo:
+`pending` (gris), `progress` (azul), `good` (verde), `warning` (ámbar) y `critical` (carmesí). La paleta se validó con
+el validador de daltonismo en ambos temas (todos los pares: ΔE CVD ≥ 11,3; visión normal ≥ 18,4). El rojo es el carmesí de
+la marca (`#b01c2e`) y no un rojo medio: con el rojo habitual, aprobado y desaprobado se confunden con deuteranopia (ΔE 4,1).
+Ámbar y gris quedan por debajo de 3:1 de contraste, por eso **toda gráfica muestra sus valores en texto** (leyenda o tabla) y
+nunca depende solo del color. No uses estos tonos para series que no sean estados.

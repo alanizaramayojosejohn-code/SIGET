@@ -141,3 +141,21 @@ export interface NavItem {
   section?: string
   children?: NavItem[]
 }
+
+/**
+ * Color de una marca en una gráfica. `series` es la serie única; el resto son estados con
+ * significado fijo (pendiente, en curso, bien, atención, mal). Ver los tokens `--chart-*`.
+ */
+export type ChartColor = 'series' | 'pending' | 'progress' | 'good' | 'warning' | 'critical'
+
+/** Un dato de una gráfica de barras o de dona. */
+export interface ChartDatum {
+  key: string
+  label: string
+  value: number
+  /** Solo en la dona: color por estado. Las barras usan siempre `series`. */
+  color?: ChartColor
+  icon?: IconName
+  /** Texto adicional que se muestra en el tooltip. */
+  hint?: string
+}
