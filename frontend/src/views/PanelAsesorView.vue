@@ -10,6 +10,7 @@ import {
   UiBadge,
   UiButton,
   UiCard,
+  UiDonutChart,
   UiEmptyState,
   UiIcon,
   UiPageHeader,
@@ -17,15 +18,27 @@ import {
   UiStatCard,
   formatRelative,
   thesisStatusMeta,
+  type ChartDatum,
 } from '@/ui'
 
 const auth = useAuthStore()
 const store = useAsesorStore()
-const { estudiantes, maestras, porRevisar, vencidas, proximosEventos } = storeToRefs(store)
+const { estudiantes, maestras, asignaciones, porRevisar, vencidas, proximosEventos } = storeToRefs(store)
 
 const nombre = computed(() => auth.user?.name.replace(/^(Mg\.|Dr\.)\s*/, '').split(' ')[0] ?? '')
 const eventos = computed(() => proximosEventos.value.slice(0, 5))
 const revisionTop = computed(() => porRevisar.value.slice(0, 4))
+
+/** Todas las entregas de mis estudiantes por estado: «Por revisar» es lo que espera mi acción. */
+const porEstado = computed<ChartDatum[]>(() => {
+  const count = (estado: string) => asignaciones.value.filter((a) => a.tarea.estado === estado).length
+  return [
+    { key: 'pendiente', label: 'Sin entregar', value: count('pendiente'), color: 'pending', icon: 'clock' },
+    { key: 'entregado', label: 'Por revisar', value: count('entregado'), color: 'progress', icon: 'inbox' },
+    { key: 'observado', label: 'Con observaciones', value: count('observado'), color: 'warning', icon: 'alert-triangle' },
+    { key: 'aprobado', label: 'Aprobadas', value: count('aprobado'), color: 'good', icon: 'check-circle' },
+  ]
+})
 
 const dayFmt = (iso: string) => new Date(iso).getDate()
 const monthFmt = (iso: string) =>
@@ -110,7 +123,12 @@ const timeFmt = (iso: string) =>
       </UiCard>
     </div>
 
-    <UiCard title="Mis estudiantes" description="Avance de cada tesis." icon="users">
+    <div class="grid items-start gap-5 lg:grid-cols-5">
+    <UiCard class="min-w-0 lg:col-span-2" title="Estado de las entregas" description="De todos tus estudiantes." icon="bar-chart">
+      <UiDonutChart :items="porEstado" label="Entregas de mis estudiantes por estado" center-label="Entregas" :size="152" />
+    </UiCard>
+
+    <UiCard class="min-w-0 lg:col-span-3" title="Mis estudiantes" description="Avance de cada tesis." icon="users">
       <ul class="grid gap-3 md:grid-cols-2">
         <li
           v-for="e in estudiantes"
@@ -137,5 +155,6 @@ const timeFmt = (iso: string) =>
         </UiButton>
       </template>
     </UiCard>
+    </div>
   </div>
 </template>

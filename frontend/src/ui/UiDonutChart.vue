@@ -37,7 +37,26 @@ const fmt = (value: number) => (props.format ? props.format(value) : numberForma
 
 const total = computed(() => props.items.reduce((sum, i) => sum + Math.max(0, i.value), 0))
 const shownTotal = useCountUp(total)
-const share = (value: number) => (total.value ? Math.round((value / total.value) * 100) : 0)
+/**
+ * Porcentaje entero de cada parte, ajustado por mayor resto para que la suma sea siempre 100
+ * (redondear cada uno por separado puede dar 99 % o 101 %).
+ */
+const shares = computed(() => {
+  const parts = props.items.map((i) => {
+    const exact = total.value ? (Math.max(0, i.value) / total.value) * 100 : 0
+    return { key: i.key, exact, whole: Math.floor(exact) }
+  })
+  let rest = total.value ? 100 - parts.reduce((sum, p) => sum + p.whole, 0) : 0
+  for (const p of [...parts].sort((a, b) => b.exact - b.whole - (a.exact - a.whole))) {
+    if (rest <= 0) break
+    if (p.exact > p.whole) {
+      p.whole += 1
+      rest -= 1
+    }
+  }
+  return new Map(parts.map((p) => [p.key, p.whole]))
+})
+const share = (item: ChartDatum) => shares.value.get(item.key) ?? 0
 const colorOf = (item: ChartDatum) => `var(--chart-${item.color ?? 'series'})`
 
 /** Segmentos con su largo y su inicio sobre la circunferencia, separados por un hueco de 2 px. */
@@ -56,7 +75,7 @@ const segments = computed(() => {
 const activeItem = computed(() => props.items.find((i) => i.key === active.value) ?? null)
 
 const summary = computed(
-  () => `${props.label}: ${props.items.map((i) => `${i.label} ${fmt(i.value)} (${share(i.value)} %)`).join(', ')}`,
+  () => `${props.label}: ${props.items.map((i) => `${i.label} ${fmt(i.value)} (${share(i)} %)`).join(', ')}`,
 )
 </script>
 
@@ -106,7 +125,7 @@ const summary = computed(
         <div v-if="activeItem" class="px-6">
           <p class="font-display text-[28px] leading-none font-bold text-text">{{ fmt(activeItem.value) }}</p>
           <p class="mt-1 text-[11.5px] leading-tight text-text-muted">
-            {{ activeItem.label }} · {{ share(activeItem.value) }} %
+            {{ activeItem.label }} · {{ share(activeItem) }} %
           </p>
         </div>
         <div v-else>
@@ -139,7 +158,7 @@ const summary = computed(
           <UiIcon v-if="item.icon" :name="item.icon" :size="13" class="shrink-0 text-text-subtle" />
           <span class="min-w-0 flex-1 truncate text-[13px] text-text">{{ item.label }}</span>
           <span class="text-[13px] font-semibold text-text tabular-nums">{{ fmt(item.value) }}</span>
-          <span class="w-11 text-right text-[12px] text-text-subtle tabular-nums">{{ share(item.value) }} %</span>
+          <span class="w-11 text-right text-[12px] text-text-subtle tabular-nums">{{ share(item) }} %</span>
         </button>
       </li>
     </ul>
