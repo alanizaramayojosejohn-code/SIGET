@@ -137,6 +137,16 @@
 
   --ring: #3d9ecf;
 
+  /* Gráficas (paleta validada contra daltonismo en ambos temas: ver ui/README.md) */
+  --chart-series: #2a78d6;
+  --chart-progress: #2a78d6;
+  --chart-pending: #9aa7b8;
+  --chart-good: #0ca30c;
+  --chart-warning: #fab219;
+  --chart-critical: #b01c2e;
+  --chart-grid: #e2e8f0;
+  --chart-axis: #cbd5e1;
+
   --shadow-color: 13 42 71;
   --shadow-opacity: 1;
 }
@@ -196,6 +206,16 @@
   --info-soft-fg: #a6d7f0;
 
   --ring: #4ba8d8;
+
+  /* Gráficas: mismos tonos de estado; serie y pendiente re-escalonados para la superficie oscura */
+  --chart-series: #3987e5;
+  --chart-progress: #3987e5;
+  --chart-pending: #a3a9b1;
+  --chart-good: #0ca30c;
+  --chart-warning: #fab219;
+  --chart-critical: #b01c2e;
+  --chart-grid: #1f3246;
+  --chart-axis: #32506c;
 
   --shadow-color: 0 0 0;
   --shadow-opacity: 2.2;

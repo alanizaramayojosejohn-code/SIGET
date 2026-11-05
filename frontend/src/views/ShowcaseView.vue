@@ -4,10 +4,12 @@ import {
   UiAlert,
   UiAvatar,
   UiBadge,
+  UiBarChart,
   UiButton,
   UiCard,
   UiCheckbox,
   UiDescriptionList,
+  UiDonutChart,
   UiDrawer,
   UiDropdown,
   UiEmptyState,
@@ -34,6 +36,7 @@ import {
   thesisFlow,
   thesisStatusMeta,
   useToast,
+  type ChartDatum,
   type DescriptionItem,
   type DropdownItem,
   type RadioOption,
@@ -308,6 +311,28 @@ function notify(kind: 'success' | 'error' | 'warning' | 'info') {
   }
   map[kind]()
 }
+
+// ── Gráficas ─────────────────────────────────────────────────
+
+const chartFunnel: ChartDatum[] = thesisFlow.map((key, i) => ({
+  key,
+  label: thesisStatusMeta[key].label,
+  value: [8, 6, 14, 11, 5, 2, 19][i] ?? 0,
+}))
+
+const chartStates: ChartDatum[] = [
+  { key: 'pendiente', label: 'Pendientes', value: 3, color: 'pending', icon: 'clock' },
+  { key: 'entregado', label: 'En revisión', value: 2, color: 'progress', icon: 'send' },
+  { key: 'observado', label: 'Con observaciones', value: 1, color: 'warning', icon: 'alert-triangle' },
+  { key: 'aprobado', label: 'Aprobadas', value: 4, color: 'good', icon: 'check-circle' },
+]
+
+const chartScores: ChartDatum[] = [
+  { key: 'a', label: 'Jorge Luna Apaza', value: 15.4 },
+  { key: 'b', label: 'Melisa Gutiérrez Pacho', value: 15.4 },
+  { key: 'c', label: 'Jhonatan Arapa Yupanqui', value: 14.6 },
+  { key: 'd', label: 'Mariana Huanca Ccama', value: 9.6 },
+]
 </script>
 
 <template>
@@ -637,6 +662,18 @@ function notify(kind: 'success' | 'error' | 'warning' | 'info') {
 
     <!-- ══════════════ FLUJO Y SEGUIMIENTO ══════════════ -->
     <template v-else-if="tab === 'flujo'">
+      <section class="grid gap-5 lg:grid-cols-2">
+        <UiCard title="Gráfica de columnas" description="Expedientes por etapa (en móvil se dibuja en horizontal)" icon="bar-chart">
+          <UiBarChart :items="chartFunnel" label="Expedientes por etapa" orientation="vertical" value-label="Expedientes" />
+        </UiCard>
+        <UiCard title="Gráfica de dona" description="Partes de un todo, con leyenda que hace de tabla" icon="bar-chart">
+          <UiDonutChart :items="chartStates" label="Tareas por estado" center-label="Tareas" />
+        </UiCard>
+        <UiCard class="lg:col-span-2" title="Barras horizontales con referencia" description="Nota final por tesis frente al mínimo para aprobar" icon="bar-chart">
+          <UiBarChart :items="chartScores" label="Nota final por tesis" value-label="Nota" :max="20" :reference="{ value: 11, label: 'Mínimo para aprobar' }" />
+        </UiCard>
+      </section>
+
       <UiCard title="Flujo de la tesis" description="EXP-2026-0188 · estado actual: Sustentación" icon="workflow">
         <div class="overflow-x-auto pb-2">
           <div class="min-w-[44rem]">
