@@ -11,20 +11,32 @@ import {
   UiEmptyState,
   UiIcon,
   UiPageHeader,
-  UiProgress,
+  UiDonutChart,
   UiStatCard,
   cn,
   formatDate,
   formatRelative,
+  type ChartDatum,
 } from '@/ui'
 
 const auth = useAuthStore()
 const store = useEstudianteStore()
-const { pendientes, entregadas, observacionesAbiertas, proximosEventos, avance } =
+const { tareas, pendientes, entregadas, observacionesAbiertas, proximosEventos, avance } =
   storeToRefs(store)
 
 const firstName = computed(() => auth.user?.name.split(' ')[0] ?? '')
 const eventos = computed(() => proximosEventos.value.slice(0, 5))
+/** Mis tareas por estado: de un vistazo, cuánto falta y cuánto ya está aprobado. */
+const porEstado = computed<ChartDatum[]>(() => {
+  const count = (estado: string) => tareas.value.filter((t) => t.estado === estado).length
+  return [
+    { key: 'pendiente', label: 'Por entregar', value: count('pendiente'), color: 'pending', icon: 'clock' },
+    { key: 'entregado', label: 'En revisión', value: count('entregado'), color: 'progress', icon: 'send' },
+    { key: 'observado', label: 'Con observaciones', value: count('observado'), color: 'warning', icon: 'alert-triangle' },
+    { key: 'aprobado', label: 'Aprobadas', value: count('aprobado'), color: 'good', icon: 'check-circle' },
+  ]
+})
+
 const recientes = computed(() =>
   entregadas.value
     .map((t) => ({ tarea: t, entrega: t.entregas[t.entregas.length - 1] }))
@@ -162,7 +174,12 @@ const timeFmt = (iso: string) =>
     </div>
 
     <!-- ── Mis entregas ───────────────────────────────── -->
-    <UiCard title="Mis entregas" description="Lo último que enviaste a tus tutores." icon="upload">
+    <div class="grid items-start gap-5 lg:grid-cols-5">
+    <UiCard class="min-w-0 lg:col-span-2" title="Mis tareas" :description="`${avance}% aprobadas`" icon="bar-chart">
+      <UiDonutChart :items="porEstado" label="Mis tareas por estado" center-label="Tareas" :size="152" />
+    </UiCard>
+
+    <UiCard class="min-w-0 lg:col-span-3" title="Mis entregas" description="Lo último que enviaste a tus tutores." icon="upload">
       <ul v-if="recientes.length" class="divide-y divide-border-subtle">
         <li v-for="{ tarea, entrega } in recientes" :key="entrega!.id" class="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
           <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-3 text-text-muted">
@@ -180,10 +197,7 @@ const timeFmt = (iso: string) =>
         </li>
       </ul>
       <UiEmptyState v-else icon="inbox" title="Aún no has enviado entregas" />
-
-      <div class="mt-4 border-t border-border-subtle pt-4">
-        <UiProgress :value="avance" size="sm" tone="accent" label="Avance de tu tesis" show-value />
-      </div>
     </UiCard>
+    </div>
   </div>
 </template>

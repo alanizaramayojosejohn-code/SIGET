@@ -61,7 +61,9 @@ const summary = computed(
 </script>
 
 <template>
-  <figure class="m-0 flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-6">
+  <!-- Se adapta al ancho de su tarjeta (no al de la pantalla): angosta, la leyenda va debajo -->
+  <div class="@container">
+  <figure class="m-0 flex flex-col items-center gap-5 @md:flex-row @md:items-center @md:gap-6">
     <div class="relative shrink-0" :style="{ width: `${size}px`, height: `${size}px` }">
       <svg :viewBox="`0 0 ${VIEW} ${VIEW}`" class="size-full" role="img" :aria-label="summary">
         <!-- Pista: solo se ve sin datos -->
@@ -142,4 +144,5 @@ const summary = computed(
       </li>
     </ul>
   </figure>
+  </div>
 </template>
