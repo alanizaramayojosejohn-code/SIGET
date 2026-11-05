@@ -1,11 +1,14 @@
-import { Column, Entity, JoinColumn, ManyToOne, OneToOne } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { Thesis } from '../theses/thesis.entity.js';
 import { User } from '../users/user.entity.js';
+import { DefenseScore } from './defense-score.entity.js';
 import {
   DEFENSE_MODES,
+  DEFENSE_RESULTS,
   DEFENSE_STATUSES,
   type DefenseMode,
+  type DefenseResult,
   type DefenseStatus,
 } from './defense.constants.js';
 
@@ -38,6 +41,26 @@ export class Defense extends BaseEntity {
   /** Cuándo se dio por realizada. */
   @Column({ type: 'timestamptz', nullable: true })
   heldAt: Date | null;
+
+  /** Cuándo se cerró el acta. Con el acta cerrada ya no cambian las notas. */
+  @Column({ type: 'timestamptz', nullable: true })
+  closedAt: Date | null;
+
+  /** Promedio de las tres notas; solo existe con el acta cerrada. */
+  @Column({
+    type: 'numeric',
+    precision: 4,
+    scale: 1,
+    nullable: true,
+    transformer: { to: (v: number | null) => v, from: (v: string | null) => (v === null ? null : Number(v)) },
+  })
+  finalScore: number | null;
+
+  @Column({ type: 'enum', enum: DEFENSE_RESULTS, enumName: 'defense_result', nullable: true })
+  result: DefenseResult | null;
+
+  @OneToMany(() => DefenseScore, (s) => s.defense)
+  scores: DefenseScore[];
 
   @Column({ name: 'scheduled_by', type: 'uuid' })
   scheduledBy: string;

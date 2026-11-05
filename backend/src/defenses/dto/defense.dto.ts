@@ -1,9 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsISO8601,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -13,6 +15,9 @@ import {
   Min,
 } from 'class-validator';
 import { DEFENSE_MODES, DEFENSE_STATUSES, type DefenseMode, type DefenseStatus } from '../defense.constants.js';
+
+const toBoolean = ({ value }: { value: unknown }) =>
+  value === 'true' ? true : value === 'false' ? false : value;
 
 export class CreateDefenseDto {
   @ApiProperty({ format: 'uuid', description: 'Tesis en estado «sustentacion» con jurado completo.' })
@@ -84,6 +89,12 @@ export class ListDefensesQuery {
   @IsIn(DEFENSE_STATUSES)
   status?: DefenseStatus;
 
+  @ApiPropertyOptional({ description: 'false = actas aún abiertas (usar con status=realizada); true = actas cerradas.' })
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  closed?: boolean;
+
   @ApiPropertyOptional({ description: 'Desde esta fecha (ISO 8601).' })
   @IsOptional()
   @IsISO8601({ strict: true })
@@ -95,3 +106,11 @@ export class ListDefensesQuery {
   to?: string;
 }
 
+
+export class ScoreDto {
+  @ApiProperty({ example: 16, minimum: 0, maximum: 20, description: 'Nota de 0 a 20, en pasos de 0,5.' })
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(0)
+  @Max(20)
+  score: number;
+}
