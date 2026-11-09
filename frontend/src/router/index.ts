@@ -157,8 +157,9 @@ export const router = createRouter({
   scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const auth = useAuthStore()
+  await auth.init()
 
   if (to.meta.public) {
     if (auth.isAuthenticated && to.name === 'login') return { path: `/${auth.user!.role}` }

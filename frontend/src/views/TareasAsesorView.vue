@@ -1,20 +1,25 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
+import { AppError, apiErrorMessage } from '@/lib/api'
 import { useAsesorStore, type Maestra } from '@/stores/asesor'
+import type { Material } from '@/stores/estudiante'
 import {
   UiAvatar,
   UiButton,
   UiCard,
   UiCheckbox,
   UiEmptyState,
+  UiFileDrop,
   UiIcon,
+  UiIconButton,
   UiInput,
   UiModal,
   UiPageHeader,
   UiProgress,
   UiTextarea,
   cn,
+  formatBytes,
   formatDate,
   formatRelative,
   useToast,
@@ -40,6 +45,15 @@ const titulo = ref('')
 const descripcion = ref('')
 const fecha = ref('')
 const seleccion = ref<(string | number)[]>([])
+/** Material ya adjunto (al editar) y archivos nuevos por subir. */
+const materiales = ref<Material[]>([])
+const nuevos = ref<File[]>([])
+
+const guardando = ref(false)
+
+function quitarMaterial(id: string) {
+  materiales.value = materiales.value.filter((m) => m.id !== id)
+}
 
 const valido = computed(() => titulo.value.trim() && fecha.value && seleccion.value.length)
 
@@ -56,6 +70,8 @@ function abrirForm(m?: Maestra) {
   descripcion.value = m?.descripcion ?? ''
   fecha.value = m ? aFechaInput(m.limite) : ''
   seleccion.value = m ? [...m.estudianteIds] : []
+  materiales.value = m?.materiales ? [...m.materiales] : []
+  nuevos.value = []
   formAbierto.value = true
 }
 
@@ -64,25 +80,35 @@ function todos() {
     seleccion.value.length === estudiantes.value.length ? [] : estudiantes.value.map((e) => e.id)
 }
 
-function guardar() {
-  if (!valido.value) return
+async function guardar() {
+  if (!valido.value || guardando.value) return
   const datos = {
     titulo: titulo.value.trim(),
     descripcion: descripcion.value.trim(),
     limite: new Date(`${fecha.value}T23:59:00`).toISOString(),
     estudianteIds: seleccion.value.map(String),
+    materiales: [...materiales.value],
   }
-  if (editando.value) {
-    store.editarMaestra(editando.value.id, datos)
-    toast.success('Entrega actualizada', { description: datos.titulo, icon: 'check-circle' })
-  } else {
-    store.crearMaestra(datos)
-    toast.success('Entrega creada', {
-      description: `Asignada a ${datos.estudianteIds.length} estudiante${datos.estudianteIds.length === 1 ? '' : 's'}.`,
-      icon: 'check-circle',
-    })
+  guardando.value = true
+  try {
+    if (editando.value) {
+      await store.editarMaestra(editando.value.id, datos, nuevos.value)
+      toast.success('Entrega actualizada', { description: datos.titulo, icon: 'check-circle' })
+    } else {
+      await store.crearMaestra(datos, nuevos.value)
+      toast.success('Entrega creada', {
+        description: `Asignada a ${datos.estudianteIds.length} estudiante${datos.estudianteIds.length === 1 ? '' : 's'}.`,
+        icon: 'check-circle',
+      })
+    }
+    formAbierto.value = false
+  } catch (error) {
+    toast.error('No se pudo guardar', { description: apiErrorMessage(error) })
+    // Si la entrega se guardó y solo falló algún archivo, el formulario ya no tiene nada pendiente.
+    if (error instanceof AppError) formAbierto.value = false
+  } finally {
+    guardando.value = false
   }
-  formAbierto.value = false
 }
 
 // ── Eliminar ─────────────────────────────────────────────────
@@ -95,11 +121,17 @@ const confirmarAbierto = computed({
   },
 })
 
-function eliminar() {
+async function eliminar() {
   if (!eliminando.value) return
-  store.eliminarMaestra(eliminando.value.id)
-  toast.success('Entrega eliminada', { description: eliminando.value.titulo, icon: 'trash' })
-  eliminando.value = null
+  const { id, titulo } = eliminando.value
+  try {
+    await store.eliminarMaestra(id)
+    toast.success('Entrega eliminada', { description: titulo, icon: 'trash' })
+  } catch (error) {
+    toast.error('No se pudo eliminar', { description: apiErrorMessage(error) })
+  } finally {
+    eliminando.value = null
+  }
 }
 </script>
 
@@ -176,6 +208,39 @@ function eliminar() {
         <UiTextarea v-model="descripcion" label="Indicaciones" :rows="3" hint="Opcional." />
         <UiInput v-model="fecha" type="date" label="Fecha límite" required />
 
+        <div class="flex flex-col gap-3">
+          <ul v-if="materiales.length" class="flex flex-col gap-2">
+            <li
+              v-for="m in materiales"
+              :key="m.id"
+              class="flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2.5"
+            >
+              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary-soft-fg">
+                <UiIcon :name="m.tipo === 'imagen' ? 'image' : 'file-text'" :size="16" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-[13px] font-medium text-text">{{ m.nombre }}</p>
+                <p class="text-[11.5px] text-text-subtle">{{ formatBytes(m.tamano) }}</p>
+              </div>
+              <UiIconButton
+                icon="trash"
+                label="Quitar material"
+                size="sm"
+                variant="ghost"
+                class="hover:text-danger"
+                @click="quitarMaterial(m.id)"
+              />
+            </li>
+          </ul>
+          <UiFileDrop
+            v-model="nuevos"
+            multiple
+            label="Material de ayuda"
+            hint="Opcional. Guías, plantillas o imágenes de ejemplo para el estudiante."
+            accept=".pdf,.docx,.pptx,.xlsx,.zip,.png,.jpg,.jpeg,.webp"
+          />
+        </div>
+
         <div>
           <div class="mb-2 flex items-center justify-between">
             <p class="text-[13px] font-medium text-text">Estudiantes <span class="text-danger">*</span></p>
@@ -193,7 +258,7 @@ function eliminar() {
 
       <template #footer>
         <UiButton variant="ghost" @click="formAbierto = false">Cancelar</UiButton>
-        <UiButton :icon="editando ? 'save' : 'plus'" :disabled="!valido" @click="guardar">
+        <UiButton :icon="editando ? 'save' : 'plus'" :disabled="!valido" :loading="guardando" @click="guardar">
           {{ editando ? 'Guardar' : 'Crear' }}
         </UiButton>
       </template>

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { apiErrorMessage } from '@/lib/api'
+import { backendEnabled } from '@/lib/config'
 import { useAsesorStore, type Asignacion } from '@/stores/asesor'
 import { UiAvatar, UiButton, UiIcon, UiModal, UiTextarea, formatDateTime, useToast } from '@/ui'
 
@@ -9,27 +11,58 @@ const open = defineModel<boolean>('open', { required: true })
 const store = useAsesorStore()
 const toast = useToast()
 const detalle = ref('')
+const enviando = ref(false)
 
 watch(open, (v) => {
   if (v) detalle.value = ''
 })
 
-function aprobar() {
-  if (!props.asignacion) return
-  store.aprobar(props.asignacion)
-  toast.success('Entrega aprobada', { description: props.asignacion.tarea.titulo, icon: 'check-circle' })
-  open.value = false
+async function aprobar() {
+  if (!props.asignacion || enviando.value) return
+  enviando.value = true
+  try {
+    await store.aprobar(props.asignacion)
+    toast.success('Entrega aprobada', { description: props.asignacion.tarea.titulo, icon: 'check-circle' })
+    open.value = false
+  } catch (error) {
+    toast.error('No se pudo aprobar', { description: apiErrorMessage(error) })
+  } finally {
+    enviando.value = false
+  }
 }
 
-function observar() {
-  if (!props.asignacion || !detalle.value.trim()) return
-  store.observar(props.asignacion, detalle.value.trim())
-  toast.success('Observación enviada', { description: 'El estudiante verá tu comentario.', icon: 'message-square' })
-  open.value = false
+async function observar() {
+  if (!props.asignacion || !detalle.value.trim() || enviando.value) return
+  enviando.value = true
+  try {
+    await store.observar(props.asignacion, detalle.value.trim())
+    toast.success('Observación enviada', { description: 'El estudiante verá tu comentario.', icon: 'message-square' })
+    open.value = false
+  } catch (error) {
+    toast.error('No se pudo enviar', { description: apiErrorMessage(error) })
+  } finally {
+    enviando.value = false
+  }
 }
 
-function descargar() {
-  toast.info('Descarga', { description: 'Se habilitará al conectar el backend.', icon: 'info' })
+async function descargar() {
+  const entrega = props.asignacion ? store.ultimaEntrega(props.asignacion.tarea) : undefined
+  if (!props.asignacion || !entrega) return
+  if (!backendEnabled) {
+    toast.info('Descarga', { description: 'En la demo los archivos son solo de ejemplo.', icon: 'info' })
+    return
+  }
+  try {
+    const blob = await store.descargarEntrega(props.asignacion.tarea.id, entrega.id)
+    const url = URL.createObjectURL(blob)
+    const enlace = document.createElement('a')
+    enlace.href = url
+    enlace.download = entrega.archivo
+    enlace.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  } catch (error) {
+    toast.error('No se pudo descargar', { description: apiErrorMessage(error) })
+  }
 }
 </script>
 
@@ -69,8 +102,8 @@ function descargar() {
 
     <template #footer>
       <UiButton variant="ghost" @click="open = false">Cancelar</UiButton>
-      <UiButton variant="soft" icon="message-square" :disabled="!detalle.trim()" @click="observar">Observar</UiButton>
-      <UiButton variant="success" icon="check" @click="aprobar">Aprobar</UiButton>
+      <UiButton variant="soft" icon="message-square" :disabled="!detalle.trim()" :loading="enviando" @click="observar">Observar</UiButton>
+      <UiButton variant="success" icon="check" :loading="enviando" @click="aprobar">Aprobar</UiButton>
     </template>
   </UiModal>
 </template>

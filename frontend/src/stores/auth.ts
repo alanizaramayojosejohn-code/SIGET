@@ -1,8 +1,13 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { api, apiErrorMessage } from '@/lib/api'
+import { backendEnabled } from '@/lib/config'
 import type { UserRole } from '@/ui'
+import { useAsesorStore } from '@/stores/asesor'
+import { useEstudianteStore } from '@/stores/estudiante'
 
 export interface AuthUser {
+  id?: string
   name: string
   email: string
   role: UserRole
@@ -11,8 +16,8 @@ export interface AuthUser {
 const STORAGE_KEY = 'siget.auth.user'
 
 /**
- * Cuentas simuladas mientras no hay backend: una por rol, para poder explorar cada
- * panel sin un sistema de permisos real. El rol se elige en `/login`.
+ * Cuentas simuladas para el modo demostración (sin backend): una por rol, para poder explorar
+ * cada panel. El rol se elige en `/login`. Con backend, el rol lo define la cuenta real.
  */
 const SIMULATED_USERS: Record<UserRole, AuthUser> = {
   universitario: {
@@ -38,6 +43,8 @@ const SIMULATED_USERS: Record<UserRole, AuthUser> = {
 }
 
 function readStoredUser(): AuthUser | null {
+  // Con backend la sesión la restaura Firebase; no se confía en lo guardado en el navegador.
+  if (backendEnabled) return null
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     return raw ? (JSON.parse(raw) as AuthUser) : null
@@ -51,9 +58,12 @@ export const useAuthStore = defineStore('auth', () => {
   const isAuthenticated = computed(() => user.value !== null)
 
   function persist() {
+    if (backendEnabled) return
     if (user.value) localStorage.setItem(STORAGE_KEY, JSON.stringify(user.value))
     else localStorage.removeItem(STORAGE_KEY)
   }
+
+  // ── Modo demostración ────────────────────────────────────────
 
   /** Simulado: cualquier correo/contraseña no vacíos autentican con la cuenta del rol elegido. */
   function loginWithEmail(email: string, role: UserRole) {
@@ -66,10 +76,77 @@ export const useAuthStore = defineStore('auth', () => {
     persist()
   }
 
-  function logout() {
-    user.value = null
-    persist()
+  // ── Con backend (Firebase + API) ─────────────────────────────
+
+  /** Lo que se carga al entrar según el rol. */
+  async function loadRoleData() {
+    if (user.value?.role === 'universitario') await useEstudianteStore().cargarTareas()
+    else if (user.value?.role === 'docente') await useAsesorStore().cargar(user.value.id)
   }
 
-  return { user, isAuthenticated, loginWithEmail, loginWithGoogle, logout }
+  /** Perfil del backend para la sesión de Firebase activa; cierra la sesión si el backend la rechaza. */
+  async function loadProfile() {
+    const firebase = await import('@/lib/firebase')
+    try {
+      const { data } = await api.get<AuthUser>('/auth/me')
+      user.value = { id: data.id, name: data.name, email: data.email, role: data.role }
+    } catch (error) {
+      await firebase.signOutFirebase().catch(() => undefined)
+      user.value = null
+      throw new Error(apiErrorMessage(error, 'No se pudo cargar tu perfil.'))
+    }
+    await loadRoleData()
+  }
+
+  let initPromise: Promise<void> | null = null
+
+  /** Restaura la sesión al abrir la aplicación. El router lo espera antes de decidir adónde ir. */
+  function init(): Promise<void> {
+    if (!backendEnabled) return Promise.resolve()
+    initPromise ??= (async () => {
+      const firebase = await import('@/lib/firebase')
+      await firebase.authReady()
+      if (firebase.hasSession()) await loadProfile().catch(() => undefined)
+
+      // Si la sesión se cierra desde otra pestaña, esta también sale.
+      firebase.onSessionChange((active) => {
+        if (!active && user.value) user.value = null
+      })
+    })()
+    return initPromise
+  }
+
+  async function signInWithEmail(email: string, password: string) {
+    const firebase = await import('@/lib/firebase')
+    await firebase.signInWithEmail(email, password)
+    await loadProfile()
+  }
+
+  async function signInWithGoogle() {
+    const firebase = await import('@/lib/firebase')
+    await firebase.signInWithGoogle()
+    await loadProfile()
+  }
+
+  async function logout() {
+    user.value = null
+    persist()
+    if (backendEnabled) {
+      useEstudianteStore().reiniciar()
+      useAsesorStore().reiniciar()
+      const firebase = await import('@/lib/firebase')
+      await firebase.signOutFirebase().catch(() => undefined)
+    }
+  }
+
+  return {
+    user,
+    isAuthenticated,
+    init,
+    loginWithEmail,
+    loginWithGoogle,
+    signInWithEmail,
+    signInWithGoogle,
+    logout,
+  }
 })
