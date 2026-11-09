@@ -51,6 +51,8 @@ export class AuthGuard implements CanActivate {
     const user = await this.users.findOrProvision({ uid: identity.uid, email, name: identity.name });
     if (!user.active) throw new ForbiddenException('Tu cuenta está desactivada');
 
+    await this.users.touchAccess(user);
+
     request.user = user;
     return true;
   }

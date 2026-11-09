@@ -13,6 +13,7 @@ export interface Identity {
 }
 
 const POSTGRES_UNIQUE_VIOLATION = '23505';
+const ACCESS_REFRESH_MS = 5 * 60 * 1000;
 
 @Injectable()
 export class UsersService {
@@ -44,6 +45,14 @@ export class UsersService {
     }
   }
 
+  /** Registra el acceso del usuario; escribe como máximo una vez cada `ACCESS_REFRESH_MS`. */
+  async touchAccess(user: User): Promise<void> {
+    const now = new Date();
+    if (user.lastAccessAt && now.getTime() - user.lastAccessAt.getTime() < ACCESS_REFRESH_MS) return;
+    user.lastAccessAt = now;
+    await this.users.update({ id: user.id }, { lastAccessAt: now });
+  }
+
   /**
    * Devuelve el usuario de esta identidad de Firebase; si es su primer ingreso lo crea.
    * Todo usuario nuevo es «universitario», salvo el correo definido en BOOTSTRAP_ADMIN_EMAIL,
@@ -59,6 +68,7 @@ export class UsersService {
       email,
       studentCode: null,
       area: null,
+      lastAccessAt: null,
       name: name?.trim() || email.split('@')[0],
       role: bootstrap && bootstrap === email ? 'administrador' : 'universitario',
     });
