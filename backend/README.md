@@ -37,7 +37,7 @@ Las migraciones se ejecutan solas al arrancar. Para las pruebas e2e hace falta u
 | `FRONTEND_URL` | `http://localhost:5173` | Origen(es) permitidos por CORS |
 | `DATABASE_URL` | `postgres://siget:siget@localhost:5432/siget` | Conexión a PostgreSQL |
 | `DATABASE_SSL` | `false` | TLS hacia la base de datos |
-| `INSTITUTIONAL_EMAIL_DOMAIN` | `siget.edu.pe` | Único dominio de correo que puede ingresar |
+| `INSTITUTIONAL_EMAIL_DOMAIN` | `sistemas.edu.bo` | Único dominio de correo que puede ingresar |
 | `BOOTSTRAP_ADMIN_EMAIL` | _(vacío)_ | Correo que nace administrador en su primer ingreso |
 | `ADVISOR_CAPACITY` | `8` | Máximo de tesis por docente como asesor principal |
 | `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` | _(vacío)_ | Cuenta de servicio de Firebase |

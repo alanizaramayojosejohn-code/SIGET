@@ -4,20 +4,20 @@ import type { DataSource } from 'typeorm';
 import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
 
 vi.hoisted(() => {
-  process.env.BOOTSTRAP_ADMIN_EMAIL = 'admin@siget.edu.pe';
+  process.env.BOOTSTRAP_ADMIN_EMAIL = 'admin@sistemas.edu.bo';
 });
 
 const T = {
-  admin: token('a1', 'admin@siget.edu.pe', true, 'Coordinación'),
-  diego: token('s1', 'diego@siget.edu.pe', true, 'Diego Mamani Peralta'),
-  mariana: token('s2', 'mariana@siget.edu.pe', true, 'Mariana Huanca'),
-  jorge: token('s3', 'jorge@siget.edu.pe', true, 'Jorge Luna'),
-  carla: token('d1', 'carla@siget.edu.pe', true, 'Carla Meneses'),
-  hernan: token('d2', 'hernan@siget.edu.pe', true, 'Hernán Cáceres'),
-  lucia: token('d3', 'lucia@siget.edu.pe', true, 'Lucía Paredes'),
-  edwin: token('d4', 'edwin@siget.edu.pe', true, 'Edwin Quispe'),
-  raul: token('j1', 'raul@siget.edu.pe', true, 'Raúl Ticona'),
-  sofia: token('j2', 'sofia@siget.edu.pe', true, 'Sofía Ninaja'),
+  admin: token('a1', 'admin@sistemas.edu.bo', true, 'Coordinación'),
+  diego: token('s1', 'diego@sistemas.edu.bo', true, 'Diego Mamani Peralta'),
+  mariana: token('s2', 'mariana@sistemas.edu.bo', true, 'Mariana Huanca'),
+  jorge: token('s3', 'jorge@sistemas.edu.bo', true, 'Jorge Luna'),
+  carla: token('d1', 'carla@sistemas.edu.bo', true, 'Carla Meneses'),
+  hernan: token('d2', 'hernan@sistemas.edu.bo', true, 'Hernán Cáceres'),
+  lucia: token('d3', 'lucia@sistemas.edu.bo', true, 'Lucía Paredes'),
+  edwin: token('d4', 'edwin@sistemas.edu.bo', true, 'Edwin Quispe'),
+  raul: token('j1', 'raul@sistemas.edu.bo', true, 'Raúl Ticona'),
+  sofia: token('j2', 'sofia@sistemas.edu.bo', true, 'Sofía Ninaja'),
 };
 
 describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
