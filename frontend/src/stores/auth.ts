@@ -22,22 +22,22 @@ const STORAGE_KEY = 'siget.auth.user'
 const SIMULATED_USERS: Record<UserRole, AuthUser> = {
   universitario: {
     name: 'Diego Mamani Peralta',
-    email: 'diego.mamani@siget.edu.pe',
+    email: 'diego.mamani@sistemas.edu.bo',
     role: 'universitario',
   },
   docente: {
     name: 'Mg. Carla Meneses Villar',
-    email: 'carla.meneses@siget.edu.pe',
+    email: 'carla.meneses@sistemas.edu.bo',
     role: 'docente',
   },
   jurado: {
     name: 'Dr. Raúl Ticona Flores',
-    email: 'raul.ticona@siget.edu.pe',
+    email: 'raul.ticona@sistemas.edu.bo',
     role: 'jurado',
   },
   administrador: {
     name: 'Mg. José Alaniz Ramayo',
-    email: 'jose.alaniz@siget.edu.pe',
+    email: 'jose.alaniz@sistemas.edu.bo',
     role: 'administrador',
   },
 }

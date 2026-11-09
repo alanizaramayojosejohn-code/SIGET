@@ -77,7 +77,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-admin-01',
     name: 'Ing. Marco Flores Quispe',
-    email: 'marco.flores@siget.edu.pe',
+    email: 'marco.flores@sistemas.edu.bo',
     role: 'administrador',
     secondaryRoles: [],
     code: null,
@@ -90,7 +90,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-coord-01',
     name: currentUserName,
-    email: 'jose.alaniz@siget.edu.pe',
+    email: 'jose.alaniz@sistemas.edu.bo',
     role: 'administrador',
     secondaryRoles: ['docente'],
     code: null,
@@ -103,7 +103,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-doc-01',
     name: 'Dr. Raúl Ticona Flores',
-    email: 'raul.ticona@siget.edu.pe',
+    email: 'raul.ticona@sistemas.edu.bo',
     role: 'docente',
     secondaryRoles: ['jurado'],
     code: null,
@@ -116,7 +116,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-doc-02',
     name: 'Dr. Edwin Quispe Mamani',
-    email: 'edwin.quispe@siget.edu.pe',
+    email: 'edwin.quispe@sistemas.edu.bo',
     role: 'docente',
     secondaryRoles: ['jurado'],
     code: null,
@@ -129,7 +129,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-doc-03',
     name: 'Dr. Hernán Cáceres Loayza',
-    email: 'hernan.caceres@siget.edu.pe',
+    email: 'hernan.caceres@sistemas.edu.bo',
     role: 'docente',
     secondaryRoles: ['jurado'],
     code: null,
@@ -142,7 +142,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-doc-04',
     name: 'Mg. Carla Meneses Villar',
-    email: 'carla.meneses@siget.edu.pe',
+    email: 'carla.meneses@sistemas.edu.bo',
     role: 'docente',
     secondaryRoles: ['jurado'],
     code: null,
@@ -155,7 +155,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-doc-05',
     name: 'Mg. Sofía Ninaja Apaza',
-    email: 'sofia.ninaja@siget.edu.pe',
+    email: 'sofia.ninaja@sistemas.edu.bo',
     role: 'docente',
     secondaryRoles: ['jurado'],
     code: null,
@@ -168,7 +168,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-doc-06',
     name: 'Mg. Lucía Paredes Rojas',
-    email: 'lucia.paredes@siget.edu.pe',
+    email: 'lucia.paredes@sistemas.edu.bo',
     role: 'docente',
     secondaryRoles: ['jurado'],
     code: null,
@@ -181,7 +181,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0188',
     name: 'Mariana Huanca Ccama',
-    email: '2019-45120@est.siget.edu.pe',
+    email: '2019-45120@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2019-45120',
@@ -194,7 +194,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0191',
     name: 'Diego Mamani Peralta',
-    email: '2019-45088@est.siget.edu.pe',
+    email: '2019-45088@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2019-45088',
@@ -207,7 +207,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0194',
     name: 'Rocío Condori Ayala',
-    email: '2020-46011@est.siget.edu.pe',
+    email: '2020-46011@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2020-46011',
@@ -220,7 +220,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0197',
     name: 'Álvaro Pineda Luque',
-    email: '2019-45203@est.siget.edu.pe',
+    email: '2019-45203@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2019-45203',
@@ -233,7 +233,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0201',
     name: 'Brian Zapata Cutipa',
-    email: '2018-44072@est.siget.edu.pe',
+    email: '2018-44072@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2018-44072',
@@ -246,7 +246,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0202',
     name: 'Nayeli Vargas Chambi',
-    email: '2020-46255@est.siget.edu.pe',
+    email: '2020-46255@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2020-46255',
@@ -259,7 +259,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0203',
     name: 'Óscar Benavides Calla',
-    email: '2019-45311@est.siget.edu.pe',
+    email: '2019-45311@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2019-45311',
@@ -272,7 +272,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0185',
     name: 'Fiorella Núñez Tapia',
-    email: '2020-46307@est.siget.edu.pe',
+    email: '2020-46307@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2020-46307',
@@ -285,7 +285,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0176',
     name: 'Jhonatan Arapa Yupanqui',
-    email: '2018-44190@est.siget.edu.pe',
+    email: '2018-44190@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2018-44190',
@@ -298,7 +298,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0180',
     name: 'Ariana Flores Quenaya',
-    email: '2020-46520@est.siget.edu.pe',
+    email: '2020-46520@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2020-46520',
@@ -311,7 +311,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0182',
     name: 'Luis Ccallo Mamani',
-    email: '2019-45533@est.siget.edu.pe',
+    email: '2019-45533@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2019-45533',
@@ -324,7 +324,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0179',
     name: 'Camila Abarca Ruelas',
-    email: '2018-44288@est.siget.edu.pe',
+    email: '2018-44288@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2018-44288',
@@ -337,7 +337,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0190',
     name: 'Sebastián Rojas Inquilla',
-    email: '2020-46618@est.siget.edu.pe',
+    email: '2020-46618@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2020-46618',
@@ -350,7 +350,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0163',
     name: 'Paola Choquehuanca Lipe',
-    email: '2019-45640@est.siget.edu.pe',
+    email: '2019-45640@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2019-45640',
@@ -363,7 +363,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0171',
     name: 'Melisa Gutiérrez Pacho',
-    email: '2020-46412@est.siget.edu.pe',
+    email: '2020-46412@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2020-46412',
@@ -376,7 +376,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0168',
     name: 'Renzo Salcedo Bustinza',
-    email: '2019-45427@est.siget.edu.pe',
+    email: '2019-45427@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2019-45427',
@@ -389,7 +389,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0155',
     name: 'Gabriel Aguilar Muñoz',
-    email: '2018-44351@est.siget.edu.pe',
+    email: '2018-44351@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2018-44351',
@@ -402,7 +402,7 @@ const seedRows: UserRow[] = [
   {
     id: 'u-est-0142',
     name: 'Katherine Soto Rivera',
-    email: '2020-46140@est.siget.edu.pe',
+    email: '2020-46140@sistemas.edu.bo',
     role: 'universitario',
     secondaryRoles: [],
     code: '2020-46140',
