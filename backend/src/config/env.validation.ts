@@ -59,7 +59,7 @@ export function validateEnv(config: Record<string, unknown>): Env {
         : 'postgres://siget:siget@localhost:5432/siget',
     ),
     DATABASE_SSL: texto(config.DATABASE_SSL, 'false') === 'true',
-    INSTITUTIONAL_EMAIL_DOMAIN: texto(config.INSTITUTIONAL_EMAIL_DOMAIN, 'siget.edu.pe').replace(/^@/, '').toLowerCase(),
+    INSTITUTIONAL_EMAIL_DOMAIN: texto(config.INSTITUTIONAL_EMAIL_DOMAIN, 'sistemas.edu.bo').replace(/^@/, '').toLowerCase(),
     BOOTSTRAP_ADMIN_EMAIL: texto(config.BOOTSTRAP_ADMIN_EMAIL, '').toLowerCase(),
     UPLOADS_DIR: texto(config.UPLOADS_DIR, './uploads'),
     MAX_UPLOAD_MB: maxUpload,

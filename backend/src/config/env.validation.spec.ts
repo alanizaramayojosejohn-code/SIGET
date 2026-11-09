@@ -8,7 +8,7 @@ describe('validateEnv', () => {
       FRONTEND_URL: 'http://localhost:5173',
       DATABASE_URL: 'postgres://siget:siget@localhost:5432/siget',
       DATABASE_SSL: false,
-      INSTITUTIONAL_EMAIL_DOMAIN: 'siget.edu.pe',
+      INSTITUTIONAL_EMAIL_DOMAIN: 'sistemas.edu.bo',
     });
   });
 

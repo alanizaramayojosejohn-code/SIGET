@@ -5,7 +5,7 @@ import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
 
 // El entorno se lee al importar AppModule, así que debe fijarse antes de los imports.
 vi.hoisted(() => {
-  process.env.BOOTSTRAP_ADMIN_EMAIL = 'admin@siget.edu.pe';
+  process.env.BOOTSTRAP_ADMIN_EMAIL = 'admin@sistemas.edu.bo';
 });
 
 describe('Autenticación y usuarios (e2e)', () => {
@@ -36,19 +36,19 @@ describe('Autenticación y usuarios (e2e)', () => {
 
   it('rechaza correos que no son institucionales', async () => {
     await http().get('/api/auth/me').set(bearer(token('u1', 'diego@gmail.com'))).expect(403);
-    await http().get('/api/auth/me').set(bearer(token('u1', 'diego@siget.edu.pe.evil.com'))).expect(403);
+    await http().get('/api/auth/me').set(bearer(token('u1', 'diego@sistemas.edu.bo.evil.com'))).expect(403);
   });
 
   it('rechaza correos sin verificar', async () => {
-    await http().get('/api/auth/me').set(bearer(token('u1', 'diego@siget.edu.pe', false))).expect(403);
+    await http().get('/api/auth/me').set(bearer(token('u1', 'diego@sistemas.edu.bo', false))).expect(403);
   });
 
   it('crea al universitario en su primer ingreso y lo reutiliza después', async () => {
-    const t = token('u1', 'Diego.Mamani@SIGET.edu.pe', true, 'Diego Mamani Peralta');
+    const t = token('u1', 'Diego.Mamani@SISTEMAS.edu.bo', true, 'Diego Mamani Peralta');
     const first = await http().get('/api/auth/me').set(bearer(t)).expect(200);
     expect(first.body).toMatchObject({
       name: 'Diego Mamani Peralta',
-      email: 'diego.mamani@siget.edu.pe',
+      email: 'diego.mamani@sistemas.edu.bo',
       role: 'universitario',
     });
     expect(first.body.id).toMatch(/^[0-9a-f-]{36}$/);
@@ -59,7 +59,7 @@ describe('Autenticación y usuarios (e2e)', () => {
   });
 
   it('soporta dos primeros ingresos simultáneos sin duplicar', async () => {
-    const t = token('u9', 'carrera@siget.edu.pe');
+    const t = token('u9', 'carrera@sistemas.edu.bo');
     const [a, b] = await Promise.all([
       http().get('/api/auth/me').set(bearer(t)),
       http().get('/api/auth/me').set(bearer(t)),
@@ -69,13 +69,13 @@ describe('Autenticación y usuarios (e2e)', () => {
   });
 
   it('el correo de BOOTSTRAP_ADMIN_EMAIL nace administrador', async () => {
-    const res = await http().get('/api/auth/me').set(bearer(token('a1', 'admin@siget.edu.pe'))).expect(200);
+    const res = await http().get('/api/auth/me').set(bearer(token('a1', 'admin@sistemas.edu.bo'))).expect(200);
     expect(res.body.role).toBe('administrador');
   });
 
   describe('gestión de usuarios', () => {
-    const admin = token('a1', 'admin@siget.edu.pe');
-    const diego = token('u1', 'diego@siget.edu.pe', true, 'Diego');
+    const admin = token('a1', 'admin@sistemas.edu.bo');
+    const diego = token('u1', 'diego@sistemas.edu.bo', true, 'Diego');
 
     it('solo el administrador puede listar usuarios', async () => {
       await http().get('/api/auth/me').set(bearer(diego));

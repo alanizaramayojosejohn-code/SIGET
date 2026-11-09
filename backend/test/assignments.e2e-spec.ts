@@ -6,16 +6,16 @@ import type { DataSource } from 'typeorm';
 import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
 
 vi.hoisted(() => {
-  process.env.BOOTSTRAP_ADMIN_EMAIL = 'admin@siget.edu.pe';
+  process.env.BOOTSTRAP_ADMIN_EMAIL = 'admin@sistemas.edu.bo';
 });
 
 const T = {
-  admin: token('a1', 'admin@siget.edu.pe', true, 'Coordinación'),
-  diego: token('s1', 'diego@siget.edu.pe', true, 'Diego Mamani Peralta'),
-  mariana: token('s2', 'mariana@siget.edu.pe', true, 'Mariana Huanca'),
-  carla: token('d1', 'carla@siget.edu.pe', true, 'Carla Meneses'),
-  hernan: token('d2', 'hernan@siget.edu.pe', true, 'Hernán Cáceres'),
-  raul: token('j1', 'raul@siget.edu.pe', true, 'Raúl Ticona'),
+  admin: token('a1', 'admin@sistemas.edu.bo', true, 'Coordinación'),
+  diego: token('s1', 'diego@sistemas.edu.bo', true, 'Diego Mamani Peralta'),
+  mariana: token('s2', 'mariana@sistemas.edu.bo', true, 'Mariana Huanca'),
+  carla: token('d1', 'carla@sistemas.edu.bo', true, 'Carla Meneses'),
+  hernan: token('d2', 'hernan@sistemas.edu.bo', true, 'Hernán Cáceres'),
+  raul: token('j1', 'raul@sistemas.edu.bo', true, 'Raúl Ticona'),
 };
 
 const pdf = (extra = 'contenido') => Buffer.from(`%PDF-1.4\n${extra}\n%%EOF`);
