@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { api, apiErrorMessage, listarTodo } from '@/lib/api'
+import { backendEnabled } from '@/lib/config'
 import { useAuthStore } from '@/stores/auth'
 import {
+  UiAlert,
   UiAvatar,
   UiBadge,
   UiButton,
@@ -37,6 +40,11 @@ const toast = useToast()
 const auth = useAuthStore()
 const period = '2026-II'
 const currentUserName = 'Mg. José Alaniz Ramayo'
+
+/** Con backend, «Tú» se decide por el id de la sesión; en demo, por el nombre simulado. */
+function isCurrentUser(row: { id: string; name: string }) {
+  return backendEnabled ? row.id === auth.user?.id : row.name === currentUserName
+}
 
 /** ISO desplazado en días respecto a ahora. */
 function inDays(days: number, hour = 12, minute = 0): string {
@@ -405,7 +413,98 @@ const seedRows: UserRow[] = [
   },
 ]
 
-const rows = ref<UserRow[]>(seedRows)
+const rows = ref<UserRow[]>(backendEnabled ? [] : seedRows)
+const loading = ref(backendEnabled)
+const loadError = ref('')
+
+/** Usuario tal como lo devuelve `GET /users`. */
+interface UserApi {
+  id: string
+  name: string
+  email: string
+  role: UserRole
+  studentCode: string | null
+  area: string | null
+  active: boolean
+}
+
+/** Solo lo que hace falta de `GET /theses` para contar la carga de cada persona. */
+interface ThesisLite {
+  student: { id: string }
+  tutors: { id: string }[]
+}
+
+/** Tope de tesis por docente (el mismo que muestra el indicador «Docentes sin cupo»). */
+const TUTOR_CAPACITY = 8
+
+function toRow(u: UserApi, theses: ThesisLite[]): UserRow {
+  const advising = theses.filter((t) => t.tutors.some((tutor) => tutor.id === u.id)).length
+  const ownThesis = theses.filter((t) => t.student.id === u.id).length
+  const isTutor = u.role === 'docente'
+
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    role: u.role,
+    secondaryRoles: [],
+    code: u.studentCode,
+    area: u.area ?? '—',
+    status: u.active ? 'activo' : 'inactivo',
+    load: isTutor ? advising : ownThesis,
+    capacity: isTutor ? TUTOR_CAPACITY : null,
+    lastAccess: null,
+  }
+}
+
+async function loadUsers(silent = false) {
+  if (!backendEnabled) return
+  loading.value = !silent
+  loadError.value = ''
+  try {
+    const [users, theses] = await Promise.all([
+      api.get<UserApi[]>('/users').then((r) => r.data),
+      listarTodo<ThesisLite>('/theses'),
+    ])
+    rows.value = users.map((u) => toRow(u, theses))
+  } catch (error) {
+    loadError.value = apiErrorMessage(error, 'No se pudo cargar la lista de usuarios.')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => loadUsers())
+
+/** Aplica un cambio en el backend y refleja en la fila lo que este devolvió. */
+async function patchUser(row: UserRow, body: { role?: UserRole; active?: boolean }): Promise<boolean> {
+  if (!backendEnabled) {
+    rows.value = rows.value.map((r) =>
+      r.id === row.id
+        ? {
+            ...r,
+            ...(body.role ? { role: body.role } : {}),
+            ...(body.active !== undefined ? { status: body.active ? 'activo' : 'inactivo' } : {}),
+          }
+        : r,
+    )
+    return true
+  }
+  try {
+    const { data } = await api.patch<UserApi>(`/users/${row.id}`, body)
+    rows.value = rows.value.map((r) =>
+      r.id === row.id
+        ? { ...r, role: data.role, status: data.active ? 'activo' : 'inactivo', code: data.studentCode, area: data.area ?? '—' }
+        : r,
+    )
+    // Cambiar de rol cambia qué cuenta como «carga» (tesis asesoradas o propia): se recalcula.
+    if (body.role) void loadUsers(true)
+    return true
+  } catch (error) {
+    toast.error('No se pudo actualizar', { description: apiErrorMessage(error), icon: 'x-circle' })
+    return false
+  }
+}
 
 // ── Filtros y alcance ──────────────────────────────────────
 
@@ -448,10 +547,10 @@ const statusOptions: SelectOption[] = [
   { value: 'inactivo', label: 'Inactivo' },
 ]
 
-const areaOptions: SelectOption[] = [
+const areaOptions = computed<SelectOption[]>(() => [
   { value: '', label: 'Todas las áreas' },
   ...[...new Set(rows.value.map((row) => row.area))].sort().map((value) => ({ value, label: value })),
-]
+])
 
 const hasFilters = computed(() => Boolean(search.value || status.value || area.value))
 
@@ -546,43 +645,72 @@ function loadTone(row: UserRow) {
 }
 
 function rowMenu(row: UserRow): DropdownItem[] {
-  return [
-    { header: 'Cuenta' },
-    { label: 'Ver perfil', icon: 'eye' },
-    { label: 'Cambiar rol', icon: 'user-check' },
-    row.status === 'pendiente'
-      ? { label: 'Reenviar invitación', icon: 'mail', value: 'resend' }
-      : { label: 'Restablecer contraseña', icon: 'lock', value: 'reset' },
-    { divider: true },
-    row.status === 'inactivo'
-      ? { label: 'Activar cuenta', icon: 'check-circle', value: 'activate' }
-      : { label: 'Desactivar cuenta', icon: 'x-circle', danger: true, value: 'deactivate' },
-  ]
+  const roleItems: DropdownItem[] = (Object.keys(roleMeta) as UserRole[])
+    .filter((role) => role !== row.role)
+    .map((role) => ({ label: roleMeta[role].label, icon: roleMeta[role].icon, value: `role:${role}` }))
+
+  const items: DropdownItem[] = [{ header: 'Cambiar rol a' }, ...roleItems]
+
+  if (!backendEnabled) {
+    items.push(
+      row.status === 'pendiente'
+        ? { label: 'Reenviar invitación', icon: 'mail', value: 'resend' }
+        : { label: 'Restablecer contraseña', icon: 'lock', value: 'reset' },
+    )
+  }
+
+  // Nadie puede quitarse el acceso a sí mismo desde aquí.
+  if (!isCurrentUser(row)) {
+    items.push(
+      { divider: true },
+      row.status === 'inactivo'
+        ? { label: 'Activar cuenta', icon: 'check-circle', value: 'activate' }
+        : { label: 'Desactivar cuenta', icon: 'x-circle', danger: true, value: 'deactivate' },
+    )
+  }
+  return items
 }
 
-function onRowAction(row: UserRow, item: DropdownItem) {
-  if (item.value === 'resend') {
+async function onRowAction(row: UserRow, item: DropdownItem) {
+  const value = String(item.value ?? '')
+
+  if (value.startsWith('role:')) {
+    const role = value.slice(5) as UserRole
+    if (await patchUser(row, { role })) {
+      toast.success('Rol actualizado', {
+        description: `${row.name} ahora es ${roleMeta[role].label.toLowerCase()}.`,
+        icon: 'user-check',
+      })
+    }
+    return
+  }
+
+  if (value === 'resend') {
     toast.success('Invitación reenviada', { description: `Se envió un nuevo correo a ${row.email}.`, icon: 'mail' })
     return
   }
 
-  if (item.value === 'activate' || item.value === 'deactivate') {
-    const next: AccountStatus = item.value === 'activate' ? 'activo' : 'inactivo'
-    rows.value = rows.value.map((r) => (r.id === row.id ? { ...r, status: next } : r))
-    toast[next === 'activo' ? 'success' : 'warning'](
-      next === 'activo' ? 'Cuenta activada' : 'Cuenta desactivada',
-      { description: row.name, icon: next === 'activo' ? 'check-circle' : 'lock' },
-    )
+  if (value === 'activate' || value === 'deactivate') {
+    const active = value === 'activate'
+    if (await patchUser(row, { active })) {
+      toast[active ? 'success' : 'warning'](active ? 'Cuenta activada' : 'Cuenta desactivada', {
+        description: row.name,
+        icon: active ? 'check-circle' : 'lock',
+      })
+    }
     return
   }
 
   notImplemented(item.label ?? 'Acción')
 }
 
-function bulkDeactivate() {
-  const ids = new Set(selected.value)
-  rows.value = rows.value.map((r) => (ids.has(r.id) ? { ...r, status: 'inactivo' } : r))
-  toast.warning('Cuentas desactivadas', { description: `${ids.size} usuario(s) actualizado(s).`, icon: 'lock' })
+async function bulkDeactivate() {
+  const targets = rows.value.filter((r) => selected.value.includes(r.id) && !isCurrentUser(r))
+  const results = await Promise.all(targets.map((r) => patchUser(r, { active: false })))
+  const done = results.filter(Boolean).length
+  if (done) {
+    toast.warning('Cuentas desactivadas', { description: `${done} usuario(s) actualizado(s).`, icon: 'lock' })
+  }
   selected.value = []
 }
 
@@ -624,11 +752,18 @@ function notImplemented(what: string) {
           </template>
         </UiDropdown>
 
-        <UiButton icon="user-plus" @click="notImplemented('Invitación de usuario')">
+        <UiButton v-if="!backendEnabled" icon="user-plus" @click="notImplemented('Invitación de usuario')">
           Invitar usuario
         </UiButton>
       </template>
     </UiPageHeader>
+
+    <UiAlert v-if="loadError" tone="danger" title="No se pudo cargar">
+      {{ loadError }}
+      <template #actions>
+        <UiButton size="sm" variant="secondary" icon="refresh-cw" @click="loadUsers()">Reintentar</UiButton>
+      </template>
+    </UiAlert>
 
     <!-- ── Indicadores ──────────────────────────────────── -->
     <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -714,6 +849,7 @@ function notImplemented(what: string) {
       v-model:selected="selected"
       :columns="columns"
       :rows="paged"
+      :loading="loading"
       selectable
       fixed
       min-width="68rem"
@@ -725,7 +861,7 @@ function notImplemented(what: string) {
           <div class="min-w-0">
             <p class="flex items-center gap-1.5 truncate text-[13px] font-medium text-text">
               {{ row.name }}
-              <UiBadge v-if="row.name === currentUserName" tone="outline" size="sm">Tú</UiBadge>
+              <UiBadge v-if="isCurrentUser(row)" tone="outline" size="sm">Tú</UiBadge>
             </p>
             <p class="truncate text-[11.5px] text-text-subtle">{{ row.email }}</p>
           </div>
@@ -770,8 +906,9 @@ function notImplemented(what: string) {
       </template>
 
       <template #cell-lastAccess="{ row }">
+        <span v-if="backendEnabled" class="text-[11.5px] text-text-subtle">—</span>
         <span
-          v-if="row.lastAccess"
+          v-else-if="row.lastAccess"
           class="text-[12px] text-text-muted"
           :title="formatDateTime(row.lastAccess)"
         >
