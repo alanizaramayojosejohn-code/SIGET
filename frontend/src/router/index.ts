@@ -72,6 +72,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Mis tareas', role: 'universitario' },
   },
   {
+    path: '/tareas/:id',
+    name: 'tarea-detalle',
+    component: () => import('@/views/TareaDetalleView.vue'),
+    meta: { title: 'Detalle de la tarea', role: 'universitario' },
+  },
+  {
     path: '/tutores',
     name: 'tutores',
     component: () => import('@/views/TutoresView.vue'),

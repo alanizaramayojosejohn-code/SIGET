@@ -1,25 +1,24 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import EntregaModal from '@/components/EntregaModal.vue'
 import { tareaEstadoMeta, useEstudianteStore, type Tarea, type TareaEstado } from '@/stores/estudiante'
 import {
-  UiAvatar,
   UiBadge,
-  UiButton,
-  UiCard,
   UiEmptyState,
+  UiAlert,
   UiIcon,
   UiPageHeader,
+  UiSkeleton,
   UiTabs,
   cn,
   formatDate,
   formatRelative,
+  type IconName,
   type TabItem,
 } from '@/ui'
 
 const store = useEstudianteStore()
-const { tareas } = storeToRefs(store)
+const { tareas, cargando, errorCarga } = storeToRefs(store)
 
 type Filtro = 'todas' | 'por_hacer' | 'enviadas'
 
@@ -37,28 +36,29 @@ const tabs = computed<TabItem[]>(() => [
   { value: 'todas', label: 'Todas', count: tareas.value.length },
 ])
 
+/** Cuándo se publicó; si falta, la fecha límite hace de respaldo. */
+const publicadaEn = (t: Tarea) => new Date(t.publicada ?? t.limite).getTime()
+
+/** Como en Classroom: lo publicado más recientemente va arriba. */
 const visibles = computed(() =>
-  tareas.value
-    .filter(matchers[filtro.value])
-    .sort((a, b) => new Date(a.limite).getTime() - new Date(b.limite).getTime()),
+  tareas.value.filter(matchers[filtro.value]).sort((a, b) => publicadaEn(b) - publicadaEn(a)),
 )
 
 function vencida(t: Tarea): boolean {
   return (t.estado === 'pendiente' || t.estado === 'observado') && new Date(t.limite).getTime() < Date.now()
 }
 
-function puedeEntregar(estado: TareaEstado): boolean {
-  return estado === 'pendiente' || estado === 'observado'
+const iconoEstado: Record<TareaEstado, { icon: IconName; clase: string }> = {
+  pendiente: { icon: 'clipboard-list', clase: 'bg-accent-soft text-accent' },
+  observado: { icon: 'alert-triangle', clase: 'bg-warning-soft text-warning' },
+  entregado: { icon: 'send', clase: 'bg-surface-3 text-text-muted' },
+  aprobado: { icon: 'check-circle', clase: 'bg-success-soft text-success' },
 }
 
-// ── Modal: entregar ──────────────────────────────────────────
-
-const abierta = ref(false)
-const objetivo = ref<Tarea | null>(null)
-
-function abrirEntrega(tarea: Tarea) {
-  objetivo.value = tarea
-  abierta.value = true
+function pie(t: Tarea): string {
+  if (t.estado === 'aprobado') return 'Aprobada'
+  if (t.estado === 'entregado') return 'Entregada · en revisión'
+  return `${vencida(t) ? 'Venció' : 'Entrega'} ${formatDate(t.limite, { year: undefined })}`
 }
 </script>
 
@@ -66,66 +66,72 @@ function abrirEntrega(tarea: Tarea) {
   <div class="flex flex-col gap-5 sm:gap-6">
     <UiPageHeader
       title="Mis tareas"
-      description="Entregas que tus tutores registraron para ti, con su fecha límite."
+      description="Lo que tus tutores publicaron para ti. Ábrela para ver las indicaciones, el material de ayuda y entregar."
       icon="clipboard-list"
     />
 
     <UiTabs v-model="filtro" :items="tabs" variant="segmented" fill class="sm:w-fit" />
 
-    <ul v-if="visibles.length" class="grid gap-4 md:grid-cols-2">
-      <li v-for="tarea in visibles" :key="tarea.id" class="min-w-0">
-        <UiCard class="h-full">
-          <div class="flex items-start justify-between gap-2">
-            <h2 class="min-w-0 text-[15px] font-semibold text-text">{{ tarea.titulo }}</h2>
-            <UiBadge :tone="tareaEstadoMeta[tarea.estado].tone" :icon="tareaEstadoMeta[tarea.estado].icon" size="sm" class="shrink-0">
+    <UiAlert v-if="errorCarga" tone="danger" title="Sin conexión con el servidor">
+      {{ errorCarga }}
+      <button type="button" class="ml-1 font-medium underline" @click="store.cargarTareas()">Reintentar</button>
+    </UiAlert>
+
+    <div v-else-if="cargando && !tareas.length" class="flex flex-col gap-px overflow-hidden rounded-2xl border border-border">
+      <UiSkeleton v-for="n in 4" :key="n" class="h-[72px] rounded-none" />
+    </div>
+
+    <ul
+      v-else-if="visibles.length"
+      class="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface"
+    >
+      <li v-for="tarea in visibles" :key="tarea.id">
+        <router-link
+          :to="{ name: 'tarea-detalle', params: { id: tarea.id } }"
+          class="group flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none sm:gap-4 sm:px-5"
+        >
+          <span
+            :class="cn('grid size-10 shrink-0 place-items-center rounded-full', iconoEstado[tarea.estado].clase)"
+          >
+            <UiIcon :name="iconoEstado[tarea.estado].icon" :size="18" />
+          </span>
+
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-[14.5px] font-semibold text-text group-hover:text-accent">
+              {{ tarea.titulo }}
+            </p>
+            <p class="mt-0.5 truncate text-[12.5px] text-text-muted">
+              {{ store.tutorPorId(tarea.tutorId)?.nombre }}
+              <span class="text-text-subtle">· publicada {{ formatRelative(tarea.publicada ?? tarea.limite) }}</span>
+            </p>
+            <p
+              :class="
+                cn(
+                  'mt-1 flex items-center gap-1.5 text-[12px] sm:hidden',
+                  vencida(tarea) ? 'font-medium text-danger' : 'text-text-subtle',
+                )
+              "
+            >
+              <UiIcon name="clock" :size="12" />
+              {{ pie(tarea) }}
+            </p>
+          </div>
+
+          <div class="hidden shrink-0 flex-col items-end gap-1.5 sm:flex">
+            <UiBadge :tone="tareaEstadoMeta[tarea.estado].tone" :icon="tareaEstadoMeta[tarea.estado].icon" size="sm">
               {{ tareaEstadoMeta[tarea.estado].label }}
             </UiBadge>
-          </div>
-
-          <p class="mt-2 text-[13px] leading-relaxed text-text-muted">{{ tarea.descripcion }}</p>
-
-          <div class="mt-4 flex items-center gap-2.5">
-            <UiAvatar :name="store.tutorPorId(tarea.tutorId)?.nombre" size="sm" />
-            <div class="min-w-0">
-              <p class="truncate text-[12.5px] font-medium text-text">
-                {{ store.tutorPorId(tarea.tutorId)?.nombre }}
-              </p>
-              <p class="text-[11.5px] text-text-subtle">{{ store.tutorPorId(tarea.tutorId)?.cargo }}</p>
-            </div>
-          </div>
-
-          <div
-            :class="
-              cn(
-                'mt-4 flex items-center gap-2 rounded-lg px-3 py-2 text-[12.5px]',
-                vencida(tarea) ? 'bg-danger-soft text-danger' : 'bg-surface-2 text-text-muted',
-              )
-            "
-          >
-            <UiIcon name="clock" :size="14" />
-            <span>
-              {{ vencida(tarea) ? 'Venció' : 'Límite' }} {{ formatDate(tarea.limite) }}
-              · {{ formatRelative(tarea.limite) }}
-            </span>
-          </div>
-
-          <template #footer>
-            <p v-if="tarea.entregas.length" class="min-w-0 flex-1 truncate text-[12px] text-text-subtle">
-              <UiIcon name="paperclip" :size="12" class="mr-1 inline" />
-              {{ tarea.entregas[tarea.entregas.length - 1].archivo }}
+            <p :class="cn('text-[12px]', vencida(tarea) ? 'font-medium text-danger' : 'text-text-subtle')">
+              {{ pie(tarea) }}
             </p>
-            <span v-else class="flex-1" />
-            <UiButton
-              v-if="puedeEntregar(tarea.estado)"
-              size="sm"
-              icon="upload"
-              class="max-sm:flex-1"
-              @click="abrirEntrega(tarea)"
-            >
-              {{ tarea.estado === 'observado' ? 'Entregar corrección' : 'Entregar' }}
-            </UiButton>
-          </template>
-        </UiCard>
+          </div>
+
+          <UiIcon
+            name="chevron-right"
+            :size="16"
+            class="shrink-0 text-text-subtle transition-transform group-hover:translate-x-0.5"
+          />
+        </router-link>
       </li>
     </ul>
 
@@ -136,7 +142,5 @@ function abrirEntrega(tarea: Tarea) {
       title="Nada por aquí"
       description="No hay tareas en esta lista."
     />
-
-    <EntregaModal v-model:open="abierta" :tarea="objetivo" />
   </div>
 </template>
