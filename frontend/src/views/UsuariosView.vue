@@ -14,6 +14,7 @@ import {
   UiIcon,
   UiIconButton,
   UiInput,
+  UiModal,
   UiPageHeader,
   UiPagination,
   UiProgress,
@@ -426,6 +427,7 @@ interface UserApi {
   studentCode: string | null
   area: string | null
   active: boolean
+  lastAccessAt: string | null
 }
 
 /** Solo lo que hace falta de `GET /theses` para contar la carga de cada persona. */
@@ -453,7 +455,7 @@ function toRow(u: UserApi, theses: ThesisLite[]): UserRow {
     status: u.active ? 'activo' : 'inactivo',
     load: isTutor ? advising : ownThesis,
     capacity: isTutor ? TUTOR_CAPACITY : null,
-    lastAccess: null,
+    lastAccess: u.lastAccessAt,
   }
 }
 
@@ -477,13 +479,22 @@ async function loadUsers(silent = false) {
 onMounted(() => loadUsers())
 
 /** Aplica un cambio en el backend y refleja en la fila lo que este devolvió. */
-async function patchUser(row: UserRow, body: { role?: UserRole; active?: boolean }): Promise<boolean> {
+interface UserPatch {
+  role?: UserRole
+  active?: boolean
+  studentCode?: string
+  area?: string
+}
+
+async function patchUser(row: UserRow, body: UserPatch): Promise<boolean> {
   if (!backendEnabled) {
     rows.value = rows.value.map((r) =>
       r.id === row.id
         ? {
             ...r,
             ...(body.role ? { role: body.role } : {}),
+            ...(body.studentCode ? { code: body.studentCode } : {}),
+            ...(body.area ? { area: body.area } : {}),
             ...(body.active !== undefined ? { status: body.active ? 'activo' : 'inactivo' } : {}),
           }
         : r,
@@ -658,6 +669,7 @@ function rowMenu(row: UserRow): DropdownItem[] {
         : { label: 'Restablecer contraseña', icon: 'lock', value: 'reset' },
     )
   }
+  items.push({ label: 'Editar código y área', icon: 'pencil', value: 'edit' })
 
   // Nadie puede quitarse el acceso a sí mismo desde aquí.
   if (!isCurrentUser(row)) {
@@ -685,6 +697,11 @@ async function onRowAction(row: UserRow, item: DropdownItem) {
     return
   }
 
+  if (value === 'edit') {
+    openEdit(row)
+    return
+  }
+
   if (value === 'resend') {
     toast.success('Invitación reenviada', { description: `Se envió un nuevo correo a ${row.email}.`, icon: 'mail' })
     return
@@ -702,6 +719,54 @@ async function onRowAction(row: UserRow, item: DropdownItem) {
   }
 
   notImplemented(item.label ?? 'Acción')
+}
+
+// ── Edición de código y área ───────────────────────────────
+
+const STUDENT_CODE_FORMAT = /^d{4}-d{5}$/
+
+const editOpen = ref(false)
+const editTarget = ref<UserRow | null>(null)
+const editCode = ref('')
+const editArea = ref('')
+const editSaving = ref(false)
+
+function openEdit(row: UserRow) {
+  editTarget.value = row
+  editCode.value = row.code ?? ''
+  editArea.value = row.area === '—' ? '' : row.area
+  editOpen.value = true
+}
+
+const editCodeError = computed(() => {
+  const code = editCode.value.trim()
+  return code && !STUDENT_CODE_FORMAT.test(code) ? 'Usa el formato AAAA-NNNNN (ej. 2019-45088).' : ''
+})
+
+/** Solo se envía lo que cambió y no está vacío (el backend no admite borrar estos datos). */
+const editPatch = computed<UserPatch>(() => {
+  const row = editTarget.value
+  if (!row) return {}
+  const code = editCode.value.trim()
+  const areaValue = editArea.value.trim()
+  return {
+    ...(code && code !== row.code ? { studentCode: code } : {}),
+    ...(areaValue && areaValue !== row.area ? { area: areaValue } : {}),
+  }
+})
+
+const canSaveEdit = computed(() => !editCodeError.value && Object.keys(editPatch.value).length > 0)
+
+async function saveEdit() {
+  const row = editTarget.value
+  if (!row || !canSaveEdit.value) return
+  editSaving.value = true
+  const ok = await patchUser(row, editPatch.value)
+  editSaving.value = false
+  if (ok) {
+    editOpen.value = false
+    toast.success('Datos actualizados', { description: row.name, icon: 'check-circle' })
+  }
 }
 
 async function bulkDeactivate() {
@@ -906,9 +971,8 @@ function notImplemented(what: string) {
       </template>
 
       <template #cell-lastAccess="{ row }">
-        <span v-if="backendEnabled" class="text-[11.5px] text-text-subtle">—</span>
         <span
-          v-else-if="row.lastAccess"
+          v-if="row.lastAccess"
           class="text-[12px] text-text-muted"
           :title="formatDateTime(row.lastAccess)"
         >
@@ -943,5 +1007,32 @@ function notImplemented(what: string) {
         <UiPagination v-model="page" :total="filtered.length" :per-page="perPage" />
       </template>
     </UiTable>
+
+    <!-- ── Modal: editar código y área ──────────────────── -->
+    <UiModal
+      v-model:open="editOpen"
+      title="Editar código y área"
+      :description="editTarget ? editTarget.name : undefined"
+      icon="pencil"
+      size="sm"
+    >
+      <div class="flex flex-col gap-4">
+        <UiInput
+          v-model="editCode"
+          label="Código universitario"
+          placeholder="2019-45088"
+          :error="editCodeError"
+          hint="Formato AAAA-NNNNN. Déjalo vacío si no corresponde."
+        />
+        <UiInput v-model="editArea" label="Área o especialidad" placeholder="Ingeniería de software" />
+      </div>
+
+      <template #footer>
+        <UiButton variant="ghost" @click="editOpen = false">Cancelar</UiButton>
+        <UiButton icon="check" :loading="editSaving" :disabled="!canSaveEdit" @click="saveEdit">
+          Guardar cambios
+        </UiButton>
+      </template>
+    </UiModal>
   </div>
 </template>

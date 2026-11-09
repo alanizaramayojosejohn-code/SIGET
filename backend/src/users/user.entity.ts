@@ -29,4 +29,8 @@ export class User extends BaseEntity {
   /** Un usuario inactivo no puede usar la API aunque su token sea válido. */
   @Column({ type: 'boolean', default: true })
   active: boolean;
+
+  /** Última petición autenticada del usuario (se refresca como máximo cada pocos minutos). */
+  @Column({ type: 'timestamptz', nullable: true })
+  lastAccessAt: Date | null;
 }

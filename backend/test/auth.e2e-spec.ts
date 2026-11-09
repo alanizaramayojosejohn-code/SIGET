@@ -106,6 +106,17 @@ describe('Autenticación y usuarios (e2e)', () => {
       await http().patch('/api/users/no-es-uuid').set(bearer(admin)).send({ active: false }).expect(400);
     });
 
+    it('registra el último acceso del usuario', async () => {
+      const me = await http().get('/api/auth/me').set(bearer(diego));
+      await http().get('/api/auth/me').set(bearer(admin));
+
+      const before = await http().get(`/api/users/${me.body.id}`).set(bearer(admin)).expect(200);
+      expect(new Date(before.body.lastAccessAt).getTime()).toBeLessThanOrEqual(Date.now());
+
+      const never = await http().get('/api/users').set(bearer(admin)).expect(200);
+      expect(never.body.every((u: { lastAccessAt: string | null }) => u.lastAccessAt !== null)).toBe(true);
+    });
+
     it('un usuario desactivado pierde el acceso', async () => {
       const me = await http().get('/api/auth/me').set(bearer(diego));
       await http().get('/api/auth/me').set(bearer(admin));
