@@ -61,6 +61,17 @@ export class TasksController {
     return this.tasks.submit(user, id, file, dto.comment);
   }
 
+  @Get(':id/materials/:materialId/file')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @ApiOperation({ summary: 'Descarga un archivo de ayuda de la entrega' })
+  downloadMaterial(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('materialId', ParseUUIDPipe) materialId: string,
+  ) {
+    return this.tasks.downloadMaterial(user, id, materialId);
+  }
+
   @Get(':id/submissions/:submissionId/file')
   @Header('X-Content-Type-Options', 'nosniff')
   @ApiOperation({ summary: 'Descarga un archivo subido' })

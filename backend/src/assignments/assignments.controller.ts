@@ -1,5 +1,19 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../auth/decorators.js';
 import type { User } from '../users/user.entity.js';
 import { AssignmentsService } from './assignments.service.js';
@@ -34,6 +48,38 @@ export class AssignmentsController {
   @ApiOperation({ summary: 'Edita título, indicaciones, fecha límite o la lista de estudiantes' })
   update(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateAssignmentDto) {
     return this.assignments.update(user, id, dto);
+  }
+
+  @Post(':id/materials')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: { type: 'string', format: 'binary', description: 'PDF, DOCX, PPTX, XLSX, ZIP, PNG, JPG o WEBP' },
+      },
+    },
+  })
+  @ApiOperation({ summary: 'Adjunta un archivo de ayuda (documento o imagen) a la entrega' })
+  addMaterial(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    return this.assignments.addMaterial(user, id, file);
+  }
+
+  @Delete(':id/materials/:materialId')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Quita un archivo de ayuda de la entrega' })
+  removeMaterial(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('materialId', ParseUUIDPipe) materialId: string,
+  ) {
+    return this.assignments.removeMaterial(user, id, materialId);
   }
 
   @Delete(':id')

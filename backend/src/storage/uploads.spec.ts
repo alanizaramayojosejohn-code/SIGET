@@ -9,6 +9,18 @@ describe('validateUpload', () => {
     expect(validateUpload(file('b.DOCX', Buffer.from([0x50, 0x4b, 0x03, 0x04, 1])), ['pdf', 'docx']).extension).toBe('docx');
   });
 
+  it('acepta imágenes y presentaciones por su firma', () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1]);
+    expect(validateUpload(file('a.png', png), ['png'])).toMatchObject({ extension: 'png', mime: 'image/png' });
+    expect(validateUpload(file('b.JPG', Buffer.from([0xff, 0xd8, 0xff, 0xe0])), ['jpg']).mime).toBe('image/jpeg');
+    expect(validateUpload(file('c.webp', 'RIFFxxxxWEBP'), ['webp']).mime).toBe('image/webp');
+    expect(validateUpload(file('d.pptx', Buffer.from([0x50, 0x4b, 0x03, 0x04, 1])), ['pptx']).extension).toBe('pptx');
+  });
+
+  it('rechaza una imagen cuyo contenido no es de imagen', () => {
+    expect(() => validateUpload(file('falsa.png', '%PDF-1.4'), ['png'])).toThrow('no corresponde');
+  });
+
   it('rechaza extensiones fuera de la lista permitida', () => {
     expect(() => validateUpload(file('a.zip', Buffer.from([0x50, 0x4b, 0x03, 0x04])), ['pdf', 'docx'])).toThrow('PDF, DOCX');
     expect(() => validateUpload(file('virus.exe', 'MZ'), ['pdf'])).toThrow('Solo se admiten');

@@ -8,14 +8,18 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
+import { v7 as uuidv7 } from 'uuid';
 import { FileStorage } from '../storage/file-storage.js';
+import { validateUpload } from '../storage/uploads.js';
 import { ThesisTutor } from '../theses/thesis-tutor.entity.js';
 import { Thesis } from '../theses/thesis.entity.js';
 import type { User } from '../users/user.entity.js';
+import { MATERIAL_IMAGE_TYPES, MATERIAL_TYPES, MAX_MATERIALS, type MaterialKind } from './assignment.constants.js';
+import { AssignmentMaterial } from './assignment-material.entity.js';
 import { Assignment } from './assignment.entity.js';
 import type { CreateAssignmentDto, PageQuery, UpdateAssignmentDto } from './dto/assignment.dto.js';
 import { Task } from './task.entity.js';
-import { assignmentView, taskView } from './views.js';
+import { assignmentView, materialView, taskView } from './views.js';
 
 @Injectable()
 export class AssignmentsService {
@@ -52,7 +56,7 @@ export class AssignmentsService {
   async list(user: User, query: PageQuery) {
     const [rows, total] = await this.assignments.findAndCount({
       where: user.role === 'administrador' ? {} : { createdBy: user.id },
-      relations: { creator: true, tasks: true },
+      relations: { creator: true, tasks: true, materials: true },
       order: { dueAt: 'DESC', id: 'DESC' },
       skip: (query.page - 1) * query.limit,
       take: query.limit,
@@ -104,7 +108,10 @@ export class AssignmentsService {
 
   async remove(user: User, id: string) {
     const assignment = await this.load(user, id);
-    const keys = assignment.tasks.flatMap((t) => t.submissions.map((s) => s.storageKey));
+    const keys = [
+      ...assignment.tasks.flatMap((t) => t.submissions.map((s) => s.storageKey)),
+      ...assignment.materials.map((m) => m.storageKey),
+    ];
 
     await this.assignments.delete({ id });
 
@@ -116,11 +123,47 @@ export class AssignmentsService {
     );
   }
 
+  // ── Material de ayuda ────────────────────────────────────────
+
+  async addMaterial(user: User, id: string, file: Express.Multer.File | undefined) {
+    const assignment = await this.load(user, id);
+    if (assignment.materials.length >= MAX_MATERIALS) {
+      throw new ConflictException(`Una entrega admite hasta ${MAX_MATERIALS} archivos de ayuda`);
+    }
+
+    const { originalName, extension, mime } = validateUpload(file, MATERIAL_TYPES);
+    const kind: MaterialKind = (MATERIAL_IMAGE_TYPES as readonly string[]).includes(extension) ? 'imagen' : 'documento';
+
+    const key = `materials/${id}/${uuidv7()}.${extension}`;
+    await this.storage.save(key, file!.buffer);
+    try {
+      const repo = this.db.getRepository(AssignmentMaterial);
+      const saved = await repo.save(
+        repo.create({ assignmentId: id, originalName, storageKey: key, mimeType: mime, sizeBytes: file!.size, kind }),
+      );
+      return materialView(saved);
+    } catch (error) {
+      await this.storage.remove(key); // no dejar archivos huérfanos si la base de datos lo rechazó
+      throw error;
+    }
+  }
+
+  async removeMaterial(user: User, id: string, materialId: string) {
+    const assignment = await this.load(user, id);
+    const material = assignment.materials.find((m) => m.id === materialId);
+    if (!material) throw new NotFoundException('Archivo de ayuda no encontrado');
+
+    await this.db.getRepository(AssignmentMaterial).delete({ id: material.id });
+    await this.storage
+      .remove(material.storageKey)
+      .catch((error: unknown) => this.logger.warn(`No se pudo borrar ${material.storageKey}: ${String(error)}`));
+  }
+
   /** Carga la entrega con todo su detalle; solo su creador o un administrador. */
   private async load(user: User, id: string) {
     const assignment = await this.assignments.findOne({
       where: { id },
-      relations: { creator: true, tasks: { thesis: { student: true }, submissions: true } },
+      relations: { creator: true, materials: true, tasks: { thesis: { student: true }, submissions: true } },
     });
     if (!assignment) throw new NotFoundException('Entrega no encontrada');
     if (user.role !== 'administrador' && assignment.createdBy !== user.id) {

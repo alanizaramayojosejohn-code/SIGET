@@ -371,4 +371,91 @@ describe('Entregas, tareas y archivos (e2e)', () => {
       await download(T.diego, other.taskId, submissionId).expect(404);
     });
   });
+
+  describe('material de ayuda', () => {
+    const png = () => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.from('resto de la imagen')]);
+
+    const addMaterial = (assignmentId: string, who = T.carla, file: Buffer = pdf('guía'), name = 'guia.pdf') =>
+      http().post(`/api/assignments/${assignmentId}/materials`).set(bearer(who)).attach('file', file, name);
+
+    it('el docente adjunta un documento y una imagen, y el estudiante los ve en su tarea', async () => {
+      const { assignmentId, taskId } = await diegoTask();
+
+      const doc = await addMaterial(assignmentId).expect(201);
+      expect(doc.body).toMatchObject({ originalName: 'guia.pdf', kind: 'documento', mimeType: 'application/pdf' });
+      const img = await addMaterial(assignmentId, T.carla, png(), 'esquema.png').expect(201);
+      expect(img.body).toMatchObject({ originalName: 'esquema.png', kind: 'imagen', mimeType: 'image/png' });
+      expect(doc.body).not.toHaveProperty('storageKey');
+
+      const task = await http().get(`/api/tasks/${taskId}`).set(bearer(T.diego)).expect(200);
+      expect(task.body.assignment.materials.map((m: { originalName: string }) => m.originalName)).toEqual([
+        'guia.pdf',
+        'esquema.png',
+      ]);
+      const list = await http().get('/api/tasks').set(bearer(T.diego)).expect(200);
+      expect(list.body.data[0].assignment.materials).toHaveLength(2);
+    });
+
+    it('el estudiante descarga el material; las imágenes se sirven en línea', async () => {
+      const { assignmentId, taskId } = await diegoTask();
+      const doc = (await addMaterial(assignmentId).expect(201)).body.id as string;
+      const img = (await addMaterial(assignmentId, T.carla, png(), 'esquema.png').expect(201)).body.id as string;
+
+      const d = await http().get(`/api/tasks/${taskId}/materials/${doc}/file`).set(bearer(T.diego)).expect(200);
+      expect(d.headers['content-disposition']).toContain('attachment');
+      const i = await http().get(`/api/tasks/${taskId}/materials/${img}/file`).set(bearer(T.diego)).expect(200);
+      expect(i.headers['content-disposition']).toContain('inline');
+      expect(i.headers['content-type']).toContain('image/png');
+    });
+
+    it('solo quien puede ver la tarea descarga el material', async () => {
+      const { assignmentId, taskId } = await diegoTask();
+      const id = (await addMaterial(assignmentId).expect(201)).body.id as string;
+      await http().get(`/api/tasks/${taskId}/materials/${id}/file`).set(bearer(T.mariana)).expect(403);
+      await http().get(`/api/tasks/${taskId}/materials/${id}/file`).set(bearer(T.hernan)).expect(403);
+      await http().get(`/api/tasks/${taskId}/materials/${id}/file`).set(bearer(T.carla)).expect(200);
+    });
+
+    it('solo el creador (o el administrador) gestiona el material', async () => {
+      const { assignmentId } = await diegoTask();
+      await addMaterial(assignmentId, T.diego).expect(403);
+      await addMaterial(assignmentId, T.hernan).expect(403);
+      await addMaterial(assignmentId, T.admin).expect(201);
+    });
+
+    it('rechaza tipos no permitidos y contenido falso', async () => {
+      const { assignmentId } = await diegoTask();
+      await addMaterial(assignmentId, T.carla, Buffer.from('MZ'), 'virus.exe').expect(400);
+      await addMaterial(assignmentId, T.carla, Buffer.from('no es una imagen'), 'falsa.png').expect(400);
+      await http().post(`/api/assignments/${assignmentId}/materials`).set(bearer(T.carla)).expect(400);
+    });
+
+    it('limita la cantidad de archivos de ayuda por entrega', async () => {
+      const { assignmentId } = await diegoTask();
+      for (let n = 0; n < 10; n++) await addMaterial(assignmentId, T.carla, pdf(`n${n}`), `guia-${n}.pdf`).expect(201);
+      await addMaterial(assignmentId).expect(409);
+    });
+
+    it('al quitar el material desaparece de la tarea y del disco', async () => {
+      const { assignmentId, taskId } = await diegoTask();
+      const id = (await addMaterial(assignmentId).expect(201)).body.id as string;
+      expect(await filesOnDisk()).toBe(1);
+
+      await http().delete(`/api/assignments/${assignmentId}/materials/${id}`).set(bearer(T.diego)).expect(403);
+      await http().delete(`/api/assignments/${assignmentId}/materials/${id}`).set(bearer(T.carla)).expect(204);
+      await http().delete(`/api/assignments/${assignmentId}/materials/${id}`).set(bearer(T.carla)).expect(404);
+
+      const task = await http().get(`/api/tasks/${taskId}`).set(bearer(T.diego)).expect(200);
+      expect(task.body.assignment.materials).toEqual([]);
+      expect(await filesOnDisk()).toBe(0);
+    });
+
+    it('eliminar la entrega borra también sus archivos de ayuda', async () => {
+      const { assignmentId } = await diegoTask();
+      await addMaterial(assignmentId).expect(201);
+      await http().delete(`/api/assignments/${assignmentId}`).set(bearer(T.carla)).expect(204);
+      expect(await filesOnDisk()).toBe(0);
+    });
+  });
+
 });

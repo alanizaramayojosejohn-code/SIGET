@@ -19,7 +19,7 @@ import { Task } from './task.entity.js';
 import { submissionView, taskView } from './views.js';
 
 const RELATIONS = {
-  assignment: { creator: true },
+  assignment: { creator: true, materials: true },
   thesis: { student: true },
   submissions: true,
   reviews: { reviewer: true, submission: true },
@@ -42,6 +42,7 @@ export class TasksService {
       .createQueryBuilder('k')
       .innerJoinAndSelect('k.assignment', 'a')
       .innerJoinAndSelect('a.creator', 'c')
+      .leftJoinAndSelect('a.materials', 'mat')
       .innerJoinAndSelect('k.thesis', 't')
       .innerJoinAndSelect('t.student', 's')
       .leftJoinAndSelect('k.submissions', 'sub');
@@ -152,6 +153,27 @@ export class TasksService {
     throw new ConflictException(
       status === 'aprobado' ? 'Esta tarea ya fue aprobada' : 'Tu entrega anterior aún está en revisión',
     );
+  }
+
+  /** Archivo de ayuda de la entrega: lo ve quien puede ver la tarea. Las imágenes se sirven en línea. */
+  async downloadMaterial(user: User, taskId: string, materialId: string) {
+    const task = await this.load(taskId);
+    await this.assertCanView(user, task);
+
+    const material = task.assignment.materials.find((m) => m.id === materialId);
+    if (!material) throw new NotFoundException('Archivo de ayuda no encontrado');
+
+    let stream;
+    try {
+      stream = await this.storage.open(material.storageKey);
+    } catch {
+      throw new NotFoundException('El archivo ya no está disponible');
+    }
+    const filename = encodeURIComponent(material.originalName).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
+    return new StreamableFile(stream, {
+      type: material.mimeType,
+      disposition: `${material.kind === 'imagen' ? 'inline' : 'attachment'}; filename*=UTF-8''${filename}`,
+    });
   }
 
   async download(user: User, taskId: string, submissionId: string) {

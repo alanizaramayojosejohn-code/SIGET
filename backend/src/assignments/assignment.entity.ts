@@ -1,6 +1,7 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { User } from '../users/user.entity.js';
+import { AssignmentMaterial } from './assignment-material.entity.js';
 import { Task } from './task.entity.js';
 
 /** Entrega que un docente crea y asigna a uno o varios estudiantes. */
@@ -24,4 +25,7 @@ export class Assignment extends BaseEntity {
 
   @OneToMany(() => Task, (t) => t.assignment)
   tasks: Task[];
+
+  @OneToMany(() => AssignmentMaterial, (m) => m.assignment)
+  materials: AssignmentMaterial[];
 }
