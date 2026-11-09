@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useEstudianteStore, type Tarea } from '@/stores/estudiante'
+import { apiErrorMessage } from '@/lib/api'
 import { UiButton, UiFileDrop, UiModal, UiTextarea, useToast } from '@/ui'
 
 const props = defineProps<{ tarea: Tarea | null }>()
@@ -10,6 +11,7 @@ const store = useEstudianteStore()
 const toast = useToast()
 const archivos = ref<File[]>([])
 const comentario = ref('')
+const enviando = ref(false)
 
 watch(open, (value) => {
   if (value) {
@@ -18,11 +20,18 @@ watch(open, (value) => {
   }
 })
 
-function enviar() {
-  if (!props.tarea || !archivos.value.length) return
-  store.entregar(props.tarea.id, archivos.value[0].name, comentario.value.trim())
-  toast.success('Entrega enviada', { description: props.tarea.titulo, icon: 'check-circle' })
-  open.value = false
+async function enviar() {
+  if (!props.tarea || !archivos.value.length || enviando.value) return
+  enviando.value = true
+  try {
+    await store.entregarArchivo(props.tarea.id, archivos.value[0], comentario.value.trim())
+    toast.success('Entrega enviada', { description: props.tarea.titulo, icon: 'check-circle' })
+    open.value = false
+  } catch (error) {
+    toast.error('No se pudo enviar', { description: apiErrorMessage(error) })
+  } finally {
+    enviando.value = false
+  }
 }
 </script>
 
@@ -35,7 +44,7 @@ function enviar() {
 
     <template #footer>
       <UiButton variant="ghost" @click="open = false">Cancelar</UiButton>
-      <UiButton icon="send" :disabled="!archivos.length" @click="enviar">Enviar</UiButton>
+      <UiButton icon="send" :disabled="!archivos.length" :loading="enviando" @click="enviar">Enviar</UiButton>
     </template>
   </UiModal>
 </template>
