@@ -197,7 +197,7 @@ async function loginWithGoogle() {
             v-model="email"
             type="email"
             label="Correo electrónico"
-            placeholder="nombre@siget.edu.pe"
+            placeholder="nombre@sistemas.edu.bo"
             icon="mail"
             autocomplete="username"
             :error="emailError"

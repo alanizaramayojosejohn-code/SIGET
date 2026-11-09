@@ -109,21 +109,21 @@ export const useEstudianteStore = defineStore('estudiante', () => {
       nombre: 'Mg. Carla Meneses Villar',
       cargo: 'Asesora principal',
       area: 'Ciencia de datos',
-      email: 'carla.meneses@siget.edu.pe',
+      email: 'carla.meneses@sistemas.edu.bo',
     },
     {
       id: 't2',
       nombre: 'Dr. Hernán Cáceres Loayza',
       cargo: 'Co-asesor',
       area: 'Aprendizaje automático',
-      email: 'hernan.caceres@siget.edu.pe',
+      email: 'hernan.caceres@sistemas.edu.bo',
     },
     {
       id: 't3',
       nombre: 'Mg. Lucía Paredes Rojas',
       cargo: 'Metodóloga',
       area: 'Metodología de la investigación',
-      email: 'lucia.paredes@siget.edu.pe',
+      email: 'lucia.paredes@sistemas.edu.bo',
     },
   ])
 
