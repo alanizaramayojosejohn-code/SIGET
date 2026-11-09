@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { firebaseErrorMessage } from '@/lib/firebase'
+import { backendEnabled } from '@/lib/config'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiButton,
@@ -57,10 +59,30 @@ function validate(): boolean {
   return valid
 }
 
-function submit() {
-  if (!validate() || submitting.value) return
+/** Mensaje para el usuario: los errores del backend ya vienen redactados; los de Firebase se traducen. */
+function failureMessage(error: unknown): string | null {
+  if (error instanceof Error && !(error as { code?: string }).code) return error.message
+  return firebaseErrorMessage(error)
+}
 
+async function submit() {
+  if (!validate() || submitting.value) return
   submitting.value = true
+
+  if (backendEnabled) {
+    try {
+      await auth.signInWithEmail(email.value.trim(), password.value)
+      toast.success('Bienvenido de nuevo', { description: auth.user?.name, icon: 'check-circle' })
+      router.push(`/${auth.user!.role}`)
+    } catch (error) {
+      const message = failureMessage(error)
+      if (message) passwordError.value = message
+    } finally {
+      submitting.value = false
+    }
+    return
+  }
+
   window.setTimeout(() => {
     auth.loginWithEmail(email.value.trim(), role.value)
     submitting.value = false
@@ -69,10 +91,24 @@ function submit() {
   }, 450)
 }
 
-function loginWithGoogle() {
+async function loginWithGoogle() {
   if (googleLoading.value) return
-
   googleLoading.value = true
+
+  if (backendEnabled) {
+    try {
+      await auth.signInWithGoogle()
+      toast.success('Sesión iniciada con Google', { description: auth.user?.name, icon: 'check-circle' })
+      router.push(`/${auth.user!.role}`)
+    } catch (error) {
+      const message = failureMessage(error)
+      if (message) toast.error('No se pudo iniciar sesión', { description: message })
+    } finally {
+      googleLoading.value = false
+    }
+    return
+  }
+
   window.setTimeout(() => {
     auth.loginWithGoogle(role.value)
     googleLoading.value = false
@@ -105,6 +141,7 @@ function loginWithGoogle() {
       </div>
 
       <div class="rounded-2xl border border-border bg-surface p-6 shadow-sm sm:p-7">
+        <template v-if="!backendEnabled">
         <UiRadioGroup
           v-model="role"
           label="Entrar como"
@@ -117,6 +154,7 @@ function loginWithGoogle() {
         <div class="my-5 flex items-center gap-3">
           <span class="h-px flex-1 bg-border-subtle" />
         </div>
+        </template>
 
         <UiButton
           variant="outline"
