@@ -8,6 +8,18 @@ export const ALLOWED_FILES: Record<string, { mime: string; magic: Buffer }> = {
     magic: Buffer.from([0x50, 0x4b, 0x03, 0x04]),
   },
   zip: { mime: 'application/zip', magic: Buffer.from([0x50, 0x4b, 0x03, 0x04]) },
+  pptx: {
+    mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    magic: Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+  },
+  xlsx: {
+    mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    magic: Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+  },
+  png: { mime: 'image/png', magic: Buffer.from([0x89, 0x50, 0x4e, 0x47]) },
+  jpg: { mime: 'image/jpeg', magic: Buffer.from([0xff, 0xd8, 0xff]) },
+  jpeg: { mime: 'image/jpeg', magic: Buffer.from([0xff, 0xd8, 0xff]) },
+  webp: { mime: 'image/webp', magic: Buffer.from('RIFF') },
 };
 
 /** Nombre de archivo seguro: sin rutas ni caracteres de control, y corregida la codificación de multer. */
