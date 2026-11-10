@@ -69,9 +69,9 @@ const sectionsByRole: NavSection[] = [
     title: 'Jurado',
     links: [
       { label: 'Designaciones', icon: 'scale', to: '/designaciones', roles: ['docente', 'jurado', 'administrador'] },
-      { label: 'Sustentaciones', icon: 'calendar-check', roles: ['docente', 'administrador'] },
+      { label: 'Sustentaciones', icon: 'calendar-check', to: '/gestion/sustentaciones', roles: ['docente', 'administrador'] },
       { label: 'Sustentaciones', icon: 'calendar-check', to: '/sustentaciones', roles: ['jurado'] },
-      { label: 'Actas', icon: 'award', roles: ['docente', 'administrador'] },
+      { label: 'Actas', icon: 'award', to: '/gestion/actas', roles: ['docente', 'administrador'] },
       { label: 'Actas', icon: 'award', to: '/actas', roles: ['jurado'] },
     ],
   },
