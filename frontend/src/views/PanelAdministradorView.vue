@@ -920,7 +920,7 @@ function notImplemented(what: string) {
 
       <UiCard title="Actividad reciente" icon="history">
         <template #actions>
-          <UiButton variant="link" size="sm" @click="notImplemented('Auditoría')">
+          <UiButton variant="link" size="sm" @click="router.push('/auditoria')">
             Auditoría
           </UiButton>
         </template>
