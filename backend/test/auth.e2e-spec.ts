@@ -52,6 +52,8 @@ describe('Autenticación y usuarios (e2e)', () => {
       role: 'universitario',
     });
     expect(first.body.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(first.body).toMatchObject({ studentCode: null, area: null, mustChangePassword: false });
+    expect(Number.isNaN(Date.parse(first.body.createdAt))).toBe(false);
 
     const second = await http().get('/api/auth/me').set(bearer(t)).expect(200);
     expect(second.body.id).toBe(first.body.id);

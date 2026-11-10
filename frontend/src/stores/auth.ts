@@ -14,6 +14,10 @@ export interface AuthUser {
   role: UserRole
   /** Cuenta creada en lote: debe cambiar su contraseña provisional antes de usar el sistema. */
   mustChangePassword?: boolean
+  studentCode?: string | null
+  area?: string | null
+  lastAccessAt?: string | null
+  createdAt?: string
 }
 
 const STORAGE_KEY = 'siget.auth.user'
@@ -153,6 +157,18 @@ export const useAuthStore = defineStore('auth', () => {
     await loadProfile()
   }
 
+  /**
+   * Cambio voluntario de contraseña desde el perfil: primero se comprueba la actual volviendo a
+   * ingresar con ella, para que una sesión abierta en otro equipo no baste para cambiarla.
+   */
+  async function changeOwnPassword(currentPassword: string, newPassword: string) {
+    const email = user.value?.email
+    if (!email) return
+    const firebase = await import('@/lib/firebase')
+    await firebase.signInWithEmail(email, currentPassword)
+    await changePassword(newPassword)
+  }
+
   async function logout() {
     user.value = null
     persist()
@@ -168,6 +184,7 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     user,
     isAuthenticated,
+    changeOwnPassword,
     init,
     loginWithEmail,
     loginWithGoogle,
