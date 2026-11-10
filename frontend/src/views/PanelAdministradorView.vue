@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import RegistrarPropuestaModal from '@/components/RegistrarPropuestaModal.vue'
+import { exportarXlsx, imprimirDocumento } from '@/lib/exportar'
 import { computed, onMounted, ref } from 'vue'
 import { api, apiErrorMessage, listarTodo } from '@/lib/api'
 import { backendEnabled } from '@/lib/config'
@@ -595,10 +596,63 @@ const activity = computed<TimelineItem[]>(() =>
 
 const exportMenu: DropdownItem[] = [
   { header: 'Descargar' },
-  { label: 'Resumen del periodo (PDF)', icon: 'file-text' },
-  { label: 'Expedientes activos (XLSX)', icon: 'bar-chart' },
-  { label: 'Cronograma de sustentaciones', icon: 'calendar' },
+  { label: 'Resumen del periodo (PDF)', icon: 'file-text', value: 'summary' },
+  { label: 'Expedientes activos (XLSX)', icon: 'bar-chart', value: 'active' },
+  { label: 'Cronograma de sustentaciones (PDF)', icon: 'calendar', value: 'defenses' },
 ]
+
+function blocked() {
+  toast.error('El navegador bloqueó la ventana', { description: 'Permite las ventanas emergentes para imprimir.' })
+}
+
+async function onExport(item: DropdownItem) {
+  if (item.value === 'summary') {
+    const ok = imprimirDocumento({
+      titulo: 'Resumen del periodo',
+      subtitulo: `Al ${formatDateTime(lastUpdated.value)}`,
+      datos: stats.value.map((s) => [s.label, String(s.value)] as [string, string]),
+      columnas: ['Etapa', 'Expedientes'],
+      filas: funnel.value.map((f) => [f.meta.label, f.count]),
+    })
+    if (!ok) blocked()
+  } else if (item.value === 'active') {
+    const active = backendEnabled
+      ? thesesApi.value
+          .filter((t) => !['aprobada', 'desaprobada', 'archivada'].includes(t.status))
+          .map((t) => ({ code: t.code, title: t.title, student: t.student.name, advisor: asesorDe(t)?.name ?? 'Sin asesor', status: t.status, updatedAt: t.updatedAt }))
+      : pending.value.map((p) => ({ code: p.code, title: p.title, student: p.student, advisor: p.advisor, status: p.status, updatedAt: p.dueAt }))
+    if (!active.length) {
+      toast.info('Nada que exportar', { description: 'No hay expedientes activos.' })
+      return
+    }
+    try {
+      await exportarXlsx('expedientes-activos', 'Activos', [
+        { titulo: 'Expediente', valor: (t) => t.code, ancho: 16 },
+        { titulo: 'Título', valor: (t) => t.title, ancho: 60 },
+        { titulo: 'Estudiante', valor: (t) => t.student, ancho: 30 },
+        { titulo: 'Asesor', valor: (t) => t.advisor, ancho: 30 },
+        { titulo: 'Estado', valor: (t) => thesisStatusMeta[t.status].label, ancho: 16 },
+        { titulo: 'Último movimiento', valor: (t) => formatDateTime(t.updatedAt), ancho: 20 },
+      ], active)
+    } catch {
+      toast.error('No se pudo generar el archivo')
+    }
+  } else if (item.value === 'defenses') {
+    const list = backendEnabled
+      ? defensesApi.value
+          .filter((d) => d.status === 'programada')
+          .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+          .map((d) => ({ code: d.thesis.code, student: d.student.name, at: d.startsAt, place: d.place, jury: d.jury.map((j) => j.name) }))
+      : seedDefenses
+    const ok = imprimirDocumento({
+      titulo: 'Cronograma de sustentaciones',
+      subtitulo: `${list.length} programada${list.length === 1 ? '' : 's'}`,
+      columnas: ['Fecha', 'Expediente', 'Estudiante', 'Lugar', 'Jurado'],
+      filas: list.map((d) => [formatDateTime(d.at), d.code, d.student, d.place, d.jury.join(', ')]),
+    })
+    if (!ok) blocked()
+  }
+}
 
 function notImplemented(what: string) {
   toast.info(what, { description: 'Se habilitará al conectar el backend.', icon: 'info' })
@@ -631,7 +685,7 @@ function notImplemented(what: string) {
           />
         </UiTooltip>
 
-        <UiDropdown align="end" :items="exportMenu" label="Exportar">
+        <UiDropdown align="end" :items="exportMenu" label="Exportar" @select="onExport">
           <template #trigger>
             <UiButton variant="secondary" icon="download" icon-right="chevron-down">
               Exportar
@@ -691,7 +745,7 @@ function notImplemented(what: string) {
       icon="workflow"
     >
       <template #actions>
-        <UiButton variant="link" size="sm" @click="notImplemented('Reporte por etapa')">
+        <UiButton variant="link" size="sm" to="/tesis">
           Ver detalle
         </UiButton>
       </template>
