@@ -39,6 +39,8 @@ export { default as UiTimeline } from './UiTimeline.vue'
 export { default as UiStepper } from './UiStepper.vue'
 export { default as UiBarChart } from './UiBarChart.vue'
 export { default as UiDonutChart } from './UiDonutChart.vue'
+// UiEChart (ECharts) no se exporta aquí a propósito: se importa desde '@/ui/UiEChart.vue' para que
+// la librería solo se descargue en las pantallas que la usan.
 
 // ── Navegación ─────────────────────────────────────────────
 export { default as UiTabs } from './UiTabs.vue'
