@@ -84,7 +84,7 @@ const sectionsByRole: NavSection[] = [
     links: [
       { label: 'Usuarios y roles', icon: 'users', to: '/usuarios', roles: ['administrador'] },
       { label: 'Catálogos', icon: 'tag', to: '/catalogos', roles: ['administrador'] },
-      { label: 'Reportes', icon: 'bar-chart', roles: ['administrador'] },
+      { label: 'Reportes', icon: 'bar-chart', to: '/reportes', roles: ['administrador'] },
       { label: 'Auditoría', icon: 'history', to: '/auditoria', roles: ['administrador'] },
     ],
   },
