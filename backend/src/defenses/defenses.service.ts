@@ -103,6 +103,7 @@ export class DefensesService {
     } else if (user.role === 'jurado') qb.andWhere(asJuror, { uid: user.id });
     else if (user.role !== 'administrador') qb.andWhere('1 = 0');
 
+    if (query.thesisId) qb.andWhere('t.id = :thesisId', { thesisId: query.thesisId });
     if (query.status) qb.andWhere('d.status = :status', { status: query.status });
     if (query.from) qb.andWhere('d.startsAt >= :from', { from: new Date(query.from) });
     if (query.to) qb.andWhere('d.startsAt <= :to', { to: new Date(query.to) });

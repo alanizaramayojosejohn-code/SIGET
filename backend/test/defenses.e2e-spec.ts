@@ -288,6 +288,13 @@ describe('Sustentaciones (e2e)', () => {
       await list(T.admin, '?limit=500').expect(400);
       await list(T.admin, '?from=ayer').expect(400);
     });
+
+    it('filtra por tesis sin saltarse el acceso', async () => {
+      expect(idsOf(await list(T.admin, `?thesisId=${thesis.jorge}`).expect(200))).toEqual([jorgeDefense]);
+      expect(idsOf(await list(T.carla, `?thesisId=${thesis.diego}`).expect(200))).toEqual([diegoDefense]);
+      expect((await list(T.carla, `?thesisId=${thesis.jorge}`).expect(200)).body.total).toBe(0);
+      await list(T.admin, '?thesisId=xyz').expect(400);
+    });
   });
 
   describe('cronograma', () => {

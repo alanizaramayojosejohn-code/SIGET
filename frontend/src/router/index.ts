@@ -62,6 +62,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Tesis' },
   },
   {
+    path: '/tesis/:id',
+    name: 'tesis-detalle',
+    component: () => import('@/views/TesisDetalleView.vue'),
+    meta: { title: 'Expediente' },
+  },
+  {
     path: '/designaciones',
     name: 'designaciones',
     component: () => import('@/views/DesignacionesView.vue'),
