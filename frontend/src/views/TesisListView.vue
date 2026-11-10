@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { api, apiErrorMessage, listarTodo } from '@/lib/api'
@@ -39,6 +40,7 @@ import {
 
 const toast = useToast()
 const auth = useAuthStore()
+const router = useRouter()
 const period = '2026-II'
 
 /** ISO desplazado en días respecto a ahora. */
@@ -492,15 +494,26 @@ const columns: TableColumn[] = [
   { key: 'actions', label: '', width: '5rem', align: 'right' },
 ]
 
-const rowMenu: DropdownItem[] = [
+const rowMenu = computed<DropdownItem[]>(() => [
   { header: 'Expediente' },
-  { label: 'Abrir expediente', icon: 'external-link' },
-  { label: 'Registrar observación', icon: 'message-square' },
-  { label: 'Designar jurado', icon: 'scale' },
-  { label: 'Programar sustentación', icon: 'calendar-check' },
-  { divider: true },
-  { label: 'Archivar', icon: 'archive', danger: true },
-]
+  { label: 'Abrir expediente', icon: 'external-link', value: 'open' },
+  ...(auth.user?.role === 'administrador' || !backendEnabled
+    ? [
+        { label: 'Designar jurado', icon: 'scale' as const, value: 'jury' },
+        { label: 'Programar sustentación', icon: 'calendar-check' as const, value: 'defense' },
+      ]
+    : []),
+])
+
+function openThesis(row: Row) {
+  router.push({ name: 'tesis-detalle', params: { id: row.id } })
+}
+
+function onRowMenu(row: Row, item: DropdownItem) {
+  if (item.value === 'open') openThesis(row)
+  else if (item.value === 'jury') router.push('/designaciones')
+  else if (item.value === 'defense') router.push('/cronograma')
+}
 
 const crumbs = computed<Crumb[]>(() => [
   { label: 'Panel', to: `/${auth.user?.role ?? 'administrador'}`, icon: 'layout-dashboard' },
@@ -711,7 +724,7 @@ function notImplemented(what: string) {
       selectable
       fixed
       min-width="62rem"
-      @row-click="notImplemented('Detalle del expediente')"
+      @row-click="openThesis"
     >
       <template #cell-code="{ row }">
         <div class="flex flex-col items-start gap-1.5">
@@ -771,11 +784,16 @@ function notImplemented(what: string) {
               icon="external-link"
               label="Abrir expediente"
               size="sm"
-              @click="notImplemented(`Expediente ${row.code}`)"
+              @click="openThesis(row)"
             />
           </UiTooltip>
 
-          <UiDropdown align="end" :items="rowMenu" label="Acciones del expediente">
+          <UiDropdown
+            align="end"
+            :items="rowMenu"
+            label="Acciones del expediente"
+            @select="(item: DropdownItem) => onRowMenu(row, item)"
+          >
             <template #trigger>
               <UiIconButton icon="more-vertical" label="Más acciones" size="sm" />
             </template>

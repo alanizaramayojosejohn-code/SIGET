@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
 import { computed, onMounted, ref } from 'vue'
 import { api, apiErrorMessage, listarTodo } from '@/lib/api'
 import { backendEnabled } from '@/lib/config'
@@ -38,6 +39,7 @@ import {
 } from '@/ui'
 
 const toast = useToast()
+const router = useRouter()
 const period = '2026-II'
 
 /** ISO desplazado en días respecto a ahora; los plazos se leen en relativo. */
@@ -442,13 +444,9 @@ const columns = computed<TableColumn[]>(() => [
   { key: 'dueAt', label: backendEnabled ? 'Movimiento' : 'Plazo', width: '9rem', align: 'right' },
 ])
 
-const rowMenu: DropdownItem[] = [
-  { label: 'Abrir expediente', icon: 'external-link' },
-  { label: 'Emitir dictamen', icon: 'file-check' },
-  { label: 'Registrar observación', icon: 'message-square' },
-  { divider: true },
-  { label: 'Devolver al estudiante', icon: 'arrow-left', danger: true },
-]
+function openThesis(row: { id: string }) {
+  router.push({ name: 'tesis-detalle', params: { id: row.id } })
+}
 
 // ── Próximas sustentaciones ────────────────────────────────
 
@@ -729,7 +727,7 @@ function notImplemented(what: string) {
         empty-description="Cuando llegue un expediente a esta etapa aparecerá en la bandeja."
         empty-icon="check-circle"
         class="rounded-none! border-x-0! border-b-0! shadow-none!"
-        @row-click="notImplemented('Detalle del expediente')"
+        @row-click="openThesis"
       >
         <template #cell-code="{ row }">
           <div class="flex flex-col items-start gap-1">
@@ -759,19 +757,8 @@ function notImplemented(what: string) {
         <template #actions="{ row }">
           <div class="flex items-center justify-end gap-1">
             <UiTooltip content="Abrir expediente">
-              <UiIconButton
-                icon="external-link"
-                label="Abrir expediente"
-                size="sm"
-                @click="notImplemented(`Expediente ${row.code}`)"
-              />
+              <UiIconButton icon="external-link" label="Abrir expediente" size="sm" @click.stop="openThesis(row)" />
             </UiTooltip>
-
-            <UiDropdown align="end" :items="rowMenu" label="Acciones del expediente">
-              <template #trigger>
-                <UiIconButton icon="more-vertical" label="Más acciones" size="sm" />
-              </template>
-            </UiDropdown>
           </div>
         </template>
       </UiTable>
@@ -780,7 +767,7 @@ function notImplemented(what: string) {
         <p class="flex-1 text-[12px] text-text-muted">
           {{ visible.length }} de {{ pending.length }} pendientes en total
         </p>
-        <UiButton variant="link" size="sm" @click="notImplemented('Listado de tesis')">
+        <UiButton variant="link" size="sm" to="/tesis">
           Ir al listado completo
         </UiButton>
       </template>

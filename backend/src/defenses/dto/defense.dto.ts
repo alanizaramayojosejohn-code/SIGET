@@ -84,6 +84,11 @@ export class ListDefensesQuery {
   @Max(100)
   limit = 20;
 
+  @ApiPropertyOptional({ format: 'uuid', description: 'Solo las sustentaciones de esta tesis.' })
+  @IsOptional()
+  @IsUUID()
+  thesisId?: string;
+
   @ApiPropertyOptional({ enum: DEFENSE_STATUSES })
   @IsOptional()
   @IsIn(DEFENSE_STATUSES)
