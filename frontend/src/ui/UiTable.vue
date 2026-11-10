@@ -72,7 +72,7 @@ const cellPad = computed(() => (props.compact ? 'px-3 py-2' : 'px-4 py-3'))
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
+  <div class="card-premium overflow-hidden rounded-2xl">
     <div class="overflow-x-auto">
       <table
         :class="cn('w-full border-collapse text-sm', fixed && 'table-fixed')"
@@ -186,8 +186,10 @@ const cellPad = computed(() => (props.compact ? 'px-3 py-2' : 'px-4 py-3'))
             :key="keyOf(row)"
             :class="
               cn(
-                'border-b border-border-subtle transition-colors last:border-0',
-                hoverable && 'hover:bg-surface-2',
+                'border-b border-border-subtle transition-[background-color,box-shadow] duration-200 last:border-0',
+                // Fila activa: tinte de acento que se desvanece y filo a la izquierda.
+                hoverable &&
+                  'hover:bg-[linear-gradient(90deg,rgb(from_var(--accent)_r_g_b/0.07),transparent_70%)] hover:shadow-[inset_3px_0_0_var(--accent)]',
                 selected.includes(keyOf(row)) && 'bg-accent-soft/40',
               )
             "

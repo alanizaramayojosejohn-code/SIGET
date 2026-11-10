@@ -35,12 +35,12 @@ const paddings = {
 
 <template>
   <div
+    v-spotlight
     :class="
       cn(
-        'relative flex flex-col rounded-2xl border border-border bg-surface',
-        elevated ? 'shadow-lg' : 'shadow-xs',
-        interactive &&
-          'transition-[box-shadow,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-md',
+        'group/card card-premium spotlight flex flex-col rounded-2xl',
+        elevated && 'shadow-lg',
+        interactive && 'hover:-translate-y-1 hover:border-border-strong hover:shadow-[var(--shadow-card-hover)]',
       )
     "
   >
@@ -55,7 +55,7 @@ const paddings = {
     >
       <div
         v-if="icon"
-        class="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-soft-fg"
+        class="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary-soft to-accent-soft text-primary-soft-fg ring-1 ring-inset ring-primary/8 transition-transform duration-300 ease-[var(--ease-premium)] group-hover/card:scale-105"
       >
         <UiIcon :name="icon" :size="17" />
       </div>
