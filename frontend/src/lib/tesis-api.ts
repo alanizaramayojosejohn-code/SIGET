@@ -66,3 +66,27 @@ export interface AsesorCargaApi {
   capacity: number
   full: boolean
 }
+
+/** Versión del informe final tal como la devuelve `GET /theses/:id/report`. */
+export interface InformeApi {
+  id: string
+  version: number
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  comment: string
+  submittedAt: string
+}
+
+/** Estados en los que el estudiante puede subir una nueva versión del informe final (igual que en el backend). */
+export const ESTADOS_SUBIDA_INFORME: readonly ThesisStatus[] = ['en_desarrollo', 'observada', 'en_revision']
+
+/** Guarda en el equipo un archivo descargado de la API. */
+export function guardarArchivo(blob: Blob, nombre: string) {
+  const url = URL.createObjectURL(blob)
+  const enlace = document.createElement('a')
+  enlace.href = url
+  enlace.download = nombre
+  enlace.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
