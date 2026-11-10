@@ -32,6 +32,10 @@ export class AuthController {
       email: user.email,
       role: user.role,
       mustChangePassword: user.mustChangePassword,
+      studentCode: user.studentCode,
+      area: user.area,
+      lastAccessAt: user.lastAccessAt,
+      createdAt: user.createdAt,
     };
   }
 

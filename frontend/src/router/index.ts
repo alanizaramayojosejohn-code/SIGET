@@ -188,6 +188,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Auditoría', role: 'administrador' },
   },
   {
+    path: '/perfil',
+    name: 'perfil',
+    component: () => import('@/views/PerfilView.vue'),
+    meta: { title: 'Mi perfil' },
+  },
+  {
     path: '/ui',
     name: 'ui-showcase',
     component: () => import('@/views/ShowcaseView.vue'),

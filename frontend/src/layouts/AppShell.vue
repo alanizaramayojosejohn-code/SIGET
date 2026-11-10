@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { backendEnabled } from '@/lib/config'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiAvatar,
@@ -102,14 +103,16 @@ const role = computed(() => roleMeta[userRole.value])
 
 const userMenu: DropdownItem[] = [
   { header: 'Sesión' },
-  { label: 'Mi perfil', icon: 'user' },
-  { label: 'Preferencias', icon: 'settings' },
-  { label: 'Cambiar de rol', icon: 'chevrons-up-down' },
+  { label: 'Mi perfil', icon: 'user', value: 'profile' },
+  { label: 'Preferencias', icon: 'settings', value: 'profile' },
+  // Sin backend las cuentas son simuladas: se puede volver al login para entrar con otro rol.
+  ...(backendEnabled ? [] : [{ label: 'Cambiar de rol', icon: 'chevrons-up-down' as const, value: 'logout' }]),
   { divider: true },
   { label: 'Cerrar sesión', icon: 'log-out', danger: true, value: 'logout' },
 ]
 
 function onUserMenuSelect(item: DropdownItem) {
+  if (item.value === 'profile') router.push('/perfil')
   if (item.value === 'logout') {
     auth.logout()
     router.push('/login')
