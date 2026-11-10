@@ -1,8 +1,10 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { isAxiosError } from 'axios'
 import { api } from '@/lib/api'
 import { backendEnabled } from '@/lib/config'
 import { aObservaciones, aTarea, type TareaApi } from '@/lib/tareas-api'
+import type { InformeApi, TesisApiCompleta } from '@/lib/tesis-api'
 import type { BadgeTone, IconName } from '@/ui'
 
 export type TareaEstado = 'pendiente' | 'entregado' | 'observado' | 'aprobado'
@@ -232,12 +234,33 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     { id: 'v6', titulo: 'Designación de jurado', detalle: 'Hito del periodo 2026-II', at: inDays(21, 12, 0), tipo: 'hito' },
   ])
 
+  /** Mi tesis (con tutores, jurado y última versión del informe). `null` si aún no tengo una registrada. */
+  const tesis = ref<TesisApiCompleta | null>({
+    id: 'demo-tesis',
+    code: 'EXP-2026-0042',
+    title: 'Modelo predictivo de deserción estudiantil con aprendizaje automático',
+    line: 'Ciencia de datos',
+    modality: 'tesis',
+    status: 'en_desarrollo',
+    period: periodo,
+    createdAt: inDays(-120),
+    updatedAt: inDays(-3),
+    report: null,
+    student: { id: 'demo-estudiante', name: 'Diego Mamani Peralta', email: 'diego.mamani@sistemas.edu.bo', studentCode: '2019-45088' },
+    tutors: [],
+    jury: [],
+  })
+
+  /** Versiones del informe final, de la más reciente a la más antigua. */
+  const informes = ref<InformeApi[]>([])
+
   // Con backend no se muestra nada simulado: todo se carga de la API al iniciar sesión.
   if (backendEnabled) {
     tutores.value = []
     tareas.value = []
     observaciones.value = []
     eventos.value = []
+    tesis.value = null
   }
 
   const cargando = ref(false)
@@ -338,6 +361,65 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     }
   }
 
+  // ── Tesis e informe final ────────────────────────────────────
+
+  const cargandoTesis = ref(false)
+  const errorTesis = ref('')
+
+  /** Mi tesis y las versiones de su informe final. */
+  async function cargarTesis() {
+    if (!backendEnabled) return
+    cargandoTesis.value = true
+    errorTesis.value = ''
+    try {
+      const { data } = await api.get<TesisApiCompleta>('/theses/mine')
+      tesis.value = data
+      informes.value = (await api.get<InformeApi[]>(`/theses/${data.id}/report`)).data
+    } catch (error) {
+      tesis.value = null
+      informes.value = []
+      // 404: el estudiante aún no tiene tesis registrada; no es un error de carga.
+      if (!isAxiosError(error) || error.response?.status !== 404) {
+        errorTesis.value = 'No pudimos cargar tu tesis. Inténtalo de nuevo.'
+      }
+    } finally {
+      cargandoTesis.value = false
+    }
+  }
+
+  /** Sube una nueva versión del informe final. */
+  async function subirInforme(archivo: File, comentario: string) {
+    if (!tesis.value) return
+    if (!backendEnabled) {
+      const version = (informes.value[0]?.version ?? 0) + 1
+      const nuevo: InformeApi = {
+        id: `inf-${Date.now()}`,
+        version,
+        originalName: archivo.name,
+        mimeType: archivo.type,
+        sizeBytes: archivo.size,
+        comment: comentario,
+        submittedAt: new Date().toISOString(),
+      }
+      informes.value = [nuevo, ...informes.value]
+      tesis.value.report = { id: nuevo.id, version, originalName: nuevo.originalName, submittedAt: nuevo.submittedAt }
+      return
+    }
+    const form = new FormData()
+    form.append('file', archivo)
+    if (comentario) form.append('comment', comentario)
+    await api.post(`/theses/${tesis.value.id}/report`, form)
+    await cargarTesis()
+  }
+
+  /** Descarga (con el token) una versión del informe final. */
+  async function descargarInforme(informeId: string): Promise<Blob> {
+    const { data } = await api.get<Blob>(`/theses/${tesis.value!.id}/report/${informeId}/file`, {
+      responseType: 'blob',
+    })
+    return data
+  }
+
   /** Vacía lo cargado (al cerrar sesión, para que no lo vea la siguiente persona). */
   function reiniciar() {
     if (!backendEnabled) return
@@ -345,6 +427,8 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     tareas.value = []
     observaciones.value = []
     eventos.value = []
+    tesis.value = null
+    informes.value = []
   }
 
   /** Descarga (con el token) un archivo de ayuda de la tarea. */
@@ -418,6 +502,13 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     cargando,
     errorCarga,
     cargarTareas,
+    tesis,
+    informes,
+    cargandoTesis,
+    errorTesis,
+    cargarTesis,
+    subirInforme,
+    descargarInforme,
     cargarTarea,
     cargarVistasPrevias,
     descargarMaterial,

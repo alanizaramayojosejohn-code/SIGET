@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
+import { ESTADOS_SUBIDA_INFORME } from '@/lib/tesis-api'
 import { useAuthStore } from '@/stores/auth'
 import { eventoTipoMeta, tareaEstadoMeta, useEstudianteStore } from '@/stores/estudiante'
 import {
@@ -13,6 +14,7 @@ import {
   UiPageHeader,
   UiDonutChart,
   UiStatCard,
+  UiStatusBadge,
   cn,
   formatDate,
   formatRelative,
@@ -21,8 +23,13 @@ import {
 
 const auth = useAuthStore()
 const store = useEstudianteStore()
-const { tareas, pendientes, entregadas, observacionesAbiertas, proximosEventos, avance } =
+const { tareas, pendientes, entregadas, observacionesAbiertas, proximosEventos, avance, tesis } =
   storeToRefs(store)
+
+/** Se puede subir el informe final en esta etapa y aún no hay ninguna versión. */
+const informePendiente = computed(
+  () => !!tesis.value && ESTADOS_SUBIDA_INFORME.includes(tesis.value.status) && !tesis.value.report,
+)
 
 const firstName = computed(() => auth.user?.name.split(' ')[0] ?? '')
 const eventos = computed(() => proximosEventos.value.slice(0, 5))
@@ -66,7 +73,8 @@ const timeFmt = (iso: string) =>
       icon="graduation-cap"
     >
       <template #meta>
-        <UiBadge tone="primary" icon="calendar">Periodo {{ store.periodo }}</UiBadge>
+        <UiBadge tone="primary" icon="calendar">Periodo {{ tesis?.period ?? store.periodo }}</UiBadge>
+        <UiStatusBadge v-if="tesis" :status="tesis.status" with-icon />
       </template>
     </UiPageHeader>
 
@@ -77,6 +85,11 @@ const timeFmt = (iso: string) =>
       :title="`${urgentes.length} entrega${urgentes.length === 1 ? '' : 's'} por vencer`"
     >
       {{ urgentes[0].titulo }} vence {{ formatRelative(urgentes[0].limite) }}.
+    </UiAlert>
+
+    <UiAlert v-if="informePendiente" tone="info" icon="file-text" title="Ya puedes subir tu informe final">
+      Tu tesis está en desarrollo. El jurado evaluará la última versión que envíes.
+      <RouterLink to="/informe-final" class="ml-1 font-medium underline">Subir informe</RouterLink>
     </UiAlert>
 
     <!-- ── Indicadores ──────────────────────────────────── -->

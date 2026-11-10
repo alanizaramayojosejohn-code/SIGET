@@ -83,7 +83,10 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** Lo que se carga al entrar según el rol. */
   async function loadRoleData() {
-    if (user.value?.role === 'universitario') await useEstudianteStore().cargarTareas()
+    if (user.value?.role === 'universitario') {
+      const estudiante = useEstudianteStore()
+      await Promise.all([estudiante.cargarTareas(), estudiante.cargarTesis()])
+    }
     else if (user.value?.role === 'docente') await useAsesorStore().cargar(user.value.id)
     else if (user.value?.role === 'jurado') await useJuradoStore().cargar(user.value)
   }
