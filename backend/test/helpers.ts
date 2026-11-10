@@ -59,7 +59,7 @@ export async function createTestApp() {
 
 /** Vacía las tablas de negocio, los archivos subidos y el contador de códigos de expediente. */
 export async function resetDatabase(db: DataSource) {
-  await db.query('TRUNCATE TABLE "research_lines", "academic_periods", "defense_scores", "defenses", "evaluation_observations", "evaluations", "thesis_reports", "jury_members", "events", "observations", "reviews", "submissions", "tasks", "assignments", "thesis_tutors", "theses", "users" CASCADE');
+  await db.query('TRUNCATE TABLE "notifications", "research_lines", "academic_periods", "defense_scores", "defenses", "evaluation_observations", "evaluations", "thesis_reports", "jury_members", "events", "observations", "reviews", "submissions", "tasks", "assignments", "thesis_tutors", "theses", "users" CASCADE');
   await rm(process.env.UPLOADS_DIR!, { recursive: true, force: true });
   await db.query('ALTER SEQUENCE thesis_code_seq RESTART WITH 1');
 }

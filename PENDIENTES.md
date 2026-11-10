@@ -67,3 +67,21 @@ Menú del usuario: «Mi perfil», «Preferencias» y «Cambiar de rol» no hacen
 4. Vistas de Sustentaciones y Actas para administrador y docente: reprogramar, cancelar y ver actas.
 5. Tutores reales del estudiante (`/theses/mine`) y CRUD de reuniones (`/events`).
 6. Auditoría, notificaciones, catálogos, exportaciones y perfil.
+
+## Avance (ramas encadenadas, cada una parte de la anterior)
+
+| # | Rama | Qué resuelve |
+| --- | --- | --- |
+| 1 | `feature/informe-final-estudiante` | El estudiante sube su informe final (versiones, descarga) y el panel le avisa cuando ya puede hacerlo |
+| 2 | `feature/expediente-tesis` | Detalle del expediente: datos, tutores, jurado, informe, evaluaciones, sustentación e historial; cambio de estado y edición. Backend: filtro `thesisId` en `/defenses` |
+| 3 | `feature/registro-propuesta` | Registrar propuesta (`POST /theses`) y dictamen del tema (aprobar / observar) |
+| 4 | `feature/gestion-sustentaciones` | Sustentaciones y Actas para coordinación y docentes: reprogramar, cancelar, dar por realizada, cerrar acta |
+| 5 | `feature/agenda-tutores` | Agenda con alta/edición/baja de reuniones e hitos; tutores reales del estudiante (`/theses/mine`) y cronograma real en los paneles. Backend: `createdBy` en `/schedule` |
+| 6 | `feature/auditoria` | Vista de auditoría con filtros, paginación y detalle de cambios |
+| 7 | `feature/perfil-usuario` | Mi perfil, preferencia de tema y cambio voluntario de contraseña. Backend: `/auth/me` con código, área y fechas |
+| 8 | `feature/exportaciones` | Exportación XLSX y PDF (impresión) de tesis, usuarios, resumen del periodo, cronograma de sustentaciones y acta |
+| 9 | `feature/catalogos` | Backend y frontend de líneas de investigación y periodos académicos; usados en formularios y filtros |
+| 10 | `feature/notificaciones` | Backend (subscriber que genera avisos en la misma transacción) y campana con contador, lectura y enlaces |
+
+Sigue pendiente: pruebas del frontend, limpiar `.playwright-mcp/`, los dos errores de tipos en archivos de prueba del backend,
+decidir si se conserva el modo demostración, y el envío de correos (las notificaciones hoy son solo dentro del sistema).

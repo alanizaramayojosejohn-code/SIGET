@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { backendEnabled } from '@/lib/config'
 import { useAuthStore } from '@/stores/auth'
+import { avisoMeta, avisoPorDefecto, useNotificacionesStore, type NotificacionApi } from '@/stores/notificaciones'
 import {
   UiAvatar,
   UiBadge,
@@ -16,6 +17,7 @@ import {
   cn,
   roleMeta,
   type DropdownItem,
+  formatRelative,
   type IconName,
   type UserRole,
 } from '@/ui'
@@ -119,32 +121,18 @@ function onUserMenuSelect(item: DropdownItem) {
   }
 }
 
-const notifications = [
-  {
-    id: 1,
-    title: 'Observación registrada',
-    detail: 'Mg. Quispe observó el capítulo III de «Arquitectura de microservicios…»',
-    time: 'hace 20 min',
-    tone: 'warning' as const,
-    icon: 'message-square' as IconName,
-  },
-  {
-    id: 2,
-    title: 'Sustentación programada',
-    detail: 'EXP-2026-0188 · 14 de noviembre, 10:00 — Auditorio A',
-    time: 'hace 2 h',
-    tone: 'teal' as const,
-    icon: 'calendar-check' as IconName,
-  },
-  {
-    id: 3,
-    title: 'Plan de tesis por revisar',
-    detail: '3 propuestas esperan dictamen de coordinación',
-    time: 'ayer',
-    tone: 'accent' as const,
-    icon: 'clipboard-list' as IconName,
-  },
-]
+// ── Notificaciones ─────────────────────────────────────────
+const avisos = useNotificacionesStore()
+const bell = ref<{ close: () => void } | null>(null)
+
+onMounted(() => avisos.iniciar())
+onUnmounted(() => avisos.detener())
+
+function abrirAviso(n: NotificacionApi) {
+  void avisos.marcarLeida(n.id)
+  bell.value?.close()
+  if (n.link) router.push(n.link)
+}
 </script>
 
 <template>
@@ -305,45 +293,67 @@ const notifications = [
         <div class="flex flex-1 items-center justify-end gap-1">
           <UiIconButton icon="search" label="Buscar" class="md:hidden" />
 
-          <UiDropdown align="end" width="w-[22rem]" label="Notificaciones">
+          <UiDropdown ref="bell" align="end" width="w-[22rem]" label="Notificaciones">
             <template #trigger>
               <button
                 type="button"
                 class="relative grid size-9.5 place-items-center rounded-lg text-text-muted transition-colors hover:bg-surface-3 hover:text-text"
-                aria-label="Notificaciones"
+                :aria-label="avisos.noLeidas ? `Notificaciones: ${avisos.noLeidas} sin leer` : 'Notificaciones'"
               >
                 <UiIcon name="bell" :size="17" />
-                <span class="absolute top-2 right-2 size-2 rounded-full bg-danger ring-2 ring-surface" />
+                <span
+                  v-if="avisos.noLeidas"
+                  class="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[9.5px] leading-4 font-bold text-white ring-2 ring-surface"
+                >
+                  {{ avisos.noLeidas > 9 ? '9+' : avisos.noLeidas }}
+                </span>
               </button>
             </template>
 
             <div class="flex items-center justify-between px-2.5 py-2">
               <p class="text-[13px] font-semibold text-text">Notificaciones</p>
-              <button class="text-[11.5px] font-medium text-accent hover:underline">
+              <button
+                v-if="avisos.noLeidas"
+                type="button"
+                class="text-[11.5px] font-medium text-accent hover:underline"
+                @click="avisos.marcarTodas()"
+              >
                 Marcar como leídas
               </button>
             </div>
             <div class="my-1 h-px bg-border-subtle" />
 
-            <ul class="flex max-h-80 flex-col gap-0.5 overflow-y-auto">
-              <li v-for="n in notifications" :key="n.id">
+            <ul v-if="avisos.items.length" class="flex max-h-80 flex-col gap-0.5 overflow-y-auto">
+              <li v-for="n in avisos.items" :key="n.id">
                 <button
                   type="button"
-                  class="flex w-full gap-2.5 rounded-lg p-2.5 text-left transition-colors hover:bg-surface-3"
+                  :class="[
+                    'flex w-full gap-2.5 rounded-lg p-2.5 text-left transition-colors hover:bg-surface-3',
+                    !n.readAt && 'bg-accent-soft/40',
+                  ]"
+                  @click="abrirAviso(n)"
                 >
-                  <UiBadge :tone="n.tone" size="sm" class="mt-0.5 size-6 justify-center px-0!">
-                    <UiIcon :name="n.icon" :size="12" />
+                  <UiBadge
+                    :tone="(avisoMeta[n.kind] ?? avisoPorDefecto).tone"
+                    size="sm"
+                    class="mt-0.5 size-6 justify-center px-0!"
+                  >
+                    <UiIcon :name="(avisoMeta[n.kind] ?? avisoPorDefecto).icon" :size="12" />
                   </UiBadge>
                   <span class="min-w-0 flex-1">
-                    <span class="block text-[12.5px] font-semibold text-text">{{ n.title }}</span>
-                    <span class="mt-0.5 block text-[11.5px] leading-relaxed text-text-muted">
+                    <span class="flex items-center gap-1.5 text-[12.5px] font-semibold text-text">
+                      <span class="min-w-0 flex-1">{{ n.title }}</span>
+                      <span v-if="!n.readAt" class="size-1.5 shrink-0 rounded-full bg-accent" aria-label="Sin leer" />
+                    </span>
+                    <span v-if="n.detail" class="mt-0.5 block text-[11.5px] leading-relaxed text-text-muted">
                       {{ n.detail }}
                     </span>
-                    <span class="mt-1 block text-[10.5px] text-text-subtle">{{ n.time }}</span>
+                    <span class="mt-1 block text-[10.5px] text-text-subtle">{{ formatRelative(n.createdAt) }}</span>
                   </span>
                 </button>
               </li>
             </ul>
+            <p v-else class="px-2.5 py-6 text-center text-[12.5px] text-text-subtle">No tienes notificaciones.</p>
           </UiDropdown>
 
           <UiThemeToggle />
