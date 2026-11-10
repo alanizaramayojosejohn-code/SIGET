@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, apiErrorMessage, listarTodo } from '@/lib/api'
 import { backendEnabled } from '@/lib/config'
+import { imprimirDocumento } from '@/lib/exportar'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiAlert,
@@ -260,6 +261,32 @@ async function cerrarActa(d: DefensaApi) {
   }
 }
 
+/** Acta de sustentación lista para imprimir o guardar como PDF. */
+function imprimirActa(d: DefensaApi) {
+  const ok = imprimirDocumento({
+    titulo: 'Acta de sustentación',
+    subtitulo: `${d.thesis.code} · ${d.thesis.title}`,
+    datos: [
+      ['Estudiante', d.student.name],
+      ['Fecha', formatDateTime(d.startsAt)],
+      ['Modalidad', d.mode === 'virtual' ? 'Virtual' : 'Presencial'],
+      ['Lugar', d.place],
+      ['Nota final', nota(d.acta.finalScore)],
+      ['Resultado', d.acta.result === 'aprobado' ? 'APROBADO' : 'DESAPROBADO'],
+      ['Acta cerrada', d.acta.closedAt ? formatDateTime(d.acta.closedAt) : '—'],
+    ],
+    columnas: ['Miembro del jurado', 'Cargo', 'Nota'],
+    filas: (d.acta.scores ?? d.jury.map((j) => ({ ...j, score: null }))).map((s) => [
+      s.name,
+      cargoLabel[s.role] ?? s.role,
+      nota(s.score),
+    ]),
+    pie: 'La nota final es el promedio de las notas del jurado, en escala vigesimal.',
+    firmas: d.jury.map((j) => `${j.name} — ${cargoLabel[j.role] ?? j.role}`),
+  })
+  if (!ok) toast.error('El navegador bloqueó la ventana', { description: 'Permite las ventanas emergentes para imprimir.' })
+}
+
 /** Todo el jurado registró su nota. */
 const actaCompleta = (d: DefensaApi) =>
   d.acta.complete ?? (!!d.acta.scores?.length && d.acta.scores.every((s) => s.score !== null))
@@ -413,7 +440,12 @@ async function darPorRealizada(d: DefensaApi) {
               Las notas de cada miembro se muestran cuando el acta está cerrada.
             </p>
 
-            <template v-if="esAdmin && !d.acta.closed" #footer>
+            <template v-if="d.acta.closed" #footer>
+              <div class="flex w-full justify-end">
+                <UiButton size="sm" variant="secondary" icon="printer" @click="imprimirActa(d)">Imprimir acta</UiButton>
+              </div>
+            </template>
+            <template v-else-if="esAdmin" #footer>
               <div class="flex w-full items-center justify-end gap-3">
                 <span v-if="!actaCompleta(d)" class="text-[12px] text-text-subtle">Faltan notas del jurado</span>
                 <UiButton

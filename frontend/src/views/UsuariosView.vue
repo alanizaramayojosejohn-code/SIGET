@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { exportarXlsx, imprimirDocumento, type ColumnaExport } from '@/lib/exportar'
 import { api, apiErrorMessage, listarTodo } from '@/lib/api'
 import { backendEnabled } from '@/lib/config'
 import ImportEstudiantesModal from '@/components/ImportEstudiantesModal.vue'
@@ -997,9 +998,48 @@ const crumbs = computed<Crumb[]>(() => [
 
 const exportMenu: DropdownItem[] = [
   { header: 'Descargar' },
-  { label: 'Resultado filtrado (XLSX)', icon: 'bar-chart' },
-  { label: 'Padrón completo (PDF)', icon: 'file-text' },
+  { label: 'Resultado filtrado (XLSX)', icon: 'bar-chart', value: 'xlsx' },
+  { label: 'Padrón completo (PDF)', icon: 'file-text', value: 'pdf' },
 ]
+
+const accountLabel: Record<AccountStatus, string> = { activo: 'Activo', inactivo: 'Inactivo', pendiente: 'Sin ingresar' }
+
+const exportColumns: ColumnaExport<UserRow>[] = [
+  { titulo: 'Nombre', valor: (r) => r.name, ancho: 32 },
+  { titulo: 'Correo', valor: (r) => r.email, ancho: 34 },
+  { titulo: 'Rol', valor: (r) => roleMeta[r.role].label, ancho: 15 },
+  { titulo: 'Código', valor: (r) => r.code ?? '', ancho: 14 },
+  { titulo: 'Área', valor: (r) => r.area, ancho: 26 },
+  { titulo: 'Estado', valor: (r) => accountLabel[r.status] ?? r.status, ancho: 13 },
+  { titulo: 'Último ingreso', valor: (r) => (r.lastAccess ? formatDateTime(r.lastAccess) : 'Nunca'), ancho: 20 },
+]
+
+async function exportUsers(list: UserRow[], format: 'xlsx' | 'pdf') {
+  if (!list.length) {
+    toast.info('Nada que exportar', { description: 'No hay usuarios con los filtros actuales.' })
+    return
+  }
+  if (format === 'xlsx') {
+    try {
+      await exportarXlsx('usuarios', 'Usuarios', exportColumns, list)
+    } catch {
+      toast.error('No se pudo generar el archivo')
+    }
+    return
+  }
+  const opened = imprimirDocumento({
+    titulo: 'Padrón de usuarios',
+    subtitulo: `${list.length} cuenta${list.length === 1 ? '' : 's'}`,
+    columnas: ['Nombre', 'Correo', 'Rol', 'Código / Área', 'Estado'],
+    filas: list.map((r) => [r.name, r.email, roleMeta[r.role].label, r.code ?? r.area, accountLabel[r.status] ?? r.status]),
+  })
+  if (!opened) toast.error('El navegador bloqueó la ventana', { description: 'Permite las ventanas emergentes para imprimir.' })
+}
+
+function onExport(item: DropdownItem) {
+  if (item.value === 'xlsx') exportUsers(filtered.value, 'xlsx')
+  else if (item.value === 'pdf') exportUsers([...rows.value].sort((a, b) => a.name.localeCompare(b.name)), 'pdf')
+}
 
 function notImplemented(what: string) {
   toast.info(what, { description: 'Se habilitará al conectar el backend.', icon: 'info' })
@@ -1020,7 +1060,7 @@ function notImplemented(what: string) {
       </template>
 
       <template #actions>
-        <UiDropdown align="end" :items="exportMenu" label="Exportar">
+        <UiDropdown align="end" :items="exportMenu" label="Exportar" @select="onExport">
           <template #trigger>
             <UiButton variant="secondary" icon="download" icon-right="chevron-down">
               Exportar
@@ -1113,7 +1153,7 @@ function notImplemented(what: string) {
         <UiButton size="xs" variant="secondary" icon="lock" @click="bulkDeactivate">
           Desactivar
         </UiButton>
-        <UiButton size="xs" variant="secondary" icon="download" @click="notImplemented('Exportación de la selección')">
+        <UiButton size="xs" variant="secondary" icon="download" @click="exportUsers(rows.filter((r) => selected.includes(r.id)), 'xlsx')">
           Exportar
         </UiButton>
         <UiButton size="xs" variant="ghost" icon="x" @click="selected = []">

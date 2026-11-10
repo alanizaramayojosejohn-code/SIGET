@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+import { exportarXlsx, imprimirDocumento, type ColumnaExport } from '@/lib/exportar'
 import RegistrarPropuestaModal from '@/components/RegistrarPropuestaModal.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
@@ -527,9 +528,49 @@ const crumbs = computed<Crumb[]>(() => [
 
 const exportMenu: DropdownItem[] = [
   { header: 'Descargar' },
-  { label: 'Resultado filtrado (XLSX)', icon: 'bar-chart' },
-  { label: 'Listado oficial del periodo (PDF)', icon: 'file-text' },
+  { label: 'Resultado filtrado (XLSX)', icon: 'bar-chart', value: 'xlsx' },
+  { label: 'Listado oficial del periodo (PDF)', icon: 'file-text', value: 'pdf' },
 ]
+
+const exportColumns: ColumnaExport<Row>[] = [
+  { titulo: 'Expediente', valor: (r) => r.code, ancho: 16 },
+  { titulo: 'Título', valor: (r) => r.title, ancho: 60 },
+  { titulo: 'Estudiante', valor: (r) => r.student, ancho: 30 },
+  { titulo: 'Código', valor: (r) => r.studentCode, ancho: 14 },
+  { titulo: 'Asesor', valor: (r) => r.advisor ?? 'Sin asesor', ancho: 30 },
+  { titulo: 'Línea', valor: (r) => r.line, ancho: 24 },
+  { titulo: 'Modalidad', valor: (r) => r.modality, ancho: 22 },
+  { titulo: 'Estado', valor: (r) => thesisStatusMeta[r.status].label, ancho: 16 },
+  { titulo: 'Avance (%)', valor: (r) => r.progress, ancho: 11 },
+  { titulo: 'Último movimiento', valor: (r) => formatDateTime(r.updatedAt), ancho: 20 },
+]
+
+async function exportRows(list: Row[], format: 'xlsx' | 'pdf') {
+  if (!list.length) {
+    toast.info('Nada que exportar', { description: 'No hay expedientes con los filtros actuales.' })
+    return
+  }
+  if (format === 'xlsx') {
+    try {
+      await exportarXlsx('tesis', 'Tesis', exportColumns, list)
+    } catch {
+      toast.error('No se pudo generar el archivo')
+    }
+    return
+  }
+  const opened = imprimirDocumento({
+    titulo: 'Listado de expedientes de tesis',
+    subtitulo: `${list.length} expediente${list.length === 1 ? '' : 's'}`,
+    columnas: ['Expediente', 'Título', 'Estudiante', 'Asesor', 'Estado'],
+    filas: list.map((r) => [r.code, r.title, r.student, r.advisor ?? 'Sin asesor', thesisStatusMeta[r.status].label]),
+  })
+  if (!opened) toast.error('El navegador bloqueó la ventana', { description: 'Permite las ventanas emergentes para imprimir.' })
+}
+
+function onExport(item: DropdownItem) {
+  if (item.value === 'xlsx') exportRows(filtered.value, 'xlsx')
+  else if (item.value === 'pdf') exportRows([...rows.value].sort((a, b) => a.code.localeCompare(b.code)), 'pdf')
+}
 
 function progressTone(row: Row) {
   if (row.status === 'desaprobada') return 'danger' as const
@@ -624,7 +665,7 @@ function notImplemented(what: string) {
       </template>
 
       <template #actions>
-        <UiDropdown align="end" :items="exportMenu" label="Exportar">
+        <UiDropdown align="end" :items="exportMenu" label="Exportar" @select="onExport">
           <template #trigger>
             <UiButton variant="secondary" icon="download" icon-right="chevron-down">
               Exportar
@@ -710,7 +751,7 @@ function notImplemented(what: string) {
         <UiButton size="xs" variant="secondary" icon="scale" @click="notImplemented('Designación de jurado')">
           Designar jurado
         </UiButton>
-        <UiButton size="xs" variant="secondary" icon="download" @click="notImplemented('Exportación de la selección')">
+        <UiButton size="xs" variant="secondary" icon="download" @click="exportRows(rows.filter((r) => selected.includes(r.id)), 'xlsx')">
           Exportar
         </UiButton>
         <UiButton size="xs" variant="ghost" icon="x" @click="selected = []">
