@@ -92,6 +92,7 @@ describe('Cronograma (e2e)', () => {
       detail: string;
       startsAt: string;
       ref: { type: string; id: string };
+      createdBy?: { id: string; name: string } | null;
     }[];
 
   describe('crear eventos', () => {
@@ -186,6 +187,8 @@ describe('Cronograma (e2e)', () => {
         ['hito', 'Cierre de informes finales'],
       ]);
       expect(items[1]).toMatchObject({ detail: 'Carla Meneses', ref: { type: 'task', id: taskId } });
+      expect(items[0].createdBy).toMatchObject({ name: 'Carla Meneses' });
+      expect(items[1].createdBy).toBeUndefined();
       expect(items.map((i) => i.startsAt)).toEqual(items.map((i) => i.startsAt).sort());
     });
 

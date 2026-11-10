@@ -85,7 +85,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function loadRoleData() {
     if (user.value?.role === 'universitario') {
       const estudiante = useEstudianteStore()
-      await Promise.all([estudiante.cargarTareas(), estudiante.cargarTesis()])
+      await Promise.all([estudiante.cargarTareas(), estudiante.cargarTesis(), estudiante.cargarAgenda()])
     }
     else if (user.value?.role === 'docente') await useAsesorStore().cargar(user.value.id)
     else if (user.value?.role === 'jurado') await useJuradoStore().cargar(user.value)

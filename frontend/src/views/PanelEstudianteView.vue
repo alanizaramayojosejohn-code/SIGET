@@ -179,8 +179,8 @@ const timeFmt = (iso: string) =>
         <UiEmptyState v-else icon="calendar" title="Sin eventos próximos" />
 
         <template #footer>
-          <UiButton variant="secondary" size="sm" icon="calendar" to="/cronograma" class="max-sm:w-full">
-            Ver cronograma
+          <UiButton variant="secondary" size="sm" icon="calendar" to="/agenda" class="max-sm:w-full">
+            Ver agenda
           </UiButton>
         </template>
       </UiCard>

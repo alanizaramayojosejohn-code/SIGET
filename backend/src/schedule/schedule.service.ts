@@ -31,6 +31,8 @@ export interface ScheduleItem {
   thesis: { id: string; code: string; studentName: string } | null;
   /** De dónde sale el elemento, para que el frontend pueda enlazarlo. */
   ref: { type: 'event' | 'task' | 'assignment' | 'defense'; id: string };
+  /** Quién creó el evento guardado (puede editarlo o borrarlo); `null` en las fechas derivadas. */
+  createdBy?: { id: string; name: string } | null;
 }
 
 const OPEN_STATUSES = ['pendiente', 'observado'];
@@ -112,6 +114,7 @@ export class ScheduleService {
       location: e.location,
       thesis: e.thesis ? { id: e.thesis.id, code: e.thesis.code, studentName: e.thesis.student.name } : null,
       ref: { type: 'event', id: e.id },
+      createdBy: { id: e.creator.id, name: e.creator.name },
     }));
   }
 

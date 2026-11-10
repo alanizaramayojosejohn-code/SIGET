@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { AppError, api, listarTodo } from '@/lib/api'
 import { backendEnabled } from '@/lib/config'
+import { rangoAgenda, type AgendaItemApi } from '@/lib/agenda'
 import {
   aObservacion,
   aTarea,
@@ -49,7 +50,7 @@ export interface EventoAsesor {
   titulo: string
   detalle: string
   at: string
-  tipo: 'entrega' | 'reunion' | 'hito'
+  tipo: 'entrega' | 'reunion' | 'hito' | 'sustentacion'
 }
 
 
@@ -470,11 +471,26 @@ export const useAsesorStore = defineStore('asesor', () => {
     cargando.value = true
     errorCarga.value = ''
     try {
-      const [tesis, tareas, observaciones] = await Promise.all([
+      const [tesis, tareas, observaciones, agenda] = await Promise.all([
         listarTodo<TesisApi>('/theses'),
         listarTodo<TareaApi>('/tasks', { createdBy: docenteId }),
         listarTodo<ObservacionApi>('/observations', { createdBy: docenteId }),
+        api
+          .get<{ data: AgendaItemApi[] }>('/schedule', { params: rangoAgenda() })
+          .then((r) => r.data.data)
+          .catch(() => [] as AgendaItemApi[]),
       ])
+
+      // Los vencimientos de mis entregas ya salen de `maestras`: de la agenda tomo el resto.
+      eventosFijos.value = agenda
+        .filter((i) => i.kind !== 'entrega')
+        .map<EventoAsesor>((i) => ({
+          id: `${i.ref.type}-${i.id}`,
+          titulo: i.title,
+          detalle: i.thesis ? `${i.thesis.studentName} · ${i.detail || i.thesis.code}` : i.detail,
+          at: i.startsAt,
+          tipo: i.kind,
+        }))
 
       estudiantes.value = tesis
         .filter((t) => t.tutors.some((x) => x.id === docenteId))
@@ -525,6 +541,7 @@ export const useAsesorStore = defineStore('asesor', () => {
     maestras.value = []
     tareasApi.value = []
     observacionesLocales.value = []
+    eventosFijos.value = []
   }
 
   /** Entregas ya revisadas (aprobadas u observadas), la más reciente primero. */
