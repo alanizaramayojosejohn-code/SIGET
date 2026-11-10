@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+import RegistrarPropuestaModal from '@/components/RegistrarPropuestaModal.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { api, apiErrorMessage, listarTodo } from '@/lib/api'
@@ -41,6 +42,10 @@ import {
 const toast = useToast()
 const auth = useAuthStore()
 const router = useRouter()
+
+// ── Registro de propuesta (solo coordinación) ──────────────
+const proposalOpen = ref(false)
+const canRegister = computed(() => !backendEnabled || auth.user?.role === 'administrador')
 const period = '2026-II'
 
 /** ISO desplazado en días respecto a ahora. */
@@ -627,7 +632,7 @@ function notImplemented(what: string) {
           </template>
         </UiDropdown>
 
-        <UiButton icon="plus" @click="notImplemented('Registro de propuesta')">
+        <UiButton v-if="canRegister" icon="plus" @click="proposalOpen = true">
           Nueva propuesta
         </UiButton>
       </template>
@@ -861,5 +866,10 @@ function notImplemented(what: string) {
         </UiButton>
       </template>
     </UiModal>
+
+    <RegistrarPropuestaModal
+      v-model:open="proposalOpen"
+      @created="(t) => router.push({ name: 'tesis-detalle', params: { id: t.id } })"
+    />
   </div>
 </template>

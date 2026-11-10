@@ -327,6 +327,15 @@ async function guardarCambios(body: Partial<Pick<TesisApiCompleta, 'status' | 't
   }
 }
 
+/** Dictamen del tema de una propuesta: coordinación la aprueba o la observa. */
+const dictaminando = ref<'tema_aprobado' | 'observada' | null>(null)
+
+async function dictaminarTema(status: 'tema_aprobado' | 'observada') {
+  dictaminando.value = status
+  await guardarCambios({ status }, status === 'tema_aprobado' ? 'Tema aprobado' : 'Propuesta observada')
+  dictaminando.value = null
+}
+
 async function confirmarEstado() {
   if (!nuevoEstado.value) return
   const status = nuevoEstado.value as ThesisStatus
@@ -425,6 +434,43 @@ const nota = (n: number | null | undefined) => (n === null || n === undefined ? 
           <UiButton v-if="puedeCambiarEstado" icon="workflow" @click="abrirEstado">Cambiar estado</UiButton>
         </template>
       </UiPageHeader>
+
+      <UiAlert
+        v-if="esAdmin && (tesis.status === 'propuesta' || (tesis.status === 'observada' && !informes.length && !tesis.jury.length))"
+        tone="info"
+        icon="file-check"
+        :title="tesis.status === 'propuesta' ? 'Propuesta por dictaminar' : 'Propuesta observada'"
+      >
+        <p>
+          {{
+            tesis.status === 'propuesta'
+              ? 'Revisa el tema y decide si se aprueba o se devuelve con observaciones.'
+              : 'Cuando el estudiante corrija el tema, apruébalo para que pase a desarrollo.'
+          }}
+        </p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <UiButton
+            size="sm"
+            icon="check-circle"
+            :loading="dictaminando === 'tema_aprobado'"
+            :disabled="guardando"
+            @click="dictaminarTema('tema_aprobado')"
+          >
+            Aprobar tema
+          </UiButton>
+          <UiButton
+            v-if="tesis.status === 'propuesta'"
+            size="sm"
+            variant="secondary"
+            icon="alert-triangle"
+            :loading="dictaminando === 'observada'"
+            :disabled="guardando"
+            @click="dictaminarTema('observada')"
+          >
+            Observar
+          </UiButton>
+        </div>
+      </UiAlert>
 
       <UiCard padding="lg">
         <div class="overflow-x-auto">
