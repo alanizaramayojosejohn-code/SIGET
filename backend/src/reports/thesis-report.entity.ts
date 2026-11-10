@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, Unique, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { Thesis } from '../theses/thesis.entity.js';
 import { User } from '../users/user.entity.js';
@@ -12,7 +12,7 @@ export class ThesisReport extends BaseEntity {
 
   @ManyToOne(() => Thesis, (t) => t.reports, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'thesis_id' })
-  thesis: Thesis;
+  thesis: Relation<Thesis>;
 
   /** 1, 2, 3… dentro de la misma tesis. */
   @Column({ type: 'int' })
@@ -39,5 +39,5 @@ export class ThesisReport extends BaseEntity {
 
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'uploaded_by' })
-  uploader: User;
+  uploader: Relation<User>;
 }

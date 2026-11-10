@@ -96,9 +96,9 @@ export class AssignmentsService {
       if (dto.title !== undefined) changes.title = dto.title.trim();
       if (dto.description !== undefined) changes.description = dto.description.trim();
       if (dto.dueAt !== undefined) changes.dueAt = new Date(dto.dueAt);
-      if (Object.keys(changes).length) await tx.update(Assignment, id, changes);
+      if (Object.keys(changes).length) await tx.save(Assignment, { id, ...changes });
 
-      if (toRemove.length) await tx.delete(Task, { id: In(toRemove.map((t) => t.id)) });
+      if (toRemove.length) await tx.remove(toRemove);
       for (const thesisId of toAdd) {
         await tx.save(tx.create(Task, { assignmentId: id, thesisId }));
       }
@@ -113,7 +113,7 @@ export class AssignmentsService {
       ...assignment.materials.map((m) => m.storageKey),
     ];
 
-    await this.assignments.delete({ id });
+    await this.assignments.remove(assignment);
 
     // El borrado de archivos es de mejor esfuerzo: un huérfano en disco no debe fallar la petición.
     await Promise.all(
@@ -153,7 +153,7 @@ export class AssignmentsService {
     const material = assignment.materials.find((m) => m.id === materialId);
     if (!material) throw new NotFoundException('Archivo de ayuda no encontrado');
 
-    await this.db.getRepository(AssignmentMaterial).delete({ id: material.id });
+    await this.db.getRepository(AssignmentMaterial).remove(material);
     await this.storage
       .remove(material.storageKey)
       .catch((error: unknown) => this.logger.warn(`No se pudo borrar ${material.storageKey}: ${String(error)}`));

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { api, apiErrorMessage, listarTodo } from '@/lib/api'
 import { backendEnabled } from '@/lib/config'
+import ImportEstudiantesModal from '@/components/ImportEstudiantesModal.vue'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiAlert,
@@ -9,6 +10,7 @@ import {
   UiBadge,
   UiButton,
   UiCard,
+  UiDrawer,
   UiDropdown,
   UiEmptyState,
   UiIcon,
@@ -20,6 +22,7 @@ import {
   UiProgress,
   UiSelect,
   UiStatCard,
+  UiStatusBadge,
   UiTable,
   UiTabs,
   UiTooltip,
@@ -27,6 +30,7 @@ import {
   formatRelative,
   roleMeta,
   useToast,
+  type ThesisStatus,
   type BadgeTone,
   type Crumb,
   type DropdownItem,
@@ -71,6 +75,7 @@ interface UserRow {
   load: number
   capacity: number | null
   lastAccess: string | null
+  createdAt?: string | null
 }
 
 const seedRows: UserRow[] = [
@@ -427,14 +432,30 @@ interface UserApi {
   studentCode: string | null
   area: string | null
   active: boolean
+  createdAt?: string
+  /** null: pre-registrado por el administrador, aún no ingresó. */
+  firebaseUid?: string | null
   lastAccessAt: string | null
+}
+
+function statusOf(u: Pick<UserApi, 'active' | 'firebaseUid'>): AccountStatus {
+  if (!u.active) return 'inactivo'
+  return u.firebaseUid === null ? 'pendiente' : 'activo'
 }
 
 /** Solo lo que hace falta de `GET /theses` para contar la carga de cada persona. */
 interface ThesisLite {
+  id: string
+  code: string
+  title: string
+  status: ThesisStatus
   student: { id: string }
-  tutors: { id: string }[]
+  tutors: { id: string; role: string }[]
+  jury: { id: string; role: string }[]
 }
+
+/** Expedientes cargados con la lista; el perfil de cada persona los usa para mostrar su relación. */
+const thesesCache = ref<ThesisLite[]>([])
 
 /** Tope de tesis por docente (el mismo que muestra el indicador «Docentes sin cupo»). */
 const TUTOR_CAPACITY = 8
@@ -452,10 +473,11 @@ function toRow(u: UserApi, theses: ThesisLite[]): UserRow {
     secondaryRoles: [],
     code: u.studentCode,
     area: u.area ?? '—',
-    status: u.active ? 'activo' : 'inactivo',
+    status: statusOf(u),
     load: isTutor ? advising : ownThesis,
     capacity: isTutor ? TUTOR_CAPACITY : null,
     lastAccess: u.lastAccessAt,
+    createdAt: u.createdAt ?? null,
   }
 }
 
@@ -468,6 +490,7 @@ async function loadUsers(silent = false) {
       api.get<UserApi[]>('/users').then((r) => r.data),
       listarTodo<ThesisLite>('/theses'),
     ])
+    thesesCache.value = theses
     rows.value = users.map((u) => toRow(u, theses))
   } catch (error) {
     loadError.value = apiErrorMessage(error, 'No se pudo cargar la lista de usuarios.')
@@ -480,6 +503,7 @@ onMounted(() => loadUsers())
 
 /** Aplica un cambio en el backend y refleja en la fila lo que este devolvió. */
 interface UserPatch {
+  name?: string
   role?: UserRole
   active?: boolean
   studentCode?: string
@@ -492,6 +516,7 @@ async function patchUser(row: UserRow, body: UserPatch): Promise<boolean> {
       r.id === row.id
         ? {
             ...r,
+            ...(body.name ? { name: body.name } : {}),
             ...(body.role ? { role: body.role } : {}),
             ...(body.studentCode ? { code: body.studentCode } : {}),
             ...(body.area ? { area: body.area } : {}),
@@ -505,7 +530,7 @@ async function patchUser(row: UserRow, body: UserPatch): Promise<boolean> {
     const { data } = await api.patch<UserApi>(`/users/${row.id}`, body)
     rows.value = rows.value.map((r) =>
       r.id === row.id
-        ? { ...r, role: data.role, status: data.active ? 'activo' : 'inactivo', code: data.studentCode, area: data.area ?? '—' }
+        ? { ...r, name: data.name, role: data.role, status: statusOf(data), code: data.studentCode, area: data.area ?? '—' }
         : r,
     )
     // Cambiar de rol cambia qué cuenta como «carga» (tesis asesoradas o propia): se recalcula.
@@ -723,7 +748,7 @@ async function onRowAction(row: UserRow, item: DropdownItem) {
 
 // ── Edición de código y área ───────────────────────────────
 
-const STUDENT_CODE_FORMAT = /^d{4}-d{5}$/
+const STUDENT_CODE_FORMAT = /^\d{4}-\d{5}$/
 
 const editOpen = ref(false)
 const editTarget = ref<UserRow | null>(null)
@@ -767,6 +792,192 @@ async function saveEdit() {
     editOpen.value = false
     toast.success('Datos actualizados', { description: row.name, icon: 'check-circle' })
   }
+}
+
+// ── Perfil del usuario ─────────────────────────────────────
+
+const profileOpen = ref(false)
+const profileId = ref('')
+const profileName = ref('')
+const profileRole = ref<string | number | null>(null)
+const profileCode = ref('')
+const profileArea = ref('')
+const profileSaving = ref(false)
+
+/** Siempre la fila vigente: si se guarda un cambio, el perfil se actualiza solo. */
+const profile = computed(() => rows.value.find((r) => r.id === profileId.value) ?? null)
+
+function fillProfileForm(row: UserRow) {
+  profileName.value = row.name
+  profileRole.value = row.role
+  profileCode.value = row.code ?? ''
+  profileArea.value = row.area === '—' ? '' : row.area
+}
+
+function openProfile(row: UserRow) {
+  profileId.value = row.id
+  fillProfileForm(row)
+  profileOpen.value = true
+}
+
+const tutorLabel: Record<string, string> = { asesor: 'Asesor', coasesor: 'Coasesor', metodologo: 'Metodólogo' }
+
+/** Expedientes en los que participa esta persona, con su papel en cada uno. */
+const profileTheses = computed(() => {
+  const user = profile.value
+  if (!user) return []
+  return thesesCache.value.flatMap((t) => {
+    const roles: string[] = []
+    if (t.student.id === user.id) roles.push('Estudiante')
+    const tutor = t.tutors.find((x) => x.id === user.id)
+    if (tutor) roles.push(tutorLabel[tutor.role] ?? tutor.role)
+    const juror = t.jury.find((x) => x.id === user.id)
+    if (juror) roles.push(`Jurado (${juror.role})`)
+    return roles.length ? [{ ...t, relation: roles.join(' · ') }] : []
+  })
+})
+
+const profileCodeError = computed(() => {
+  const code = profileCode.value.trim()
+  return code && !STUDENT_CODE_FORMAT.test(code) ? 'Usa el formato AAAA-NNNNN (ej. 2019-45088).' : ''
+})
+
+/** Solo se envía lo que cambió; el backend no admite vaciar código ni área. */
+const profilePatch = computed<UserPatch>(() => {
+  const row = profile.value
+  if (!row) return {}
+  const name = profileName.value.trim()
+  const code = profileCode.value.trim()
+  const areaValue = profileArea.value.trim()
+  return {
+    ...(name.length >= 2 && name !== row.name ? { name } : {}),
+    ...(profileRole.value && profileRole.value !== row.role ? { role: profileRole.value as UserRole } : {}),
+    ...(code && code !== row.code ? { studentCode: code } : {}),
+    ...(areaValue && areaValue !== row.area ? { area: areaValue } : {}),
+  }
+})
+
+const canSaveProfile = computed(
+  () => !profileCodeError.value && profileName.value.trim().length >= 2 && Object.keys(profilePatch.value).length > 0,
+)
+
+async function saveProfile() {
+  const row = profile.value
+  if (!row || !canSaveProfile.value || profileSaving.value) return
+  profileSaving.value = true
+  const ok = await patchUser(row, profilePatch.value)
+  profileSaving.value = false
+  if (ok) {
+    const updated = profile.value
+    if (updated) fillProfileForm(updated)
+    toast.success('Perfil actualizado', { description: updated?.name ?? row.name, icon: 'check-circle' })
+  }
+}
+
+async function toggleProfileActive() {
+  const row = profile.value
+  if (!row || isCurrentUser(row)) return
+  const active = row.status === 'inactivo'
+  if (await patchUser(row, { active })) {
+    toast[active ? 'success' : 'warning'](active ? 'Cuenta activada' : 'Cuenta desactivada', {
+      description: row.name,
+      icon: active ? 'check-circle' : 'lock',
+    })
+  }
+}
+
+// ── Crear usuario (pre-registro) ───────────────────────────
+
+const importOpen = ref(false)
+const createOpen = ref(false)
+const createSaving = ref(false)
+const createName = ref('')
+const createEmail = ref('')
+const createRole = ref<string | number | null>('universitario')
+const createCode = ref('')
+const createArea = ref('')
+
+const roleOptions: SelectOption[] = (Object.keys(roleMeta) as UserRole[]).map((role) => ({
+  value: role,
+  label: roleMeta[role].label,
+}))
+
+const createEmailError = computed(() => {
+  const email = createEmail.value.trim()
+  return email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? 'Escribe un correo válido.' : ''
+})
+const createCodeError = computed(() => {
+  const code = createCode.value.trim()
+  return code && !STUDENT_CODE_FORMAT.test(code) ? 'Usa el formato AAAA-NNNNN (ej. 2019-45088).' : ''
+})
+
+const canCreate = computed(
+  () =>
+    createName.value.trim().length >= 2 &&
+    Boolean(createEmail.value.trim()) &&
+    !createEmailError.value &&
+    !createCodeError.value &&
+    Boolean(createRole.value),
+)
+
+function openCreate() {
+  createName.value = ''
+  createEmail.value = ''
+  createRole.value = 'universitario'
+  createCode.value = ''
+  createArea.value = ''
+  createOpen.value = true
+}
+
+async function saveCreate() {
+  if (!canCreate.value || createSaving.value) return
+  const role = createRole.value as UserRole
+  const name = createName.value.trim()
+  const email = createEmail.value.trim().toLowerCase()
+  const code = createCode.value.trim()
+  const area = createArea.value.trim()
+
+  if (!backendEnabled) {
+    rows.value = [
+      {
+        id: `u-${Date.now()}`,
+        name,
+        email,
+        role,
+        secondaryRoles: [],
+        code: code || null,
+        area: area || '—',
+        status: 'pendiente',
+        load: 0,
+        capacity: role === 'docente' ? TUTOR_CAPACITY : null,
+        lastAccess: null,
+      },
+      ...rows.value,
+    ]
+  } else {
+    createSaving.value = true
+    try {
+      await api.post('/users', {
+        name,
+        email,
+        role,
+        ...(code && role === 'universitario' ? { studentCode: code } : {}),
+        ...(area ? { area } : {}),
+      })
+    } catch (error) {
+      toast.error('No se pudo crear el usuario', { description: apiErrorMessage(error), icon: 'x-circle' })
+      return
+    } finally {
+      createSaving.value = false
+    }
+    await loadUsers(true)
+  }
+
+  createOpen.value = false
+  toast.success('Usuario creado', {
+    description: `${name} entrará con ${email} y tendrá el rol de ${roleMeta[role].label.toLowerCase()}.`,
+    icon: 'user-plus',
+  })
 }
 
 async function bulkDeactivate() {
@@ -817,9 +1028,11 @@ function notImplemented(what: string) {
           </template>
         </UiDropdown>
 
-        <UiButton v-if="!backendEnabled" icon="user-plus" @click="notImplemented('Invitación de usuario')">
-          Invitar usuario
+        <UiButton v-if="backendEnabled" variant="secondary" icon="upload" @click="importOpen = true">
+          Importar estudiantes
         </UiButton>
+
+        <UiButton icon="user-plus" @click="openCreate">Nuevo usuario</UiButton>
       </template>
     </UiPageHeader>
 
@@ -918,7 +1131,7 @@ function notImplemented(what: string) {
       selectable
       fixed
       min-width="68rem"
-      @row-click="(row: UserRow) => notImplemented(`Perfil de ${row.name}`)"
+      @row-click="(row: UserRow) => openProfile(row)"
     >
       <template #cell-name="{ row }">
         <div class="flex items-center gap-2.5">
@@ -1007,6 +1220,147 @@ function notImplemented(what: string) {
         <UiPagination v-model="page" :total="filtered.length" :per-page="perPage" />
       </template>
     </UiTable>
+
+    <ImportEstudiantesModal v-model:open="importOpen" @done="loadUsers(true)" />
+
+    <!-- ── Perfil del usuario ───────────────────────────── -->
+    <UiDrawer v-model:open="profileOpen" title="Perfil de usuario" icon="user-check" size="md">
+      <div v-if="profile" class="flex flex-col gap-6">
+        <div class="flex items-center gap-3">
+          <UiAvatar :name="profile.name" size="lg" />
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-[15px] font-semibold text-text">{{ profile.name }}</p>
+            <p class="truncate text-[12.5px] text-text-muted">{{ profile.email }}</p>
+            <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <UiBadge :tone="roleMeta[profile.role].tone" :icon="roleMeta[profile.role].icon" size="sm">
+                {{ roleMeta[profile.role].label }}
+              </UiBadge>
+              <UiBadge :tone="statusMeta[profile.status].tone" :icon="statusMeta[profile.status].icon" size="sm">
+                {{ statusMeta[profile.status].label }}
+              </UiBadge>
+              <UiBadge v-if="isCurrentUser(profile)" tone="primary" size="sm">Tú</UiBadge>
+            </div>
+          </div>
+        </div>
+
+        <dl class="grid grid-cols-2 gap-3 rounded-xl border border-border bg-surface-2 p-3.5 text-[12.5px]">
+          <div>
+            <dt class="text-text-subtle">Último acceso</dt>
+            <dd class="mt-0.5 font-medium text-text">
+              {{ profile.lastAccess ? formatRelative(profile.lastAccess) : 'Sin acceso' }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-text-subtle">Cuenta creada</dt>
+            <dd class="mt-0.5 font-medium text-text">
+              {{ profile.createdAt ? formatDateTime(profile.createdAt) : '—' }}
+            </dd>
+          </div>
+          <div v-if="profile.capacity">
+            <dt class="text-text-subtle">Carga como asesor</dt>
+            <dd class="mt-0.5 font-medium text-text">{{ profile.load }} / {{ profile.capacity }}</dd>
+          </div>
+        </dl>
+
+        <section class="flex flex-col gap-4">
+          <h3 class="text-[12px] font-semibold tracking-wide text-text-subtle uppercase">Datos</h3>
+          <UiInput v-model="profileName" label="Nombre completo" required />
+          <UiSelect
+            v-model="profileRole"
+            label="Rol"
+            :options="roleOptions"
+            :disabled="isCurrentUser(profile)"
+            :hint="isCurrentUser(profile) ? 'No puedes cambiar tu propio rol.' : undefined"
+          />
+          <UiInput
+            v-if="profileRole === 'universitario'"
+            v-model="profileCode"
+            label="Código universitario"
+            placeholder="2019-45088"
+            :error="profileCodeError"
+          />
+          <UiInput v-else v-model="profileArea" label="Área o especialidad" placeholder="Ingeniería de software" />
+        </section>
+
+        <section class="flex flex-col gap-3">
+          <h3 class="text-[12px] font-semibold tracking-wide text-text-subtle uppercase">Expedientes</h3>
+          <ul v-if="profileTheses.length" class="flex flex-col gap-2">
+            <li
+              v-for="t in profileTheses"
+              :key="t.id"
+              class="rounded-xl border border-border bg-surface-2 p-3"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] font-semibold text-text-muted">{{ t.code }}</span>
+                <UiStatusBadge :status="t.status" size="sm" />
+              </div>
+              <p class="mt-1 line-clamp-2 text-[12.5px] leading-snug text-text">{{ t.title }}</p>
+              <p class="mt-1 text-[11.5px] text-text-subtle">{{ t.relation }}</p>
+            </li>
+          </ul>
+          <p v-else class="text-[12.5px] text-text-muted">Todavía no participa en ningún expediente.</p>
+        </section>
+      </div>
+
+      <template #footer>
+        <UiButton
+          v-if="profile && !isCurrentUser(profile)"
+          :variant="profile.status === 'inactivo' ? 'secondary' : 'danger-soft'"
+          :icon="profile.status === 'inactivo' ? 'check-circle' : 'lock'"
+          @click="toggleProfileActive"
+        >
+          {{ profile.status === 'inactivo' ? 'Activar cuenta' : 'Desactivar cuenta' }}
+        </UiButton>
+        <span class="flex-1" />
+        <UiButton variant="ghost" @click="profileOpen = false">Cerrar</UiButton>
+        <UiButton icon="check" :loading="profileSaving" :disabled="!canSaveProfile" @click="saveProfile">
+          Guardar cambios
+        </UiButton>
+      </template>
+    </UiDrawer>
+
+    <!-- ── Modal: nuevo usuario ─────────────────────────── -->
+    <UiModal
+      v-model:open="createOpen"
+      title="Nuevo usuario"
+      description="Registra a la persona con su rol. Al ingresar con este correo institucional, su cuenta quedará enlazada."
+      icon="user-plus"
+      size="md"
+    >
+      <div class="flex flex-col gap-4">
+        <UiInput v-model="createName" label="Nombre completo" required placeholder="Diego Mamani Peralta" />
+        <UiInput
+          v-model="createEmail"
+          type="email"
+          label="Correo institucional"
+          required
+          placeholder="nombre.apellido@sistemas.edu.bo"
+          :error="createEmailError"
+        />
+        <UiSelect v-model="createRole" label="Rol" required :options="roleOptions" />
+        <UiInput
+          v-if="createRole === 'universitario'"
+          v-model="createCode"
+          label="Código universitario"
+          placeholder="2019-45088"
+          :error="createCodeError"
+          hint="Formato AAAA-NNNNN. Opcional."
+        />
+        <UiInput
+          v-if="createRole !== 'universitario'"
+          v-model="createArea"
+          label="Área o especialidad"
+          placeholder="Ingeniería de software"
+        />
+      </div>
+
+      <template #footer>
+        <UiButton variant="ghost" @click="createOpen = false">Cancelar</UiButton>
+        <UiButton icon="check" :loading="createSaving" :disabled="!canCreate" @click="saveCreate">
+          Crear usuario
+        </UiButton>
+      </template>
+    </UiModal>
 
     <!-- ── Modal: editar código y área ──────────────────── -->
     <UiModal

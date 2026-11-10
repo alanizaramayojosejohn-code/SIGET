@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { api, apiErrorMessage, listarTodo } from '@/lib/api'
+import { backendEnabled } from '@/lib/config'
+import { asesorDe, type AsesorCargaApi, type TesisApiCompleta } from '@/lib/tesis-api'
 import {
   UiAlert,
   UiAvatar,
@@ -48,6 +51,7 @@ function inDays(days: number, hour = 17, minute = 0): string {
 const daysTo = (iso: string) => Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000)
 
 function dueTone(iso: string): BadgeTone {
+  if (backendEnabled) return 'neutral'
   const left = daysTo(iso)
   if (left < 0) return 'danger'
   if (left <= 3) return 'warning'
@@ -68,7 +72,7 @@ interface StatTile {
   inverse?: boolean
 }
 
-const stats: StatTile[] = [
+const seedStats: StatTile[] = [
   {
     label: 'Expedientes activos',
     value: 46,
@@ -103,9 +107,104 @@ const stats: StatTile[] = [
   },
 ]
 
+// ── Datos de la API ────────────────────────────────────────
+
+interface DefenseApi {
+  id: string
+  startsAt: string
+  mode: 'presencial' | 'virtual'
+  place: string
+  status: 'programada' | 'realizada'
+  thesis: { id: string; code: string; title: string }
+  student: { name: string }
+  jury: { name: string }[]
+  acta: { closed: boolean }
+}
+
+const thesesApi = ref<TesisApiCompleta[]>([])
+const defensesApi = ref<DefenseApi[]>([])
+const advisorsApi = ref<AsesorCargaApi[]>([])
+const verdictCounts = ref({ aprobado: 0, observado: 0, desaprobado: 0 })
+const loading = ref(backendEnabled)
+const loadError = ref('')
+const lastUpdated = ref(new Date())
+
+const CLOSED: ThesisStatus[] = ['aprobada', 'desaprobada', 'archivada']
+/** Estados en los que ya hubo (o puede haber) dictámenes del jurado. */
+const JUDGED: ThesisStatus[] = ['jurado', 'sustentacion', 'observada', 'aprobada', 'desaprobada']
+
+async function loadAll() {
+  if (!backendEnabled) return
+  loading.value = true
+  loadError.value = ''
+  try {
+    const [theses, defenseList, load] = await Promise.all([
+      listarTodo<TesisApiCompleta>('/theses'),
+      listarTodo<DefenseApi>('/defenses'),
+      api.get<{ data: AsesorCargaApi[] }>('/advisors/load').then((r) => r.data.data),
+    ])
+
+    // Dictámenes de la ronda más reciente de cada tesis que ya pasó por el jurado.
+    const rounds = await Promise.all(
+      theses
+        .filter((t) => JUDGED.includes(t.status))
+        .map((t) =>
+          api
+            .get<{ rounds: { evaluations: { verdict: keyof typeof verdictCounts.value | null }[] }[] }>(`/theses/${t.id}/evaluations`)
+            .then((r) => r.data.rounds[0]?.evaluations ?? [])
+            .catch(() => []),
+        ),
+    )
+    const counts = { aprobado: 0, observado: 0, desaprobado: 0 }
+    for (const evaluation of rounds.flat()) if (evaluation.verdict) counts[evaluation.verdict] += 1
+
+    thesesApi.value = theses
+    defensesApi.value = defenseList
+    advisorsApi.value = load
+    verdictCounts.value = counts
+    lastUpdated.value = new Date()
+  } catch (error) {
+    loadError.value = apiErrorMessage(error, 'No se pudo cargar el panel.')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadAll)
+
+const sameMonth = (iso: string, ref: Date) => {
+  const date = new Date(iso)
+  return date.getMonth() === ref.getMonth() && date.getFullYear() === ref.getFullYear()
+}
+
+const stats = computed<StatTile[]>(() => {
+  if (!backendEnabled) return seedStats
+  const theses = thesesApi.value
+  const monthDefenses = defensesApi.value.filter((d) => sameMonth(d.startsAt, new Date()))
+  const withoutActa = defensesApi.value.filter((d) => d.status === 'realizada' && !d.acta.closed).length
+  const withoutAdvisor = theses.filter((t) => !asesorDe(t) && !CLOSED.includes(t.status)).length
+  return [
+    { label: 'Expedientes activos', value: theses.filter((t) => !CLOSED.includes(t.status)).length, icon: 'book-open', tone: 'primary' },
+    { label: 'Informes en revisión', value: theses.filter((t) => t.status === 'en_revision').length, icon: 'eye', tone: 'warning' },
+    {
+      label: 'Sustentaciones del mes',
+      value: monthDefenses.length,
+      icon: 'calendar-check',
+      tone: 'accent',
+      hint: `${withoutActa} pendiente${withoutActa === 1 ? '' : 's'} de acta`,
+    },
+    {
+      label: 'Propuestas sin asesor',
+      value: withoutAdvisor,
+      icon: 'user-plus',
+      tone: withoutAdvisor ? 'danger' : 'success',
+    },
+  ]
+})
+
 // ── Embudo del periodo ─────────────────────────────────────
 
-const funnelCounts: Partial<Record<ThesisStatus, number>> = {
+const seedFunnelCounts: Partial<Record<ThesisStatus, number>> = {
   propuesta: 8,
   tema_aprobado: 6,
   en_desarrollo: 14,
@@ -115,10 +214,17 @@ const funnelCounts: Partial<Record<ThesisStatus, number>> = {
   aprobada: 19,
 }
 
+const funnelCounts = computed<Partial<Record<ThesisStatus, number>>>(() => {
+  if (!backendEnabled) return seedFunnelCounts
+  const counts: Partial<Record<ThesisStatus, number>> = {}
+  for (const t of thesesApi.value) counts[t.status] = (counts[t.status] ?? 0) + 1
+  return counts
+})
+
 const funnel = computed(() =>
   thesisFlow.map((status) => ({
     status,
-    count: funnelCounts[status] ?? 0,
+    count: funnelCounts.value[status] ?? 0,
     meta: thesisStatusMeta[status],
   })),
 )
@@ -135,12 +241,16 @@ const funnelChart = computed<ChartDatum[]>(() =>
 // ── Sustentaciones por mes (últimos seis) ──────────────────
 
 const monthName = new Intl.DateTimeFormat('es-PE', { month: 'short' })
+const seedPerMonth = [3, 4, 2, 5, 6, 7]
 const defensesPerMonth = computed<ChartDatum[]>(() =>
-  [3, 4, 2, 5, 6, 7].map((value, i) => {
+  seedPerMonth.map((seed, i) => {
     const date = new Date()
     date.setDate(1)
     date.setMonth(date.getMonth() - (5 - i))
     const label = monthName.format(date).replace('.', '')
+    const value = backendEnabled
+      ? defensesApi.value.filter((d) => d.status === 'realizada' && sameMonth(d.startsAt, date)).length
+      : seed
     return {
       key: `${date.getFullYear()}-${date.getMonth()}`,
       label: label.charAt(0).toUpperCase() + label.slice(1),
@@ -152,11 +262,14 @@ const defensesPerMonth = computed<ChartDatum[]>(() =>
 
 // ── Dictámenes del jurado en el periodo ────────────────────
 
-const verdicts: ChartDatum[] = [
-  { key: 'aprobado', label: 'Aprobados', value: 14, color: 'good', icon: 'check-circle' },
-  { key: 'observado', label: 'Observados', value: 6, color: 'warning', icon: 'alert-triangle' },
-  { key: 'desaprobado', label: 'Desaprobados', value: 1, color: 'critical', icon: 'x-circle' },
-]
+const verdicts = computed<ChartDatum[]>(() => {
+  const v = backendEnabled ? verdictCounts.value : { aprobado: 14, observado: 6, desaprobado: 1 }
+  return [
+    { key: 'aprobado', label: 'Aprobados', value: v.aprobado, color: 'good', icon: 'check-circle' },
+    { key: 'observado', label: 'Observados', value: v.observado, color: 'warning', icon: 'alert-triangle' },
+    { key: 'desaprobado', label: 'Desaprobados', value: v.desaprobado, color: 'critical', icon: 'x-circle' },
+  ]
+})
 
 // ── Bandeja de pendientes ──────────────────────────────────
 
@@ -173,7 +286,7 @@ interface PendingItem {
   kind: PendingKind
 }
 
-const pending: PendingItem[] = [
+const seedPending: PendingItem[] = [
   {
     id: 'p1',
     code: 'EXP-2026-0203',
@@ -266,11 +379,43 @@ const pending: PendingItem[] = [
   },
 ]
 
-const count = (kind: PendingKind) => pending.filter((item) => item.kind === kind).length
+/**
+ * Con backend la bandeja se arma con el estado de cada expediente. La API no define plazos
+ * reglamentarios, así que en lugar de «plazo» se muestra el último movimiento y no hay vencidos.
+ */
+const pending = computed<PendingItem[]>(() => {
+  if (!backendEnabled) return seedPending
+  const scheduled = new Set(defensesApi.value.map((d) => d.thesis.id))
+  const kindOf = (t: TesisApiCompleta): PendingKind | null => {
+    if (t.status === 'propuesta') return 'dictamen'
+    if (t.status === 'observada') return 'revision'
+    if (t.status === 'en_revision') return 'jurado'
+    if (t.status === 'sustentacion' && !scheduled.has(t.id)) return 'programar'
+    return null
+  }
+  return thesesApi.value.flatMap((t) => {
+    const kind = kindOf(t)
+    if (!kind) return []
+    return [
+      {
+        id: t.id,
+        code: t.code,
+        title: t.title,
+        student: t.student.name,
+        advisor: asesorDe(t)?.name ?? 'Sin asesor asignado',
+        status: t.status,
+        dueAt: t.updatedAt,
+        kind,
+      },
+    ]
+  })
+})
 
-const tabs: TabItem[] = [
+const count = (kind: PendingKind) => pending.value.filter((item) => item.kind === kind).length
+
+const tabs = computed<TabItem[]>(() => [
   { value: 'dictamen', label: 'Por dictaminar', icon: 'clipboard-list', count: count('dictamen') },
-  { value: 'revision', label: 'Informes por revisar', icon: 'eye', count: count('revision') },
+  { value: 'revision', label: backendEnabled ? 'Observadas' : 'Informes por revisar', icon: 'eye', count: count('revision') },
   { value: 'jurado', label: 'Jurado por designar', icon: 'scale', count: count('jurado') },
   {
     value: 'programar',
@@ -278,20 +423,24 @@ const tabs: TabItem[] = [
     icon: 'calendar-check',
     count: count('programar'),
   },
-]
+])
 
 const tab = ref<PendingKind>('dictamen')
 
-const visible = computed(() => pending.filter((item) => item.kind === tab.value))
+const visible = computed(() =>
+  [...pending.value.filter((item) => item.kind === tab.value)].sort(
+    (a, b) => new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime(),
+  ),
+)
 
-const overdue = computed(() => pending.filter((item) => daysTo(item.dueAt) < 0))
+const overdue = computed(() => (backendEnabled ? [] : pending.value.filter((item) => daysTo(item.dueAt) < 0)))
 
-const columns: TableColumn[] = [
+const columns = computed<TableColumn[]>(() => [
   { key: 'code', label: 'Expediente', width: '11rem' },
   { key: 'title', label: 'Tema' },
   { key: 'student', label: 'Estudiante', width: '14rem', hideOnMobile: true },
-  { key: 'dueAt', label: 'Plazo', width: '9rem', align: 'right' },
-]
+  { key: 'dueAt', label: backendEnabled ? 'Movimiento' : 'Plazo', width: '9rem', align: 'right' },
+])
 
 const rowMenu: DropdownItem[] = [
   { label: 'Abrir expediente', icon: 'external-link' },
@@ -303,7 +452,7 @@ const rowMenu: DropdownItem[] = [
 
 // ── Próximas sustentaciones ────────────────────────────────
 
-const defenses = [
+const seedDefenses = [
   {
     id: 'd1',
     code: 'EXP-2026-0190',
@@ -336,9 +485,28 @@ const defenses = [
   },
 ]
 
+const defenses = computed(() =>
+  backendEnabled
+    ? defensesApi.value
+        .filter((d) => d.status === 'programada')
+        .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+        .slice(0, 3)
+        .map((d) => ({
+          id: d.id,
+          code: d.thesis.code,
+          title: d.thesis.title,
+          student: d.student.name,
+          at: d.startsAt,
+          place: d.place,
+          mode: d.mode,
+          jury: d.jury.map((j) => j.name),
+        }))
+    : seedDefenses,
+)
+
 // ── Carga de asesores ──────────────────────────────────────
 
-const advisorLoad = [
+const seedAdvisorLoad = [
   { name: 'Dr. Raúl Ticona Flores', load: 8, capacity: 8 },
   { name: 'Dr. Edwin Quispe Mamani', load: 7, capacity: 8 },
   { name: 'Dr. Hernán Cáceres Loayza', load: 6, capacity: 8 },
@@ -347,8 +515,10 @@ const advisorLoad = [
   { name: 'Mg. Lucía Paredes Rojas', load: 3, capacity: 8 },
 ]
 
+const advisorLoad = computed(() => (backendEnabled ? advisorsApi.value : seedAdvisorLoad))
+
 const withoutQuota = computed(
-  () => advisorLoad.filter((advisor) => advisor.load >= advisor.capacity).length,
+  () => advisorLoad.value.filter((advisor) => advisor.load >= advisor.capacity).length,
 )
 
 function loadTone(pct: number) {
@@ -359,7 +529,7 @@ function loadTone(pct: number) {
 
 // ── Actividad reciente ─────────────────────────────────────
 
-const activity: TimelineItem[] = [
+const seedActivity: TimelineItem[] = [
   {
     id: 1,
     title: 'Informe final cargado · EXP-2026-0191',
@@ -402,6 +572,25 @@ const activity: TimelineItem[] = [
   },
 ]
 
+/** Con backend, la actividad son los últimos movimientos de los expedientes (no hay auditoría aún). */
+const activity = computed<TimelineItem[]>(() =>
+  backendEnabled
+    ? [...thesesApi.value]
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .slice(0, 5)
+        .map((t) => ({
+          id: t.id,
+          title: `${thesisStatusMeta[t.status].label} · ${t.code}`,
+          description: t.title,
+          date: t.updatedAt,
+          actor: t.student.name,
+          actorRole: 'Estudiante',
+          icon: thesisStatusMeta[t.status].icon,
+          tone: 'primary' as const,
+        }))
+    : seedActivity,
+)
+
 const exportMenu: DropdownItem[] = [
   { header: 'Descargar' },
   { label: 'Resumen del periodo (PDF)', icon: 'file-text' },
@@ -425,7 +614,7 @@ function notImplemented(what: string) {
         <UiBadge tone="primary" icon="calendar">Periodo {{ period }}</UiBadge>
         <UiBadge tone="teal" icon="clipboard-list">Coordinación</UiBadge>
         <UiBadge tone="outline" icon="history">
-          Actualizado {{ formatRelative(new Date()) }}
+          Actualizado {{ formatRelative(lastUpdated) }}
         </UiBadge>
       </template>
 
@@ -435,7 +624,8 @@ function notImplemented(what: string) {
             icon="refresh-cw"
             label="Recargar"
             variant="secondary"
-            @click="notImplemented('Recarga de indicadores')"
+            :loading="loading"
+            @click="loadAll"
           />
         </UiTooltip>
 
@@ -452,6 +642,10 @@ function notImplemented(what: string) {
         </UiButton>
       </template>
     </UiPageHeader>
+
+    <UiAlert v-if="loadError" tone="danger" title="No se pudo cargar">
+      {{ loadError }}
+    </UiAlert>
 
     <!-- ── Aviso de plazos vencidos ─────────────────────── -->
     <UiAlert
@@ -518,7 +712,7 @@ function notImplemented(what: string) {
       flush-header
     >
       <template #actions>
-        <UiBadge tone="danger" icon="alert-circle">{{ overdue.length }} vencidos</UiBadge>
+        <UiBadge v-if="!backendEnabled" tone="danger" icon="alert-circle">{{ overdue.length }} vencidos</UiBadge>
       </template>
 
       <div class="px-5 pt-1 pb-4">
@@ -528,6 +722,7 @@ function notImplemented(what: string) {
       <UiTable
         :columns="columns"
         :rows="visible"
+        :loading="loading"
         compact
         min-width="46rem"
         empty-title="Nada pendiente aquí"

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { dictamenMeta, evalEstadoMeta, useJuradoStore } from '@/stores/jurado'
 import {
+  UiAlert,
   UiAvatar,
   UiBadge,
   UiButton,
@@ -51,6 +52,10 @@ function descargar() {
       description="Revisa el informe de cada tesis y entra a evaluarla."
       icon="book-open"
     />
+
+    <UiAlert v-if="store.errorCarga" tone="danger" title="No se pudo cargar">
+      {{ store.errorCarga }}
+    </UiAlert>
 
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <UiTabs v-model="filtro" :items="tabs" variant="segmented" size="sm" fill class="sm:w-fit" />

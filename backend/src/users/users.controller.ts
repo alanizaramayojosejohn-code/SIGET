@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/decorators.js';
+import { CreateUserDto } from './dto/create-user.dto.js';
 import { ListUsersQuery } from './dto/list-users.query.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UsersService } from './users.service.js';
@@ -16,6 +17,12 @@ export class UsersController {
   @ApiOperation({ summary: 'Lista los usuarios' })
   findAll(@Query() query: ListUsersQuery) {
     return this.users.findAll(query.role);
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Pre-registra un usuario con su rol; su cuenta se enlaza en su primer ingreso' })
+  create(@Body() dto: CreateUserDto) {
+    return this.users.create(dto);
   }
 
   @Get(':id')

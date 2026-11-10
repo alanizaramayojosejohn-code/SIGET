@@ -4,6 +4,7 @@ import { UnauthorizedException, type INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
+import { AccountExistsError, AccountProvisioner } from '../src/auth/account-provisioner.js';
 import { TokenVerifier, type VerifiedToken } from '../src/auth/token-verifier.js';
 import { configureApp } from '../src/setup.js';
 
@@ -16,6 +17,28 @@ class FakeVerifier extends TokenVerifier {
   }
 }
 
+/** Cuentas de Firebase simuladas: guarda lo que se crea y las contraseñas, sin tocar Firebase. */
+export class FakeProvisioner extends AccountProvisioner {
+  accounts = new Map<string, { uid: string; email: string; password: string; name: string }>();
+  private next = 1;
+
+  async createAccount({ email, password, name }: { email: string; password: string; name: string }) {
+    if ([...this.accounts.values()].some((a) => a.email === email)) throw new AccountExistsError(email);
+    const uid = 'fb-' + this.next++;
+    this.accounts.set(uid, { uid, email, password, name });
+    return uid;
+  }
+
+  async setPassword(uid: string, password: string) {
+    const account = this.accounts.get(uid);
+    if (account) account.password = password;
+  }
+
+  async deleteAccount(uid: string) {
+    this.accounts.delete(uid);
+  }
+}
+
 export const token = (uid: string, email: string, verified = true, name = '') =>
   `${uid}|${email}|${verified}|${encodeURIComponent(name)}`;
 
@@ -25,6 +48,8 @@ export async function createTestApp() {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(TokenVerifier)
     .useClass(FakeVerifier)
+    .overrideProvider(AccountProvisioner)
+    .useClass(FakeProvisioner)
     .compile();
   const app: INestApplication = moduleRef.createNestApplication();
   configureApp(app);

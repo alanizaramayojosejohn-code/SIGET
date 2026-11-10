@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { Evaluation } from './evaluation.entity.js';
 
@@ -10,7 +10,7 @@ export class EvaluationObservation extends BaseEntity {
 
   @ManyToOne(() => Evaluation, (e) => e.observations, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'evaluation_id' })
-  evaluation: Evaluation;
+  evaluation: Relation<Evaluation>;
 
   @Column({ type: 'text' })
   detail: string;

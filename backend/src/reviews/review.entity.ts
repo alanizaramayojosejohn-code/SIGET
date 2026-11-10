@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, type Relation } from 'typeorm';
 import { Submission } from '../assignments/submission.entity.js';
 import { Task } from '../assignments/task.entity.js';
 import { BaseEntity } from '../database/base.entity.js';
@@ -14,7 +14,7 @@ export class Review extends BaseEntity {
 
   @ManyToOne(() => Task, (t) => t.reviews, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'task_id' })
-  task: Task;
+  task: Relation<Task>;
 
   /** Versión que se revisó. */
   @Column({ name: 'submission_id', type: 'uuid' })
@@ -22,14 +22,14 @@ export class Review extends BaseEntity {
 
   @ManyToOne(() => Submission, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'submission_id' })
-  submission: Submission;
+  submission: Relation<Submission>;
 
   @Column({ name: 'reviewer_id', type: 'uuid' })
   reviewerId: string;
 
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'reviewer_id' })
-  reviewer: User;
+  reviewer: Relation<User>;
 
   @Column({ type: 'enum', enum: REVIEW_DECISIONS, enumName: 'review_decision' })
   decision: ReviewDecision;

@@ -4,9 +4,9 @@ import { USER_ROLES, type UserRole } from './user-role.js';
 
 @Entity('users')
 export class User extends BaseEntity {
-  /** Identificador del usuario en Firebase Authentication. */
-  @Column({ type: 'varchar', length: 128, unique: true })
-  firebaseUid: string;
+  /** Identificador del usuario en Firebase Authentication; `null` mientras está pre-registrado y no ha ingresado. */
+  @Column({ type: 'varchar', length: 128, unique: true, nullable: true })
+  firebaseUid: string | null;
 
   /** Correo institucional, siempre en minúsculas. */
   @Column({ type: 'varchar', length: 255, unique: true })
@@ -29,6 +29,10 @@ export class User extends BaseEntity {
   /** Un usuario inactivo no puede usar la API aunque su token sea válido. */
   @Column({ type: 'boolean', default: true })
   active: boolean;
+
+  /** Cuenta creada en lote con contraseña provisional: no puede usar la API hasta cambiarla. */
+  @Column({ type: 'boolean', default: false })
+  mustChangePassword: boolean;
 
   /** Última petición autenticada del usuario (se refresca como máximo cada pocos minutos). */
   @Column({ type: 'timestamptz', nullable: true })

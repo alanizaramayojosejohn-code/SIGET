@@ -191,7 +191,7 @@ export class DefensesService {
     const defense = await this.defenses.findOneBy({ id });
     if (!defense) throw new NotFoundException('Sustentación no encontrada');
     if (defense.status !== 'programada') throw new ConflictException('La sustentación ya se realizó');
-    await this.defenses.delete({ id });
+    await this.defenses.remove(defense);
   }
 
   /**

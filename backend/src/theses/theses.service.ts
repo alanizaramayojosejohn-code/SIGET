@@ -259,8 +259,9 @@ export class ThesesService {
   }
 
   async removeTutor(thesisId: string, tutorId: string) {
-    const result = await this.tutors.delete({ thesisId, tutorId });
-    if (!result.affected) throw new NotFoundException('Ese tutor no está asignado a la tesis');
+    const tutor = await this.tutors.findOneBy({ thesisId, tutorId });
+    if (!tutor) throw new NotFoundException('Ese tutor no está asignado a la tesis');
+    await this.tutors.remove(tutor);
   }
 
   /** Tesis que un docente asesora como asesor principal. */

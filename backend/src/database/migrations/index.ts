@@ -1,5 +1,7 @@
 import type { MigrationInterface } from 'typeorm';
 import { CreateUsers1730000000000 } from './1730000000000-create-users.js';
+import { UsersPreregistration1730000012000 } from './1730000012000-users-preregistration.js';
+import { UserMustChangePassword1730000014000 } from './1730000014000-user-must-change-password.js';
 import { CreateTheses1730000001000 } from './1730000001000-create-theses.js';
 import { CreateAssignments1730000002000 } from './1730000002000-create-assignments.js';
 import { CreateReviews1730000003000 } from './1730000003000-create-reviews.js';
@@ -11,6 +13,8 @@ import { CreateDefenses1730000008000 } from './1730000008000-create-defenses.js'
 import { CreateDefenseRecords1730000009000 } from './1730000009000-create-defense-records.js';
 import { CreateAssignmentMaterials1730000010000 } from './1730000010000-create-assignment-materials.js';
 import { AddUserLastAccess1730000011000 } from './1730000011000-add-user-last-access.js';
+
+import { CreateAuditLog1730000013000 } from './1730000013000-create-audit-log.js';
 
 /** Migraciones en orden cronológico. Se registran aquí de forma explícita (sin globs). */
 export const migrations: (new () => MigrationInterface)[] = [
@@ -26,4 +30,7 @@ export const migrations: (new () => MigrationInterface)[] = [
   CreateDefenseRecords1730000009000,
   CreateAssignmentMaterials1730000010000,
   AddUserLastAccess1730000011000,
+  UsersPreregistration1730000012000,
+  CreateAuditLog1730000013000,
+  UserMustChangePassword1730000014000,
 ];

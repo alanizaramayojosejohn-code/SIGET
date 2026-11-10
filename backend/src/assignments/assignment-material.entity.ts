@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import type { MaterialKind } from './assignment.constants.js';
 import { Assignment } from './assignment.entity.js';
@@ -11,7 +11,7 @@ export class AssignmentMaterial extends BaseEntity {
 
   @ManyToOne(() => Assignment, (a) => a.materials, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'assignment_id' })
-  assignment: Assignment;
+  assignment: Relation<Assignment>;
 
   @Column({ type: 'varchar', length: 255 })
   originalName: string;

@@ -214,8 +214,9 @@ export class EvaluationsService {
 
   async removeObservation(user: User, thesisId: string, observationId: string) {
     await this.withDraft(user, thesisId, async (tx, evaluation) => {
-      const result = await tx.delete(EvaluationObservation, { id: observationId, evaluationId: evaluation.id });
-      if (!result.affected) throw new NotFoundException('Observación no encontrada');
+      const observation = await tx.findOneBy(EvaluationObservation, { id: observationId, evaluationId: evaluation.id });
+      if (!observation) throw new NotFoundException('Observación no encontrada');
+      await tx.remove(observation);
     });
     return this.mine(user, thesisId);
   }

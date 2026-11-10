@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { api, apiErrorMessage, listarTodo } from '@/lib/api'
+import { backendEnabled } from '@/lib/config'
+import { asesorDe, avanceDe, type AsesorCargaApi, type TesisApiCompleta } from '@/lib/tesis-api'
 import {
   UiAlert,
   UiBadge,
@@ -42,20 +45,29 @@ function inDays(days: number, hour = 12, minute = 0): string {
 // ── Carga de asesores ──────────────────────────────────────
 
 interface Advisor {
+  id: string
   name: string
   area: string
   load: number
   capacity: number
 }
 
-const advisors = ref<Advisor[]>([
+const seedAdvisors: Omit<Advisor, 'id'>[] = [
   { name: 'Dr. Raúl Ticona Flores', area: 'Redes e infraestructura', load: 8, capacity: 8 },
   { name: 'Dr. Edwin Quispe Mamani', area: 'Ingeniería de software', load: 7, capacity: 8 },
   { name: 'Dr. Hernán Cáceres Loayza', area: 'Sistemas inteligentes', load: 6, capacity: 8 },
   { name: 'Mg. Carla Meneses Villar', area: 'Ciencia de datos', load: 5, capacity: 8 },
   { name: 'Mg. Sofía Ninaja Apaza', area: 'Gestión de TI', load: 4, capacity: 8 },
   { name: 'Mg. Lucía Paredes Rojas', area: 'Ciberseguridad', load: 3, capacity: 8 },
-])
+]
+
+// En modo demostración el nombre hace de identificador.
+const advisors = ref<Advisor[]>(backendEnabled ? [] : seedAdvisors.map((a) => ({ ...a, id: a.name })))
+/** Docentes y jurados activos entre los que se elige el jurado. */
+const jurors = ref<{ id: string; name: string }[]>(
+  backendEnabled ? [] : advisors.value.map((a) => ({ id: a.id, name: a.name })),
+)
+const capacity = ref(8)
 
 const withoutQuota = computed(() => advisors.value.filter((a) => a.load >= a.capacity).length)
 
@@ -71,7 +83,7 @@ interface PendingAdvisor {
   registeredAt: string
 }
 
-const pendingAdvisors = ref<PendingAdvisor[]>([
+const seedPendingAdvisors: PendingAdvisor[] = [
   {
     id: 'pa-0203',
     code: 'EXP-2026-0203',
@@ -108,7 +120,8 @@ const pendingAdvisors = ref<PendingAdvisor[]>([
     line: 'Ciencia de datos',
     registeredAt: inDays(0, 8, 30),
   },
-])
+]
+const pendingAdvisors = ref<PendingAdvisor[]>(backendEnabled ? [] : seedPendingAdvisors)
 
 // ── Bandeja: expedientes sin jurado ──────────────────────────
 
@@ -118,17 +131,20 @@ interface PendingJury {
   title: string
   student: string
   advisor: string
+  /** Quien asesora la tesis no puede ser parte de su jurado. */
+  advisorId: string
   progress: number
   since: string
 }
 
-const pendingJury = ref<PendingJury[]>([
+const seedPendingJury: PendingJury[] = [
   {
     id: 'pj-0185',
     code: 'EXP-2026-0185',
     title: 'Pipeline de integración continua con contenedores para laboratorios de desarrollo',
     student: 'Fiorella Núñez Tapia',
     advisor: 'Dr. Edwin Quispe Mamani',
+    advisorId: 'Dr. Edwin Quispe Mamani',
     progress: 94,
     since: inDays(-3, 12),
   },
@@ -138,6 +154,7 @@ const pendingJury = ref<PendingJury[]>([
     title: 'Modelo predictivo de deserción universitaria mediante aprendizaje supervisado',
     student: 'Diego Mamani Peralta',
     advisor: 'Mg. Carla Meneses Villar',
+    advisorId: 'Mg. Carla Meneses Villar',
     progress: 88,
     since: inDays(-1, 11, 5),
   },
@@ -147,10 +164,73 @@ const pendingJury = ref<PendingJury[]>([
     title: 'Automatización del proceso de constancias académicas mediante RPA y firma electrónica',
     student: 'Camila Abarca Ruelas',
     advisor: 'Mg. Sofía Ninaja Apaza',
+    advisorId: 'Mg. Sofía Ninaja Apaza',
     progress: 90,
     since: inDays(0, 9, 10),
   },
-])
+]
+const pendingJury = ref<PendingJury[]>(backendEnabled ? [] : seedPendingJury)
+
+// ── Carga desde la API ─────────────────────────────────────
+
+const loading = ref(backendEnabled)
+const loadError = ref('')
+
+const CERRADAS = ['aprobada', 'desaprobada', 'archivada']
+
+async function loadAll() {
+  if (!backendEnabled) return
+  loading.value = true
+  loadError.value = ''
+  try {
+    const [load, sinAsesor, sinJurado, users] = await Promise.all([
+      api.get<{ capacity: number; data: AsesorCargaApi[] }>('/advisors/load').then((r) => r.data),
+      listarTodo<TesisApiCompleta>('/theses', { withoutAdvisor: true }),
+      listarTodo<TesisApiCompleta>('/theses', { withoutJury: true, status: 'en_revision' }),
+      api
+        .get<{ id: string; name: string; active: boolean }[]>('/users', { params: { role: 'docente,jurado' } })
+        .then((r) => r.data),
+    ])
+    capacity.value = load.capacity
+    advisors.value = load.data.map((a) => ({
+      id: a.id,
+      name: a.name,
+      area: a.area ?? '—',
+      load: a.load,
+      capacity: a.capacity,
+    }))
+    jurors.value = users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }))
+    pendingAdvisors.value = sinAsesor
+      .filter((t) => !CERRADAS.includes(t.status))
+      .map((t) => ({
+        id: t.id,
+        code: t.code,
+        title: t.title,
+        student: t.student.name,
+        studentCode: t.student.studentCode ?? '—',
+        line: t.line,
+        registeredAt: t.createdAt,
+      }))
+    pendingJury.value = sinJurado.map((t) => ({
+      id: t.id,
+      code: t.code,
+      title: t.title,
+      student: t.student.name,
+      advisor: asesorDe(t)?.name ?? 'Sin asesor',
+      advisorId: asesorDe(t)?.id ?? '',
+      progress: avanceDe(t.status),
+      since: t.updatedAt,
+    }))
+  } catch (error) {
+    loadError.value = apiErrorMessage(error, 'No se pudieron cargar las designaciones.')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadAll)
+
+const actor = computed(() => auth.user?.name ?? 'Coordinación')
 
 // ── Alcance ────────────────────────────────────────────────
 
@@ -182,7 +262,7 @@ const stats = computed(() => [
     value: withoutQuota.value,
     icon: 'user-check' as IconName,
     tone: withoutQuota.value ? 'danger' as const : 'neutral' as const,
-    hint: 'Tope de 8 tesis por docente',
+    hint: `Tope de ${capacity.value} tesis por docente`,
   },
   {
     label: 'Designaciones de hoy',
@@ -194,7 +274,7 @@ const stats = computed(() => [
 
 // ── Historial ──────────────────────────────────────────────
 
-const history = ref<TimelineItem[]>([
+const seedHistory: TimelineItem[] = [
   {
     id: 'h1',
     title: 'Jurado designado · EXP-2026-0176',
@@ -215,7 +295,8 @@ const history = ref<TimelineItem[]>([
     icon: 'user-check',
     tone: 'accent',
   },
-])
+]
+const history = ref<TimelineItem[]>(backendEnabled ? [] : seedHistory)
 
 // ── Modal: asignar asesor ────────────────────────────────────
 
@@ -225,13 +306,13 @@ const selectedAdvisor = ref<string | number | null>(null)
 
 const advisorOptions = computed<SelectOption[]>(() =>
   advisors.value.map((a) => ({
-    value: a.name,
+    value: a.id,
     label: `${a.name} · ${a.load}/${a.capacity}${a.load >= a.capacity ? ' (sin cupo)' : ''}`,
   })),
 )
 
 const selectedAdvisorFull = computed(() => {
-  const found = advisors.value.find((a) => a.name === selectedAdvisor.value)
+  const found = advisors.value.find((a) => a.id === selectedAdvisor.value)
   return found ? found.load >= found.capacity : false
 })
 
@@ -251,11 +332,25 @@ function openAdvisorModal(row: PendingAdvisor) {
   advisorModalOpen.value = true
 }
 
-function confirmAdvisor() {
-  if (!advisorTarget.value || !selectedAdvisor.value) return
+const saving = ref(false)
+
+async function confirmAdvisor() {
+  if (!advisorTarget.value || !selectedAdvisor.value || saving.value) return
   const target = advisorTarget.value
-  const advisor = advisors.value.find((a) => a.name === selectedAdvisor.value)
+  const advisor = advisors.value.find((a) => a.id === selectedAdvisor.value)
   if (!advisor) return
+
+  if (backendEnabled) {
+    saving.value = true
+    try {
+      await api.put(`/theses/${target.id}/tutors/${advisor.id}`, { role: 'asesor' })
+    } catch (error) {
+      toast.error('No se pudo asignar el asesor', { description: apiErrorMessage(error), icon: 'x-circle' })
+      return
+    } finally {
+      saving.value = false
+    }
+  }
 
   advisor.load += 1
   pendingAdvisors.value = pendingAdvisors.value.filter((row) => row.id !== target.id)
@@ -266,7 +361,7 @@ function confirmAdvisor() {
       title: `Asesor asignado · ${target.code}`,
       description: `${advisor.name} queda a cargo de «${target.title}».`,
       date: new Date().toISOString(),
-      actor: 'Mg. José Alaniz Ramayo',
+      actor: actor.value,
       actorRole: 'Coordinación',
       icon: 'user-check',
       tone: 'accent',
@@ -288,10 +383,12 @@ const secretary = ref<string | number | null>(null)
 const vocal = ref<string | number | null>(null)
 
 const juryOptions = computed<SelectOption[]>(() =>
-  advisors.value
-    .filter((a) => a.name !== juryTarget.value?.advisor)
-    .map((a) => ({ value: a.name, label: a.name })),
+  jurors.value
+    .filter((a) => a.id !== juryTarget.value?.advisorId)
+    .map((a) => ({ value: a.id, label: a.name })),
 )
+
+const jurorName = (id: string | number | null) => jurors.value.find((j) => j.id === id)?.name ?? String(id)
 
 const juryTargetDetails = computed<DescriptionItem[]>(() => {
   if (!juryTarget.value) return []
@@ -320,9 +417,25 @@ function openJuryModal(row: PendingJury) {
   juryModalOpen.value = true
 }
 
-function confirmJury() {
-  if (!juryTarget.value || !juryComplete.value || hasDuplicateJury.value) return
+async function confirmJury() {
+  if (!juryTarget.value || !juryComplete.value || hasDuplicateJury.value || saving.value) return
   const target = juryTarget.value
+
+  if (backendEnabled) {
+    saving.value = true
+    try {
+      await api.put(`/theses/${target.id}/jury`, {
+        presidentId: president.value,
+        secretaryId: secretary.value,
+        vocalId: vocal.value,
+      })
+    } catch (error) {
+      toast.error('No se pudo designar el jurado', { description: apiErrorMessage(error), icon: 'x-circle' })
+      return
+    } finally {
+      saving.value = false
+    }
+  }
 
   pendingJury.value = pendingJury.value.filter((row) => row.id !== target.id)
 
@@ -330,9 +443,9 @@ function confirmJury() {
     {
       id: `h-${target.id}`,
       title: `Jurado designado · ${target.code}`,
-      description: `${president.value} (presidente), ${secretary.value} (secretario), ${vocal.value} (vocal).`,
+      description: `${jurorName(president.value)} (presidente), ${jurorName(secretary.value)} (secretario), ${jurorName(vocal.value)} (vocal).`,
       date: new Date().toISOString(),
-      actor: 'Mg. José Alaniz Ramayo',
+      actor: actor.value,
       actorRole: 'Coordinación',
       icon: 'scale',
       tone: 'primary',
@@ -382,6 +495,10 @@ const crumbs = computed<Crumb[]>(() => [
       </template>
     </UiPageHeader>
 
+    <UiAlert v-if="loadError" tone="danger" title="No se pudo cargar">
+      {{ loadError }}
+    </UiAlert>
+
     <!-- ── Indicadores ──────────────────────────────────── -->
     <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <UiStatCard
@@ -410,6 +527,7 @@ const crumbs = computed<Crumb[]>(() => [
       <UiTable
         :columns="advisorColumns"
         :rows="pendingAdvisors"
+        :loading="loading"
         fixed
         min-width="54rem"
         class="rounded-none! border-x-0! border-b-0! shadow-none!"
@@ -458,6 +576,7 @@ const crumbs = computed<Crumb[]>(() => [
       <UiTable
         :columns="juryColumns"
         :rows="pendingJury"
+        :loading="loading"
         fixed
         min-width="60rem"
         class="rounded-none! border-x-0! border-b-0! shadow-none!"
@@ -523,13 +642,13 @@ const crumbs = computed<Crumb[]>(() => [
         />
 
         <UiAlert v-if="selectedAdvisorFull" tone="warning" icon="alert-triangle" title="Docente sin cupo disponible">
-          Ya tiene 8 tesis a cargo. Puedes continuar si es una excepción autorizada.
+          Ya tiene {{ capacity }} tesis a cargo. Puedes continuar si es una excepción autorizada.
         </UiAlert>
       </div>
 
       <template #footer>
         <UiButton variant="ghost" @click="advisorModalOpen = false">Cancelar</UiButton>
-        <UiButton icon="check" :disabled="!selectedAdvisor" @click="confirmAdvisor">
+        <UiButton icon="check" :loading="saving" :disabled="!selectedAdvisor" @click="confirmAdvisor">
           Confirmar asignación
         </UiButton>
       </template>
@@ -561,6 +680,7 @@ const crumbs = computed<Crumb[]>(() => [
         <UiButton variant="ghost" @click="juryModalOpen = false">Cancelar</UiButton>
         <UiButton
           icon="check"
+          :loading="saving"
           :disabled="!juryComplete || hasDuplicateJury"
           @click="confirmJury"
         >

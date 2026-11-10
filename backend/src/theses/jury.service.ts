@@ -58,7 +58,7 @@ export class JuryService {
         throw new ConflictException('El jurado solo se designa cuando el informe está en revisión');
       }
 
-      await tx.delete(JuryMember, { thesisId });
+      await tx.remove(await tx.findBy(JuryMember, { thesisId }));
       for (const [role, jurorId] of members) {
         await tx.save(tx.create(JuryMember, { thesisId, jurorId, role }));
       }
@@ -79,7 +79,7 @@ export class JuryService {
         throw new ConflictException('La tesis ya avanzó de etapa: no se puede quitar el jurado');
       }
 
-      await tx.delete(JuryMember, { thesisId });
+      await tx.remove(await tx.findBy(JuryMember, { thesisId }));
       thesis.status = 'en_revision';
       await tx.save(thesis);
     });

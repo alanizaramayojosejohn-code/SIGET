@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, Unique, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { User } from '../users/user.entity.js';
 import { Task } from './task.entity.js';
@@ -12,7 +12,7 @@ export class Submission extends BaseEntity {
 
   @ManyToOne(() => Task, (t) => t.submissions, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'task_id' })
-  task: Task;
+  task: Relation<Task>;
 
   /** 1, 2, 3… dentro de la misma tarea. */
   @Column({ type: 'int' })
@@ -43,5 +43,5 @@ export class Submission extends BaseEntity {
 
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'submitted_by' })
-  submitter: User;
+  submitter: Relation<User>;
 }

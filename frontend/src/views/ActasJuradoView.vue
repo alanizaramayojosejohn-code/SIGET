@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { JURADO_NOMBRE, useJuradoStore, type Sustentacion } from '@/stores/jurado'
+import { useJuradoStore, type Sustentacion } from '@/stores/jurado'
+import { apiErrorMessage } from '@/lib/api'
 import {
   UiAvatar,
   UiBadge,
@@ -20,9 +21,13 @@ function onNota(s: Sustentacion, raw: string | number | null) {
   store.ponerNotaActa(s.id, texto === '' || Number.isNaN(Number(texto)) ? null : Number(texto))
 }
 
-function cerrar(s: Sustentacion) {
-  store.cerrarActa(s.id)
-  toast.success('Acta cerrada', { description: store.tesisPorId(s.tesisId)?.estudiante, icon: 'award' })
+async function cerrar(s: Sustentacion) {
+  try {
+    await store.cerrarActa(s.id)
+    toast.success('Acta cerrada', { description: store.tesisPorId(s.tesisId)?.estudiante, icon: 'award' })
+  } catch (error) {
+    toast.error('No se pudo cerrar el acta', { description: apiErrorMessage(error), icon: 'x-circle' })
+  }
 }
 
 function resultado(nota: number) {
@@ -58,7 +63,7 @@ function resultado(nota: number) {
           <ul class="mt-4 flex flex-col gap-2">
             <li class="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary-soft/40 p-2.5">
               <span class="flex min-w-0 items-center gap-2.5">
-                <UiAvatar :name="JURADO_NOMBRE" size="xs" />
+                <UiAvatar :name="store.yoNombre" size="xs" />
                 <span class="truncate text-[12.5px] font-medium text-text">Tu nota</span>
               </span>
               <UiInput

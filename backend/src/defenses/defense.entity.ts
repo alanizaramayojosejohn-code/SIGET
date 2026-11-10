@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { Thesis } from '../theses/thesis.entity.js';
 import { User } from '../users/user.entity.js';
@@ -20,7 +20,7 @@ export class Defense extends BaseEntity {
 
   @OneToOne(() => Thesis, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'thesis_id' })
-  thesis: Thesis;
+  thesis: Relation<Thesis>;
 
   @Column({ type: 'timestamptz' })
   startsAt: Date;
@@ -67,5 +67,5 @@ export class Defense extends BaseEntity {
 
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'scheduled_by' })
-  scheduler: User;
+  scheduler: Relation<User>;
 }
