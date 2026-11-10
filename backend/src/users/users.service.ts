@@ -1,7 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
+import type { CreateUserDto } from './dto/create-user.dto.js';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
 import { User } from './user.entity.js';
 import type { UserRole } from './user-role.js';
@@ -32,6 +33,42 @@ export class UsersService {
     return user;
   }
 
+  /**
+   * Pre-registra a un usuario (administrador): queda con su rol y datos, sin cuenta de Firebase todavía.
+   * En su primer ingreso con ese correo institucional, `findOrProvision` enlaza su cuenta.
+   */
+  async create(dto: CreateUserDto) {
+    const domain = this.config.get<string>('INSTITUTIONAL_EMAIL_DOMAIN')!;
+    if (!dto.email.endsWith(`@${domain}`)) {
+      throw new BadRequestException(`Solo se permite el correo institucional (@${domain})`);
+    }
+    if (await this.users.existsBy({ email: dto.email })) {
+      throw new ConflictException('Ya existe un usuario con ese correo');
+    }
+    if (dto.studentCode && (await this.users.existsBy({ studentCode: dto.studentCode }))) {
+      throw new ConflictException('Ese código universitario ya está asignado a otro usuario');
+    }
+
+    try {
+      return await this.users.save(
+        this.users.create({
+          firebaseUid: null,
+          email: dto.email,
+          name: dto.name,
+          role: dto.role,
+          studentCode: dto.studentCode ?? null,
+          area: dto.area?.trim() || null,
+          lastAccessAt: null,
+        }),
+      );
+    } catch (error) {
+      if ((error as { code?: string }).code === POSTGRES_UNIQUE_VIOLATION) {
+        throw new ConflictException('Ya existe un usuario con ese correo o código universitario');
+      }
+      throw error;
+    }
+  }
+
   async update(id: string, dto: UpdateUserDto) {
     const user = await this.findOne(id);
     Object.assign(user, dto);
@@ -43,6 +80,12 @@ export class UsersService {
       }
       throw error;
     }
+  }
+
+  /** La persona ya eligió su propia contraseña: se levanta la restricción de la provisional. */
+  async markPasswordChanged(user: User): Promise<void> {
+    user.mustChangePassword = false;
+    await this.users.update({ id: user.id }, { mustChangePassword: false });
   }
 
   /** Registra el acceso del usuario; escribe como máximo una vez cada `ACCESS_REFRESH_MS`. */
@@ -61,6 +104,17 @@ export class UsersService {
   async findOrProvision({ uid, email, name }: Identity): Promise<User> {
     const existing = await this.users.findOneBy({ firebaseUid: uid });
     if (existing) return existing;
+
+    // Pre-registrado por el administrador: este es su primer ingreso, se enlaza la cuenta de Firebase.
+    const preregistered = await this.users.findOneBy({ email });
+    if (preregistered && preregistered.firebaseUid === null) {
+      const linked = await this.users.update({ id: preregistered.id, firebaseUid: IsNull() }, { firebaseUid: uid });
+      if (linked.affected) return { ...preregistered, firebaseUid: uid } as User;
+      // Otra petición simultánea lo enlazó primero.
+      const winner = await this.users.findOneBy({ firebaseUid: uid });
+      if (winner) return winner;
+      throw new ConflictException('Ya existe una cuenta con este correo');
+    }
 
     const bootstrap = this.config.get<string>('BOOTSTRAP_ADMIN_EMAIL');
     const user = this.users.create({

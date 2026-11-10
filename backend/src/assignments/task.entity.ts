@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany, Unique } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, Unique, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { Observation } from '../reviews/observation.entity.js';
 import { Review } from '../reviews/review.entity.js';
@@ -16,14 +16,14 @@ export class Task extends BaseEntity {
 
   @ManyToOne(() => Assignment, (a) => a.tasks, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'assignment_id' })
-  assignment: Assignment;
+  assignment: Relation<Assignment>;
 
   @Column({ name: 'thesis_id', type: 'uuid' })
   thesisId: string;
 
   @ManyToOne(() => Thesis, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'thesis_id' })
-  thesis: Thesis;
+  thesis: Relation<Thesis>;
 
   @Column({ type: 'enum', enum: TASK_STATUSES, enumName: 'task_status', default: 'pendiente' })
   status: TaskStatus;

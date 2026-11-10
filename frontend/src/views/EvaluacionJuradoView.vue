@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { apiErrorMessage } from '@/lib/api'
+import { backendEnabled } from '@/lib/config'
 import { criterios, dictamenMeta, useJuradoStore, type Dictamen } from '@/stores/jurado'
 import {
   UiAlert,
@@ -26,7 +28,7 @@ const toast = useToast()
 
 const tesis = computed(() => store.tesisPorId(String(route.params.id)))
 const ev = computed(() => (tesis.value ? store.evaluaciones[tesis.value.id] : undefined))
-const cerrada = computed(() => Boolean(ev.value?.dictamen))
+const cerrada = computed(() => Boolean(ev.value?.dictamen) || ev.value?.editable === false)
 const nota = computed(() => (tesis.value ? store.notaDe(tesis.value.id) : null))
 const completa = computed(() => (tesis.value ? store.evaluacionCompleta(tesis.value.id) : false))
 
@@ -45,10 +47,23 @@ function onNota(criterioId: string, raw: string | number | null) {
 
 const nuevaObs = ref('')
 
-function agregar() {
+async function agregar() {
   if (!tesis.value || !nuevaObs.value.trim()) return
-  store.agregarObservacion(tesis.value.id, nuevaObs.value)
-  nuevaObs.value = ''
+  try {
+    await store.agregarObservacion(tesis.value.id, nuevaObs.value)
+    nuevaObs.value = ''
+  } catch (error) {
+    toast.error('No se pudo agregar', { description: apiErrorMessage(error), icon: 'x-circle' })
+  }
+}
+
+async function quitar(id: string) {
+  if (!tesis.value) return
+  try {
+    await store.quitarObservacion(tesis.value.id, id)
+  } catch (error) {
+    toast.error('No se pudo quitar', { description: apiErrorMessage(error), icon: 'x-circle' })
+  }
 }
 
 // ── Dictamen ─────────────────────────────────────────────────
@@ -66,14 +81,37 @@ const aprobadoConNotaBaja = computed(
 )
 const puedeEmitir = computed(() => completa.value && dictamen.value && !aprobadoConNotaBaja.value)
 
-function emitir() {
-  if (!tesis.value || !dictamen.value || !puedeEmitir.value) return
-  store.dictaminar(tesis.value.id, dictamen.value)
-  toast.success('Dictamen emitido', { description: dictamenMeta[dictamen.value].label, icon: 'check-circle' })
+const emitiendo = ref(false)
+
+async function emitir() {
+  if (!tesis.value || !dictamen.value || !puedeEmitir.value || emitiendo.value) return
+  emitiendo.value = true
+  try {
+    await store.dictaminar(tesis.value.id, dictamen.value)
+    toast.success('Dictamen emitido', { description: dictamenMeta[dictamen.value].label, icon: 'check-circle' })
+  } catch (error) {
+    toast.error('No se pudo emitir el dictamen', { description: apiErrorMessage(error), icon: 'x-circle' })
+  } finally {
+    emitiendo.value = false
+  }
 }
 
-function descargar() {
-  toast.info('Descarga', { description: 'Se habilitará al conectar el backend.', icon: 'info' })
+async function descargar() {
+  if (!backendEnabled || !tesis.value) {
+    toast.info('Descarga no disponible', { description: 'En la demo este archivo es solo de ejemplo.', icon: 'info' })
+    return
+  }
+  try {
+    const blob = await store.descargarInforme(tesis.value.id)
+    const url = URL.createObjectURL(blob)
+    const enlace = document.createElement('a')
+    enlace.href = url
+    enlace.download = tesis.value.informe.archivo
+    enlace.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  } catch (error) {
+    toast.error('No se pudo descargar', { description: apiErrorMessage(error), icon: 'x-circle' })
+  }
 }
 </script>
 
@@ -97,6 +135,10 @@ function descargar() {
         <UiBadge tone="outline" icon="user-check">Asesor: {{ tesis.asesor }}</UiBadge>
       </template>
     </UiPageHeader>
+
+    <UiAlert v-if="!ev.dictamen && ev.editable === false" tone="info" icon="info" title="No se puede evaluar todavía">
+      La tesis aún no está en evaluación del jurado o el estudiante no subió el informe final.
+    </UiAlert>
 
     <UiCard title="Informe" icon="file-text">
       <div class="flex items-center gap-3">
@@ -159,7 +201,7 @@ function descargar() {
           <p class="text-[13px] leading-relaxed text-text">{{ o.detalle }}</p>
           <div class="mt-2 flex items-center justify-between">
             <span class="text-[11.5px] text-text-subtle">{{ formatRelative(o.at) }}</span>
-            <UiButton v-if="!cerrada" variant="danger-soft" size="xs" icon="trash" @click="store.quitarObservacion(tesis.id, o.id)">
+            <UiButton v-if="!cerrada" variant="danger-soft" size="xs" icon="trash" @click="quitar(o.id)">
               Quitar
             </UiButton>
           </div>
@@ -180,7 +222,7 @@ function descargar() {
       <UiRadioGroup v-model="dictamen" :options="opciones" :class="!completa || aprobadoConNotaBaja ? 'mt-4' : ''" />
 
       <template #footer>
-        <UiButton icon="check" :disabled="!puedeEmitir" class="max-sm:w-full" @click="emitir">Emitir dictamen</UiButton>
+        <UiButton icon="check" :loading="emitiendo" :disabled="!puedeEmitir" class="max-sm:w-full" @click="emitir">Emitir dictamen</UiButton>
       </template>
     </UiCard>
   </div>

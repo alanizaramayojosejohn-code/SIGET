@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { Thesis } from '../theses/thesis.entity.js';
 import { User } from '../users/user.entity.js';
@@ -30,12 +30,12 @@ export class CalendarEvent extends BaseEntity {
 
   @ManyToOne(() => Thesis, { onDelete: 'CASCADE', nullable: true })
   @JoinColumn({ name: 'thesis_id' })
-  thesis: Thesis | null;
+  thesis: Relation<Thesis> | null;
 
   @Column({ name: 'created_by', type: 'uuid' })
   createdBy: string;
 
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'created_by' })
-  creator: User;
+  creator: Relation<User>;
 }

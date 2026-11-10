@@ -98,6 +98,18 @@ describe('Autenticación y usuarios (e2e)', () => {
       expect(after.body.role).toBe('docente');
     });
 
+    it('el administrador corrige el nombre de un usuario', async () => {
+      const me = await http().get('/api/auth/me').set(bearer(diego));
+      await http().get('/api/auth/me').set(bearer(admin));
+      const res = await http()
+        .patch(`/api/users/${me.body.id}`)
+        .set(bearer(admin))
+        .send({ name: '  Diego Mamani Peralta  ' })
+        .expect(200);
+      expect(res.body.name).toBe('Diego Mamani Peralta');
+      await http().patch(`/api/users/${me.body.id}`).set(bearer(admin)).send({ name: 'x' }).expect(400);
+    });
+
     it('valida los datos de entrada', async () => {
       const me = await http().get('/api/auth/me').set(bearer(diego));
       await http().get('/api/auth/me').set(bearer(admin));
@@ -115,6 +127,41 @@ describe('Autenticación y usuarios (e2e)', () => {
 
       const never = await http().get('/api/users').set(bearer(admin)).expect(200);
       expect(never.body.every((u: { lastAccessAt: string | null }) => u.lastAccessAt !== null)).toBe(true);
+    });
+
+    it('el administrador pre-registra a un usuario y este entra con su rol al primer ingreso', async () => {
+      await http().get('/api/auth/me').set(bearer(admin));
+      const created = await http()
+        .post('/api/users')
+        .set(bearer(admin))
+        .send({ email: 'Carla.Meneses@sistemas.edu.bo', name: 'Mg. Carla Meneses', role: 'docente', area: 'Ciencia de datos' })
+        .expect(201);
+      expect(created.body).toMatchObject({ email: 'carla.meneses@sistemas.edu.bo', role: 'docente', firebaseUid: null });
+
+      const me = await http()
+        .get('/api/auth/me')
+        .set(bearer(token('c1', 'carla.meneses@sistemas.edu.bo', true, 'Carla')))
+        .expect(200);
+      expect(me.body).toMatchObject({ id: created.body.id, role: 'docente', name: 'Mg. Carla Meneses' });
+      expect(await db.query('SELECT count(*)::int AS n FROM "users"')).toEqual([{ n: 2 }]);
+    });
+
+    it('al pre-registrar valida permisos, dominio y duplicados', async () => {
+      await http().get('/api/auth/me').set(bearer(admin));
+      await http().get('/api/auth/me').set(bearer(diego));
+      const body = { email: 'nuevo@sistemas.edu.bo', name: 'Nuevo Usuario', role: 'universitario', studentCode: '2020-12345' };
+
+      await http().post('/api/users').set(bearer(diego)).send(body).expect(403);
+      await http().post('/api/users').set(bearer(admin)).send({ ...body, email: 'nuevo@gmail.com' }).expect(400);
+      await http().post('/api/users').set(bearer(admin)).send({ ...body, role: 'rey' }).expect(400);
+      await http().post('/api/users').set(bearer(admin)).send(body).expect(201);
+      await http().post('/api/users').set(bearer(admin)).send(body).expect(409);
+      await http()
+        .post('/api/users')
+        .set(bearer(admin))
+        .send({ ...body, email: 'otro@sistemas.edu.bo' })
+        .expect(409);
+      await http().post('/api/users').set(bearer(admin)).send({ ...body, email: 'diego@sistemas.edu.bo' }).expect(409);
     });
 
     it('un usuario desactivado pierde el acceso', async () => {

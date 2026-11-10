@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, Unique, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { User } from '../users/user.entity.js';
 import { JURY_ROLES, type JuryRole } from './thesis.constants.js';
@@ -14,14 +14,14 @@ export class JuryMember extends BaseEntity {
 
   @ManyToOne(() => Thesis, (t) => t.jury, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'thesis_id' })
-  thesis: Thesis;
+  thesis: Relation<Thesis>;
 
   @Column({ name: 'juror_id', type: 'uuid' })
   jurorId: string;
 
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'juror_id' })
-  juror: User;
+  juror: Relation<User>;
 
   @Column({ type: 'enum', enum: JURY_ROLES, enumName: 'jury_role' })
   role: JuryRole;

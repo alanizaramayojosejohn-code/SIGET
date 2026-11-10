@@ -1,7 +1,10 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { api, apiErrorMessage, listarTodo } from '@/lib/api'
+import { backendEnabled } from '@/lib/config'
+import { asesorDe, type TesisApiCompleta } from '@/lib/tesis-api'
 import { useEstudianteStore } from '@/stores/estudiante'
-import type { BadgeTone, IconName } from '@/ui'
+import { useToast, type BadgeTone, type IconName } from '@/ui'
 
 /** Jurado de las cuentas simuladas: Dr. Raúl Ticona Flores. */
 export const JURADO_NOMBRE = 'Dr. Raúl Ticona Flores'
@@ -25,6 +28,8 @@ export interface TesisAsignada {
   estudiante: string
   asesor: string
   informe: { archivo: string; version: number; at: string }
+  /** Id del informe en la API (para descargarlo); null en el modo demostración o sin informe. */
+  informeId?: string | null
 }
 
 export interface ObservacionJurado {
@@ -38,6 +43,39 @@ export interface Evaluacion {
   notas: Record<string, number | null>
   observaciones: ObservacionJurado[]
   dictamen: Dictamen | null
+  /** false cuando ya no se puede modificar (sin informe, fuera de la etapa de jurado o ya dictaminada). */
+  editable?: boolean
+}
+
+/** Mi evaluación tal como la devuelve `GET /theses/:id/evaluation` y las acciones sobre ella. */
+interface EvaluacionApi {
+  report: { id: string; version: number; originalName: string } | null
+  editable: boolean
+  scores: Record<string, number>
+  verdict: Dictamen | null
+  observations: { id: string; detail: string; createdAt: string }[]
+}
+
+/** Elemento de `GET /evaluations/mine`. */
+interface MiTesisApi {
+  thesis: { id: string; code: string; title: string; student: { name: string } }
+  report: { id: string; version: number; originalName: string } | null
+}
+
+/** Sustentación tal como la devuelve `GET /defenses`. */
+interface SustentacionApi {
+  id: string
+  startsAt: string
+  mode: 'presencial' | 'virtual'
+  place: string
+  status: 'programada' | 'realizada'
+  thesis: { id: string }
+  jury: { id: string; name: string; role: string }[]
+  acta: {
+    closed: boolean
+    myScore?: number | null
+    scores?: { jurorId: string; name: string; score: number | null }[]
+  }
 }
 
 export interface Sustentacion {
@@ -52,6 +90,8 @@ export interface Sustentacion {
   /** Nota que cada miembro puso en el acta; `yo` es la mía. */
   acta: { yo: number | null; otros: Record<string, number> }
   cerrada: boolean
+  /** Soy el presidente del jurado: puedo dar la sustentación por realizada. */
+  presidente?: boolean
 }
 
 export const criterios: Criterio[] = [
@@ -83,6 +123,13 @@ function inDays(days: number, hour = 12, minute = 0): string {
 
 export const useJuradoStore = defineStore('jurado', () => {
   const est = useEstudianteStore()
+  const toast = useToast()
+
+  /** Nombre del jurado con sesión (en el modo demostración, el de la cuenta simulada). */
+  const yoNombre = ref(JURADO_NOMBRE)
+  const yoId = ref('')
+  const cargando = ref(false)
+  const errorCarga = ref('')
 
   const tesis = ref<TesisAsignada[]>([
     {
@@ -171,6 +218,131 @@ export const useJuradoStore = defineStore('jurado', () => {
     },
   ])
 
+  // Con backend no se muestra nada simulado: todo se carga de la API al iniciar sesión.
+  if (backendEnabled) {
+    tesis.value = []
+    evaluaciones.value = {}
+    sustentaciones.value = []
+  }
+
+  // ── Carga desde la API ───────────────────────────────────────
+
+  const aEvaluacion = (e: EvaluacionApi): Evaluacion => ({
+    notas: Object.fromEntries(criterios.map((c) => [c.id, e.scores[c.id] ?? null])),
+    observaciones: e.observations.map((o) => ({ id: o.id, detalle: o.detail, at: o.createdAt })),
+    dictamen: e.verdict,
+    editable: e.editable,
+  })
+
+  function aSustentacion(d: SustentacionApi): Sustentacion {
+    const otros = (d.acta.scores ?? []).filter((x) => x.jurorId !== yoId.value && x.score !== null)
+    return {
+      id: d.id,
+      tesisId: d.thesis.id,
+      at: d.startsAt,
+      lugar: d.place,
+      modo: d.mode,
+      colegas: d.jury.filter((j) => j.id !== yoId.value).map((j) => j.name),
+      estado: d.status,
+      acta: {
+        yo: d.acta.myScore ?? null,
+        otros: Object.fromEntries(otros.map((x) => [x.name, x.score as number])),
+      },
+      cerrada: d.acta.closed,
+      presidente: d.jury.some((j) => j.id === yoId.value && j.role === 'presidente'),
+    }
+  }
+
+  /** Mis tesis como jurado, mis evaluaciones y mis sustentaciones. */
+  async function cargar(yo?: { id?: string; name: string }) {
+    if (!backendEnabled) return
+    if (yo) {
+      yoId.value = yo.id ?? ''
+      yoNombre.value = yo.name
+    }
+    cargando.value = true
+    errorCarga.value = ''
+    try {
+      const [mias, tesisApi, defensas] = await Promise.all([
+        api.get<MiTesisApi[]>('/evaluations/mine').then((r) => r.data),
+        listarTodo<TesisApiCompleta>('/theses'),
+        listarTodo<SustentacionApi>('/defenses'),
+      ])
+
+      const evals = await Promise.all(
+        mias.map((m) => api.get<EvaluacionApi>(`/theses/${m.thesis.id}/evaluation`).then((r) => r.data)),
+      )
+
+      tesis.value = mias.map((m) => {
+        const t = tesisApi.find((x) => x.id === m.thesis.id)
+        return {
+          id: m.thesis.id,
+          codigo: m.thesis.code,
+          titulo: m.thesis.title,
+          estudiante: m.thesis.student.name,
+          asesor: (t && asesorDe(t)?.name) ?? 'Sin asesor',
+          informe: {
+            archivo: m.report?.originalName ?? 'Sin informe',
+            version: m.report?.version ?? 0,
+            at: t?.report?.submittedAt ?? t?.updatedAt ?? new Date().toISOString(),
+          },
+          informeId: m.report?.id ?? null,
+        }
+      })
+      evaluaciones.value = Object.fromEntries(mias.map((m, i) => [m.thesis.id, aEvaluacion(evals[i])]))
+
+      const mios = new Set(mias.map((m) => m.thesis.id))
+      sustentaciones.value = defensas
+        .filter((d) => mios.has(d.thesis.id) && d.jury.some((j) => j.id === yoId.value))
+        .map(aSustentacion)
+    } catch (error) {
+      errorCarga.value = apiErrorMessage(error, 'No pudimos cargar tus tesis y sustentaciones.')
+    } finally {
+      cargando.value = false
+    }
+  }
+
+  /** Vacía lo cargado (al cerrar sesión, para que no lo vea la siguiente persona). */
+  function reiniciar() {
+    if (!backendEnabled) return
+    tesis.value = []
+    evaluaciones.value = {}
+    sustentaciones.value = []
+  }
+
+  /** Baja (con el token) la versión del informe que se evalúa. */
+  async function descargarInforme(tesisId: string): Promise<Blob> {
+    const informeId = tesis.value.find((t) => t.id === tesisId)?.informeId
+    const { data } = await api.get<Blob>(`/theses/${tesisId}/report/${informeId}/file`, { responseType: 'blob' })
+    return data
+  }
+
+  /** Guarda en la API pasados unos instantes sin cambios, para no enviar cada tecla. */
+  const pendientes = new Map<string, ReturnType<typeof setTimeout>>()
+  function guardarLuego(clave: string, guardar: () => Promise<unknown>) {
+    clearTimeout(pendientes.get(clave))
+    pendientes.set(
+      clave,
+      setTimeout(() => {
+        pendientes.delete(clave)
+        guardar().catch((error) =>
+          toast.error('No se pudo guardar la nota', { description: apiErrorMessage(error), icon: 'x-circle' }),
+        )
+      }, 600),
+    )
+  }
+
+  function cancelarPendientes(prefijo: string) {
+    for (const [clave, t] of pendientes) {
+      if (!clave.startsWith(prefijo)) continue
+      clearTimeout(t)
+      pendientes.delete(clave)
+    }
+  }
+
+  /** Redondea a pasos de 0,5, como exige la API. */
+  const aMedios = (n: number) => Math.round(n * 2) / 2
+
   // ── Lecturas derivadas ───────────────────────────────────────
 
   const tesisPorId = (id: string) => tesis.value.find((t) => t.id === id)
@@ -213,27 +385,63 @@ export const useJuradoStore = defineStore('jurado', () => {
 
   function ponerNota(tesisId: string, criterioId: string, valor: number | null) {
     const ev = evaluaciones.value[tesisId]
-    if (!ev || ev.dictamen) return
+    if (!ev || ev.dictamen || ev.editable === false) return
     ev.notas[criterioId] = valor === null ? null : Math.min(20, Math.max(0, valor))
+    const nota = ev.notas[criterioId]
+    if (backendEnabled && nota !== null) {
+      guardarLuego(`nota:${tesisId}:${criterioId}`, () =>
+        api.put(`/theses/${tesisId}/evaluation/scores`, { scores: { [criterioId]: aMedios(nota) } }),
+      )
+    }
   }
 
-  function agregarObservacion(tesisId: string, detalle: string) {
+  /** Refleja las observaciones que devolvió la API (las notas en edición no se tocan). */
+  function aplicarObservaciones(tesisId: string, e: EvaluacionApi) {
+    const ev = evaluaciones.value[tesisId]
+    if (ev) ev.observaciones = aEvaluacion(e).observaciones
+  }
+
+  async function agregarObservacion(tesisId: string, detalle: string) {
     const ev = evaluaciones.value[tesisId]
     if (!ev || ev.dictamen || !detalle.trim()) return
+    if (backendEnabled) {
+      const { data } = await api.post<EvaluacionApi>(`/theses/${tesisId}/evaluation/observations`, {
+        detail: detalle.trim(),
+      })
+      aplicarObservaciones(tesisId, data)
+      return
+    }
     ev.observaciones.unshift({ id: `jo-${Date.now()}`, detalle: detalle.trim(), at: new Date().toISOString() })
   }
 
-  function quitarObservacion(tesisId: string, id: string) {
+  async function quitarObservacion(tesisId: string, id: string) {
     const ev = evaluaciones.value[tesisId]
-    if (ev && !ev.dictamen) ev.observaciones = ev.observaciones.filter((o) => o.id !== id)
+    if (!ev || ev.dictamen) return
+    if (backendEnabled) {
+      const { data } = await api.delete<EvaluacionApi>(`/theses/${tesisId}/evaluation/observations/${id}`)
+      aplicarObservaciones(tesisId, data)
+      return
+    }
+    ev.observaciones = ev.observaciones.filter((o) => o.id !== id)
   }
 
   const evaluacionCompleta = (tesisId: string) =>
     criterios.every((c) => evaluaciones.value[tesisId]?.notas[c.id] !== null)
 
-  function dictaminar(tesisId: string, dictamen: Dictamen) {
+  async function dictaminar(tesisId: string, dictamen: Dictamen) {
     const ev = evaluaciones.value[tesisId]
     if (!ev || ev.dictamen || !evaluacionCompleta(tesisId)) return
+    if (backendEnabled) {
+      // Las notas aún sin guardar deben llegar antes que el dictamen.
+      cancelarPendientes(`nota:${tesisId}:`)
+      const notas = Object.fromEntries(
+        criterios.filter((c) => ev.notas[c.id] !== null).map((c) => [c.id, aMedios(ev.notas[c.id] as number)]),
+      )
+      await api.put(`/theses/${tesisId}/evaluation/scores`, { scores: notas })
+      const { data } = await api.post<EvaluacionApi>(`/theses/${tesisId}/evaluation/verdict`, { verdict: dictamen })
+      evaluaciones.value[tesisId] = aEvaluacion(data)
+      return
+    }
     ev.dictamen = dictamen
     // El estudiante vinculado ve en su cronograma que el informe fue aprobado.
     if (tesisId === TESIS_VINCULADA && dictamen === 'aprobado') {
@@ -261,12 +469,35 @@ export const useJuradoStore = defineStore('jurado', () => {
     const s = sustentaciones.value.find((x) => x.id === id)
     if (!s || s.cerrada) return
     s.acta.yo = valor === null ? null : Math.min(20, Math.max(0, valor))
+    const nota = s.acta.yo
+    if (backendEnabled && nota !== null) {
+      guardarLuego(`acta:${id}`, () => api.put(`/defenses/${id}/score`, { score: aMedios(nota) }))
+    }
   }
 
-  function cerrarActa(id: string) {
+  async function cerrarActa(id: string) {
     const s = sustentaciones.value.find((x) => x.id === id)
     if (!s || s.cerrada || notaActa(s) === null) return
+    if (backendEnabled) {
+      cancelarPendientes(`acta:${id}`)
+      await api.put(`/defenses/${id}/score`, { score: aMedios(s.acta.yo as number) })
+      const { data } = await api.post<SustentacionApi>(`/defenses/${id}/close`)
+      Object.assign(s, aSustentacion(data))
+      return
+    }
     s.cerrada = true
+  }
+
+  /** El presidente da la sustentación por realizada, para que el jurado pueda poner sus notas. */
+  async function marcarRealizada(id: string) {
+    const s = sustentaciones.value.find((x) => x.id === id)
+    if (!s || s.estado !== 'programada') return
+    if (backendEnabled) {
+      const { data } = await api.post<SustentacionApi>(`/defenses/${id}/hold`)
+      Object.assign(s, aSustentacion(data))
+      return
+    }
+    s.estado = 'realizada'
   }
 
   const actas = computed(() =>
@@ -276,6 +507,13 @@ export const useJuradoStore = defineStore('jurado', () => {
   )
 
   return {
+    yoNombre,
+    cargando,
+    errorCarga,
+    cargar,
+    reiniciar,
+    descargarInforme,
+    marcarRealizada,
     tesis,
     evaluaciones,
     sustentaciones,

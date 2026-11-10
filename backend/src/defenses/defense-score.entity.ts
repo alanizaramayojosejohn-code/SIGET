@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, Unique, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { User } from '../users/user.entity.js';
 import { Defense } from './defense.entity.js';
@@ -12,14 +12,14 @@ export class DefenseScore extends BaseEntity {
 
   @ManyToOne(() => Defense, (d) => d.scores, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'defense_id' })
-  defense: Defense;
+  defense: Relation<Defense>;
 
   @Column({ name: 'juror_id', type: 'uuid' })
   jurorId: string;
 
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'juror_id' })
-  juror: User;
+  juror: Relation<User>;
 
   @Column({
     type: 'numeric',

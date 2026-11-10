@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, type Relation } from 'typeorm';
 import { Task } from '../assignments/task.entity.js';
 import { BaseEntity } from '../database/base.entity.js';
 import { Review } from './review.entity.js';
@@ -11,7 +11,7 @@ export class Observation extends BaseEntity {
 
   @ManyToOne(() => Review, (r) => r.observations, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'review_id' })
-  review: Review;
+  review: Relation<Review>;
 
   /** Copia del id de la tarea para consultar observaciones sin pasar por la revisión. */
   @Column({ name: 'task_id', type: 'uuid' })
@@ -19,7 +19,7 @@ export class Observation extends BaseEntity {
 
   @ManyToOne(() => Task, (t) => t.observations, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'task_id' })
-  task: Task;
+  task: Relation<Task>;
 
   @Column({ type: 'text' })
   detail: string;

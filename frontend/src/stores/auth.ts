@@ -5,12 +5,15 @@ import { backendEnabled } from '@/lib/config'
 import type { UserRole } from '@/ui'
 import { useAsesorStore } from '@/stores/asesor'
 import { useEstudianteStore } from '@/stores/estudiante'
+import { useJuradoStore } from '@/stores/jurado'
 
 export interface AuthUser {
   id?: string
   name: string
   email: string
   role: UserRole
+  /** Cuenta creada en lote: debe cambiar su contraseña provisional antes de usar el sistema. */
+  mustChangePassword?: boolean
 }
 
 const STORAGE_KEY = 'siget.auth.user'
@@ -82,6 +85,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function loadRoleData() {
     if (user.value?.role === 'universitario') await useEstudianteStore().cargarTareas()
     else if (user.value?.role === 'docente') await useAsesorStore().cargar(user.value.id)
+    else if (user.value?.role === 'jurado') await useJuradoStore().cargar(user.value)
   }
 
   /** Perfil del backend para la sesión de Firebase activa; cierra la sesión si el backend la rechaza. */
@@ -89,13 +93,20 @@ export const useAuthStore = defineStore('auth', () => {
     const firebase = await import('@/lib/firebase')
     try {
       const { data } = await api.get<AuthUser>('/auth/me')
-      user.value = { id: data.id, name: data.name, email: data.email, role: data.role }
+      user.value = {
+        id: data.id,
+        name: data.name,
+        email: data.email,
+        role: data.role,
+        mustChangePassword: data.mustChangePassword,
+      }
     } catch (error) {
       await firebase.signOutFirebase().catch(() => undefined)
       user.value = null
       throw new Error(apiErrorMessage(error, 'No se pudo cargar tu perfil.'))
     }
-    await loadRoleData()
+    // Con contraseña provisional la API rechaza todo lo demás: se carga al cambiarla.
+    if (!user.value?.mustChangePassword) await loadRoleData()
   }
 
   let initPromise: Promise<void> | null = null
@@ -128,12 +139,24 @@ export const useAuthStore = defineStore('auth', () => {
     await loadProfile()
   }
 
+  /** Cambia la contraseña provisional; como Firebase cierra las sesiones al cambiarla, se vuelve a ingresar. */
+  async function changePassword(newPassword: string) {
+    const email = user.value?.email
+    await api.post('/auth/password', { newPassword })
+    if (email) {
+      const firebase = await import('@/lib/firebase')
+      await firebase.signInWithEmail(email, newPassword)
+    }
+    await loadProfile()
+  }
+
   async function logout() {
     user.value = null
     persist()
     if (backendEnabled) {
       useEstudianteStore().reiniciar()
       useAsesorStore().reiniciar()
+      useJuradoStore().reiniciar()
       const firebase = await import('@/lib/firebase')
       await firebase.signOutFirebase().catch(() => undefined)
     }
@@ -147,6 +170,7 @@ export const useAuthStore = defineStore('auth', () => {
     loginWithGoogle,
     signInWithEmail,
     signInWithGoogle,
+    changePassword,
     logout,
   }
 })

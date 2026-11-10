@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { User } from '../users/user.entity.js';
 import { THESIS_MODALITIES, THESIS_STATUSES, type ThesisModality, type ThesisStatus } from './thesis.constants.js';
@@ -35,7 +35,7 @@ export class Thesis extends BaseEntity {
 
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'student_id' })
-  student: User;
+  student: Relation<User>;
 
   @OneToMany(() => ThesisTutor, (t) => t.thesis)
   tutors: ThesisTutor[];

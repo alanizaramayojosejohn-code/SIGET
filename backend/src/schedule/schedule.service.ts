@@ -238,8 +238,8 @@ export class ScheduleService {
   }
 
   async remove(user: User, id: string) {
-    await this.owned(user, id);
-    await this.events.delete({ id });
+    const event = await this.owned(user, id);
+    await this.events.remove(event);
   }
 
   private async get(id: string) {

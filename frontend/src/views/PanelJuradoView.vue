@@ -49,6 +49,10 @@ const monthFmt = (iso: string) =>
       icon="scale"
     />
 
+    <UiAlert v-if="store.errorCarga" tone="danger" title="No se pudo cargar">
+      {{ store.errorCarga }}
+    </UiAlert>
+
     <UiAlert
       v-if="porEvaluar.length"
       tone="info"

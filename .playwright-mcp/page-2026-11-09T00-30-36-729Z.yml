@@ -1,0 +1,44 @@
+- generic [ref=e4]:
+  - generic [ref=e5]:
+    - generic [ref=e6]:
+      - generic [ref=e7]:
+        - img "Escuela Profesional de Ingeniería de Sistemas" [ref=e9]
+        - img "Escuela Profesional de Ingeniería Informática" [ref=e11]
+      - generic [ref=e12]:
+        - generic [ref=e13]: SIGET
+        - generic [ref=e14]: Gestión de Tesis
+    - generic [ref=e15]:
+      - heading "Iniciar sesión" [level=1] [ref=e16]
+      - paragraph [ref=e17]: Accede con tu cuenta institucional para continuar en SIGET.
+  - generic [ref=e18]:
+    - generic [ref=e19]:
+      - generic [ref=e20]: Entrar como
+      - radiogroup [ref=e22]:
+        - generic [ref=e23] [cursor=pointer]:
+          - radio "Universitario" [checked] [ref=e25]
+          - generic [ref=e26]: Universitario
+        - generic [ref=e31] [cursor=pointer]:
+          - radio "Docente" [ref=e33]
+          - generic [ref=e34]: Docente
+        - generic [ref=e40] [cursor=pointer]:
+          - radio "Jurado" [ref=e42]
+          - generic [ref=e43]: Jurado
+        - generic [ref=e49] [cursor=pointer]:
+          - radio "Administrador" [ref=e51]
+          - generic [ref=e52]: Administrador
+      - paragraph [ref=e57]: "Aún no hay backend conectado: elige el rol con el que quieres explorar SIGET."
+    - button "Continuar con Google" [ref=e60]
+    - generic [ref=e67]: o con tu correo
+    - generic [ref=e71]:
+      - generic [ref=e72]:
+        - generic [ref=e73]: Correo electrónico *
+        - textbox "Correo electrónico" [ref=e76]:
+          - /placeholder: nombre@siget.edu.pe
+      - generic [ref=e77]:
+        - generic [ref=e78]: Contraseña *
+        - generic [ref=e80]:
+          - textbox "Contraseña" [ref=e81]:
+            - /placeholder: ••••••••
+          - button "Mostrar contraseña" [ref=e83]
+      - button "Iniciar sesión" [ref=e87]
+  - paragraph [ref=e88]: ¿Problemas para ingresar? Escribe a la Oficina de Tecnologías de Información.

@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany, Unique } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, Unique, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { ThesisReport } from '../reports/thesis-report.entity.js';
 import { Thesis } from '../theses/thesis.entity.js';
@@ -18,14 +18,14 @@ export class Evaluation extends BaseEntity {
 
   @ManyToOne(() => Thesis, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'thesis_id' })
-  thesis: Thesis;
+  thesis: Relation<Thesis>;
 
   @Column({ name: 'juror_id', type: 'uuid' })
   jurorId: string;
 
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'juror_id' })
-  juror: User;
+  juror: Relation<User>;
 
   /** Versión del informe que se evalúa. */
   @Column({ name: 'report_id', type: 'uuid' })
@@ -33,7 +33,7 @@ export class Evaluation extends BaseEntity {
 
   @ManyToOne(() => ThesisReport, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'report_id' })
-  report: ThesisReport;
+  report: Relation<ThesisReport>;
 
   /** Nota 0–20 por criterio (clave = id del criterio); un criterio sin clave aún no se califica. */
   @Column({ type: 'jsonb', default: {} })

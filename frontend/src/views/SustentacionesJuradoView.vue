@@ -1,19 +1,41 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { JURADO_NOMBRE, useJuradoStore } from '@/stores/jurado'
+import { useJuradoStore } from '@/stores/jurado'
+import { apiErrorMessage } from '@/lib/api'
 import {
   UiAvatar,
   UiBadge,
+  UiButton,
   UiCard,
   UiEmptyState,
   UiIcon,
   UiPageHeader,
   UiTabs,
   formatRelative,
+  useToast,
   type TabItem,
 } from '@/ui'
 
 const store = useJuradoStore()
+const toast = useToast()
+
+/** El presidente puede dar la sustentación por realizada cuando llega su fecha. */
+const puedeRealizar = (s: { presidente?: boolean; estado: string; at: string }) =>
+  Boolean(s.presidente) && s.estado === 'programada' && new Date(s.at).getTime() <= Date.now()
+
+const realizando = ref('')
+
+async function realizar(id: string) {
+  realizando.value = id
+  try {
+    await store.marcarRealizada(id)
+    toast.success('Sustentación realizada', { description: 'Ya puedes registrar tu nota en las actas.', icon: 'check-circle' })
+  } catch (error) {
+    toast.error('No se pudo registrar', { description: apiErrorMessage(error), icon: 'x-circle' })
+  } finally {
+    realizando.value = ''
+  }
+}
 
 const vista = ref<'proximas' | 'realizadas'>('proximas')
 
@@ -78,15 +100,20 @@ const fechaLarga = (iso: string) =>
           <div class="mt-4">
             <p class="mb-2 text-[11.5px] font-semibold tracking-wide text-text-subtle uppercase">Jurado</p>
             <ul class="flex flex-col gap-1.5">
-              <li v-for="m in [JURADO_NOMBRE, ...s.colegas]" :key="m" class="flex items-center gap-2.5">
+              <li v-for="m in [store.yoNombre, ...s.colegas]" :key="m" class="flex items-center gap-2.5">
                 <UiAvatar :name="m" size="xs" />
                 <span class="min-w-0 truncate text-[12.5px] text-text">{{ m }}</span>
-                <UiBadge v-if="m === JURADO_NOMBRE" tone="primary" size="sm">Tú</UiBadge>
+                <UiBadge v-if="m === store.yoNombre" tone="primary" size="sm">Tú</UiBadge>
               </li>
             </ul>
           </div>
 
-          <template v-if="s.estado === 'realizada'" #footer>
+          <template v-if="puedeRealizar(s)" #footer>
+            <UiButton icon="check" :loading="realizando === s.id" class="max-sm:w-full" @click="realizar(s.id)">
+              Dar por realizada
+            </UiButton>
+          </template>
+          <template v-else-if="s.estado === 'realizada'" #footer>
             <UiBadge :tone="s.cerrada ? 'success' : 'warning'" :icon="s.cerrada ? 'check-circle' : 'clock'" class="flex-1 justify-center">
               {{ s.cerrada ? 'Acta cerrada' : 'Acta pendiente' }}
             </UiBadge>

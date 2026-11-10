@@ -7,6 +7,8 @@ declare module 'vue-router' {
     title?: string
     /** No requiere sesión iniciada; oculta el AppShell (sidebar/header). */
     public?: boolean
+    /** Requiere sesión pero se muestra sin el AppShell (p. ej. cambio de contraseña). */
+    bare?: boolean
     /** Panel propio de este rol: solo accesible si coincide con el rol de la sesión. */
     role?: UserRole
   }
@@ -22,6 +24,12 @@ const routes: RouteRecordRaw[] = [
     name: 'login',
     component: () => import('@/views/LoginView.vue'),
     meta: { title: 'Iniciar sesión', public: true },
+  },
+  {
+    path: '/cambiar-clave',
+    name: 'cambiar-clave',
+    component: () => import('@/views/ChangePasswordView.vue'),
+    meta: { title: 'Cambiar contraseña', bare: true },
   },
   {
     path: '/universitario',
@@ -167,6 +175,11 @@ router.beforeEach(async (to) => {
   }
 
   if (!auth.isAuthenticated) return { path: '/login' }
+
+  // Con contraseña provisional solo se puede cambiarla; después, esa pantalla ya no tiene sentido.
+  const pending = Boolean(auth.user!.mustChangePassword)
+  if (pending && to.name !== 'cambiar-clave') return { name: 'cambiar-clave' }
+  if (!pending && to.name === 'cambiar-clave') return { path: `/${auth.user!.role}` }
 
   // El panel de cada rol solo es visible para la sesión de ese mismo rol.
   if (to.meta.role && to.meta.role !== auth.user!.role) return { path: `/${auth.user!.role}` }

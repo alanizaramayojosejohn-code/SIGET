@@ -10,7 +10,7 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { UsersService } from '../users/users.service.js';
 import type { User } from '../users/user.entity.js';
-import { IS_PUBLIC } from './decorators.js';
+import { ALLOW_PASSWORD_PENDING, IS_PUBLIC } from './decorators.js';
 import { TokenVerifier } from './token-verifier.js';
 
 /**
@@ -50,6 +50,17 @@ export class AuthGuard implements CanActivate {
 
     const user = await this.users.findOrProvision({ uid: identity.uid, email, name: identity.name });
     if (!user.active) throw new ForbiddenException('Tu cuenta está desactivada');
+
+    const allowPending = this.reflector.getAllAndOverride<boolean>(ALLOW_PASSWORD_PENDING, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (user.mustChangePassword && !allowPending) {
+      throw new ForbiddenException({
+        message: 'Debes cambiar tu contraseña provisional antes de continuar',
+        code: 'PASSWORD_CHANGE_REQUIRED',
+      });
+    }
 
     await this.users.touchAccess(user);
 

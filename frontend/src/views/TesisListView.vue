@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { api, apiErrorMessage, listarTodo } from '@/lib/api'
+import { backendEnabled } from '@/lib/config'
+import { asesorDe, avanceDe, modalidadLabel, type AsesorCargaApi, type TesisApiCompleta } from '@/lib/tesis-api'
 import {
+  UiAlert,
   UiAvatar,
   UiBadge,
   UiButton,
@@ -11,6 +15,7 @@ import {
   UiIcon,
   UiIconButton,
   UiInput,
+  UiModal,
   UiPageHeader,
   UiPagination,
   UiProgress,
@@ -61,7 +66,7 @@ interface Row {
   updatedAt: string
 }
 
-const rows: Row[] = [
+const seedRows: Row[] = [
   {
     id: 'th-0188',
     code: 'EXP-2026-0188',
@@ -316,6 +321,43 @@ const rows: Row[] = [
   },
 ]
 
+const rows = ref<Row[]>(backendEnabled ? [] : seedRows)
+const loading = ref(backendEnabled)
+const loadError = ref('')
+
+function toRow(t: TesisApiCompleta): Row {
+  return {
+    id: t.id,
+    code: t.code,
+    title: t.title,
+    line: t.line,
+    modality: modalidadLabel[t.modality] as Row['modality'],
+    status: t.status,
+    student: t.student.name,
+    studentCode: t.student.studentCode ?? '—',
+    advisor: asesorDe(t)?.name ?? null,
+    progress: avanceDe(t.status),
+    // La API todavía no resume las observaciones abiertas por tesis.
+    openObservations: 0,
+    updatedAt: t.updatedAt,
+  }
+}
+
+async function loadTheses() {
+  if (!backendEnabled) return
+  loading.value = true
+  loadError.value = ''
+  try {
+    rows.value = (await listarTodo<TesisApiCompleta>('/theses')).map(toRow)
+  } catch (error) {
+    loadError.value = apiErrorMessage(error, 'No se pudo cargar la lista de tesis.')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadTheses)
+
 // ── Filtros ────────────────────────────────────────────────
 
 type Scope = 'todas' | 'activas' | 'observadas' | 'por_sustentar' | 'cerradas'
@@ -348,7 +390,7 @@ const tabs = computed<TabItem[]>(() =>
     value,
     label,
     icon,
-    count: rows.filter(scopeMatchers[value]).length,
+    count: rows.value.filter(scopeMatchers[value]).length,
   })),
 )
 
@@ -362,12 +404,12 @@ const statusOptions: SelectOption[] = [
 
 const lineOptions: SelectOption[] = [
   { value: '', label: 'Todas las líneas' },
-  ...[...new Set(rows.map((row) => row.line))].sort().map((value) => ({ value, label: value })),
+  ...[...new Set(rows.value.map((row) => row.line))].sort().map((value) => ({ value, label: value })),
 ]
 
 const advisorOptions: SelectOption[] = [
   { value: '', label: 'Todos los asesores' },
-  ...[...new Set(rows.map((row) => row.advisor).filter((name): name is string => Boolean(name)))]
+  ...[...new Set(rows.value.map((row) => row.advisor).filter((name): name is string => Boolean(name)))]
     .sort()
     .map((value) => ({ value, label: value })),
   { value: '__sin__', label: 'Sin asesor asignado' },
@@ -387,7 +429,7 @@ function clearFilters() {
 const filtered = computed(() => {
   const term = search.value.trim().toLowerCase()
 
-  return rows.filter((row) => {
+  return rows.value.filter((row) => {
     if (!scopeMatchers[scope.value](row)) return false
     if (status.value && row.status !== status.value) return false
     if (line.value && row.line !== line.value) return false
@@ -478,6 +520,73 @@ function progressTone(row: Row) {
   return 'accent' as const
 }
 
+// ── Asignar asesor en masa ─────────────────────────────────
+
+const advisorModalOpen = ref(false)
+const advisorChoice = ref<string | number | null>(null)
+const advisorList = ref<AsesorCargaApi[]>([])
+const advisorSaving = ref(false)
+
+const canAssignAdvisor = computed(() => backendEnabled && auth.user?.role === 'administrador')
+
+/** Solo las tesis seleccionadas que aún no tienen asesor; las demás se omiten. */
+const selectedWithoutAdvisor = computed(() =>
+  rows.value.filter((row) => selected.value.includes(row.id) && !row.advisor),
+)
+
+const advisorChoiceOptions = computed<SelectOption[]>(() =>
+  advisorList.value.map((a) => ({
+    value: a.id,
+    label: `${a.name} · ${a.load}/${a.capacity}${a.full ? ' (sin cupo)' : ''}`,
+    disabled: a.full,
+  })),
+)
+
+const chosenAdvisor = computed(() => advisorList.value.find((a) => a.id === advisorChoice.value))
+const remainingQuota = computed(() => (chosenAdvisor.value ? chosenAdvisor.value.capacity - chosenAdvisor.value.load : 0))
+
+async function openAdvisorModal() {
+  advisorChoice.value = null
+  advisorModalOpen.value = true
+  try {
+    advisorList.value = (await api.get<{ data: AsesorCargaApi[] }>('/advisors/load')).data.data
+  } catch (error) {
+    toast.error('No se pudo cargar a los docentes', { description: apiErrorMessage(error), icon: 'x-circle' })
+  }
+}
+
+async function assignAdvisor() {
+  const advisor = chosenAdvisor.value
+  if (!advisor || advisorSaving.value) return
+  advisorSaving.value = true
+
+  const failures: string[] = []
+  let done = 0
+  // Una por una: el backend comprueba el cupo en cada asignación.
+  for (const row of selectedWithoutAdvisor.value) {
+    try {
+      await api.put(`/theses/${row.id}/tutors/${advisor.id}`, { role: 'asesor' })
+      done += 1
+    } catch (error) {
+      failures.push(`${row.code}: ${apiErrorMessage(error)}`)
+    }
+  }
+  advisorSaving.value = false
+  advisorModalOpen.value = false
+  selected.value = []
+  await loadTheses()
+
+  if (done) {
+    toast.success('Asesor asignado', {
+      description: `${advisor.name} asesora ahora ${done} tesis más.`,
+      icon: 'user-check',
+    })
+  }
+  if (failures.length) {
+    toast.error(`No se pudo asignar en ${failures.length} tesis`, { description: failures.slice(0, 3).join(' · '), icon: 'x-circle' })
+  }
+}
+
 function notImplemented(what: string) {
   toast.info(what, { description: 'Se habilitará al conectar el backend.', icon: 'info' })
 }
@@ -510,6 +619,10 @@ function notImplemented(what: string) {
         </UiButton>
       </template>
     </UiPageHeader>
+
+    <UiAlert v-if="loadError" tone="danger" title="No se pudo cargar">
+      {{ loadError }}
+    </UiAlert>
 
     <!-- ── Filtros ──────────────────────────────────────── -->
     <UiCard padding="sm">
@@ -566,6 +679,16 @@ function notImplemented(what: string) {
           }}
         </p>
 
+        <UiButton
+          v-if="canAssignAdvisor"
+          size="xs"
+          variant="secondary"
+          icon="user-check"
+          :disabled="!selectedWithoutAdvisor.length"
+          @click="openAdvisorModal"
+        >
+          Asignar asesor
+        </UiButton>
         <UiButton size="xs" variant="secondary" icon="scale" @click="notImplemented('Designación de jurado')">
           Designar jurado
         </UiButton>
@@ -584,6 +707,7 @@ function notImplemented(what: string) {
       v-model:selected="selected"
       :columns="columns"
       :rows="paged"
+      :loading="loading"
       selectable
       fixed
       min-width="62rem"
@@ -675,5 +799,49 @@ function notImplemented(what: string) {
         <UiPagination v-model="page" :total="sorted.length" :per-page="perPage" />
       </template>
     </UiTable>
+
+    <!-- ── Modal: asignar asesor en masa ────────────────── -->
+    <UiModal
+      v-model:open="advisorModalOpen"
+      title="Asignar asesor"
+      description="El docente quedará como asesor principal de las tesis seleccionadas que aún no tienen uno."
+      icon="user-check"
+      size="md"
+    >
+      <div class="flex flex-col gap-4">
+        <p class="text-[13px] text-text-muted">
+          <span class="font-semibold text-text">{{ selectedWithoutAdvisor.length }}</span>
+          tesis sin asesor de {{ selected.length }} seleccionada{{ selected.length === 1 ? '' : 's' }}.
+          <template v-if="selected.length > selectedWithoutAdvisor.length">
+            Las que ya tienen asesor se omiten.
+          </template>
+        </p>
+
+        <UiSelect
+          v-model="advisorChoice"
+          label="Asesor"
+          required
+          :options="advisorChoiceOptions"
+          placeholder="Selecciona un docente"
+        />
+
+        <UiAlert
+          v-if="chosenAdvisor && selectedWithoutAdvisor.length > remainingQuota"
+          tone="warning"
+          icon="alert-triangle"
+          title="No alcanza el cupo"
+        >
+          {{ chosenAdvisor.name }} tiene {{ remainingQuota }} lugar{{ remainingQuota === 1 ? '' : 'es' }} libre{{ remainingQuota === 1 ? '' : 's' }}:
+          las demás asignaciones serán rechazadas.
+        </UiAlert>
+      </div>
+
+      <template #footer>
+        <UiButton variant="ghost" :disabled="advisorSaving" @click="advisorModalOpen = false">Cancelar</UiButton>
+        <UiButton icon="check" :loading="advisorSaving" :disabled="!advisorChoice" @click="assignAdvisor">
+          Asignar a {{ selectedWithoutAdvisor.length }} tesis
+        </UiButton>
+      </template>
+    </UiModal>
   </div>
 </template>

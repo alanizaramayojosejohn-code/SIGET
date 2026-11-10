@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { api, apiErrorMessage, listarTodo } from '@/lib/api'
+import { backendEnabled } from '@/lib/config'
+import { asesorDe, type TesisApiCompleta } from '@/lib/tesis-api'
 import {
+  UiAlert,
   UiAvatar,
   UiBadge,
   UiButton,
@@ -52,7 +56,7 @@ function inDays(days: number, hour = 12, minute = 0): string {
 
 // ── Hitos del periodo ────────────────────────────────────────
 
-const milestoneDates: Record<ThesisStatus, string> = {
+const seedMilestoneDates: Record<ThesisStatus, string> = {
   propuesta: inDays(-25),
   tema_aprobado: inDays(-15),
   en_desarrollo: inDays(-5),
@@ -65,7 +69,7 @@ const milestoneDates: Record<ThesisStatus, string> = {
   archivada: inDays(42),
 }
 
-const funnelCounts: Partial<Record<ThesisStatus, number>> = {
+const seedFunnelCounts: Partial<Record<ThesisStatus, number>> = {
   propuesta: 8,
   tema_aprobado: 6,
   en_desarrollo: 14,
@@ -75,20 +79,30 @@ const funnelCounts: Partial<Record<ThesisStatus, number>> = {
   aprobada: 19,
 }
 
+/** Fecha límite de cada etapa. Con backend salen de los hitos del periodo (ver `loadAll`). */
+const milestoneDates = ref<Partial<Record<ThesisStatus, string>>>(backendEnabled ? {} : seedMilestoneDates)
+const funnelCounts = ref<Partial<Record<ThesisStatus, number>>>(backendEnabled ? {} : seedFunnelCounts)
+
 const now = new Date()
 
 const currentStageKey = computed<ThesisStatus>(() => {
-  const next = thesisFlow.find((status) => new Date(milestoneDates[status]) >= now)
+  const next = thesisFlow.find((status) => {
+    const due = milestoneDates.value[status]
+    return due !== undefined && new Date(due) >= now
+  })
   return next ?? thesisFlow[thesisFlow.length - 1]
 })
 
 const steps = computed<Step[]>(() =>
-  thesisFlow.map((status) => ({
-    key: status,
-    label: thesisStatusMeta[status].label,
-    description: formatDate(milestoneDates[status]),
-    icon: thesisStatusMeta[status].icon,
-  })),
+  thesisFlow.map((status) => {
+    const due = milestoneDates.value[status]
+    return {
+      key: status,
+      label: thesisStatusMeta[status].label,
+      description: due ? formatDate(due) : 'Sin fecha',
+      icon: thesisStatusMeta[status].icon,
+    }
+  }),
 )
 
 const selectedStage = ref<ThesisStatus>(currentStageKey.value)
@@ -98,9 +112,9 @@ function onStepSelect(step: Step) {
 }
 
 const selectedStageMeta = computed(() => thesisStatusMeta[selectedStage.value])
-const selectedStageCount = computed(() => funnelCounts[selectedStage.value] ?? 0)
-const selectedStageDue = computed(() => milestoneDates[selectedStage.value])
-const selectedStageIsPast = computed(() => new Date(selectedStageDue.value) < now)
+const selectedStageCount = computed(() => funnelCounts.value[selectedStage.value] ?? 0)
+const selectedStageDue = computed(() => milestoneDates.value[selectedStage.value])
+const selectedStageIsPast = computed(() => selectedStageDue.value !== undefined && new Date(selectedStageDue.value) < now)
 
 // ── Sustentaciones programadas ───────────────────────────────
 
@@ -120,7 +134,7 @@ interface Defense {
   status: DefenseStatus
 }
 
-const defenses = ref<Defense[]>([
+const seedDefenses: Defense[] = [
   {
     id: 'd1',
     code: 'EXP-2026-0190',
@@ -169,7 +183,8 @@ const defenses = ref<Defense[]>([
     jury: ['Raúl Ticona Flores', 'Sofía Ninaja Apaza', 'Hernán Cáceres Loayza'],
     status: 'realizada',
   },
-])
+]
+const defenses = ref<Defense[]>(backendEnabled ? [] : seedDefenses)
 
 type Scope = 'proximas' | 'realizadas' | 'todas'
 const scope = ref<Scope>('proximas')
@@ -226,7 +241,7 @@ interface ReadyToSchedule {
   advisor: string
 }
 
-const readyToSchedule = ref<ReadyToSchedule[]>([
+const seedReady: ReadyToSchedule[] = [
   {
     id: 'rs-0184',
     code: 'EXP-2026-0184',
@@ -241,7 +256,8 @@ const readyToSchedule = ref<ReadyToSchedule[]>([
     student: 'Noelia Quispe Huanca',
     advisor: 'Mg. Lucía Paredes Rojas',
   },
-])
+]
+const readyToSchedule = ref<ReadyToSchedule[]>(backendEnabled ? [] : seedReady)
 
 const readyOptions = computed<SelectOption[]>(() =>
   readyToSchedule.value.map((r) => ({ value: r.id, label: `${r.code} · ${r.student}` })),
@@ -249,7 +265,7 @@ const readyOptions = computed<SelectOption[]>(() =>
 
 // ── Historial ────────────────────────────────────────────────
 
-const history = ref<TimelineItem[]>([
+const seedHistory: TimelineItem[] = [
   {
     id: 'h1',
     title: 'Sustentación realizada · EXP-2026-0171',
@@ -260,7 +276,96 @@ const history = ref<TimelineItem[]>([
     icon: 'award',
     tone: 'success',
   },
-])
+]
+const history = ref<TimelineItem[]>(backendEnabled ? [] : seedHistory)
+
+// ── Carga desde la API ───────────────────────────────────────
+
+interface DefenseApi {
+  id: string
+  startsAt: string
+  mode: DefenseMode
+  place: string
+  status: DefenseStatus
+  thesis: { id: string; code: string; title: string }
+  student: { name: string }
+  jury: { name: string }[]
+}
+
+interface ScheduleItemApi {
+  kind: 'reunion' | 'hito' | 'entrega' | 'sustentacion'
+  title: string
+  startsAt: string
+}
+
+const loading = ref(backendEnabled)
+const loadError = ref('')
+const isAdmin = computed(() => !backendEnabled || auth.user?.role === 'administrador')
+
+const DAY = 86_400_000
+/** Sin tildes ni mayúsculas, para comparar el título de un hito con el nombre de una etapa. */
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+async function loadAll() {
+  if (!backendEnabled) return
+  loading.value = true
+  loadError.value = ''
+  try {
+    const [defenseList, theses, schedule] = await Promise.all([
+      listarTodo<DefenseApi>('/defenses'),
+      listarTodo<TesisApiCompleta>('/theses'),
+      api
+        .get<{ data: ScheduleItemApi[] }>('/schedule', {
+          params: { from: new Date(Date.now() - 180 * DAY).toISOString(), to: new Date(Date.now() + 180 * DAY).toISOString() },
+        })
+        .then((r) => r.data.data),
+    ])
+
+    const advisorOf = new Map(theses.map((t) => [t.id, asesorDe(t)?.name ?? '—']))
+    defenses.value = defenseList.map((d) => ({
+      id: d.id,
+      code: d.thesis.code,
+      title: d.thesis.title,
+      student: d.student.name,
+      advisor: advisorOf.get(d.thesis.id) ?? '—',
+      at: d.startsAt,
+      place: d.place,
+      mode: d.mode,
+      jury: d.jury.map((j) => j.name),
+      status: d.status,
+    }))
+
+    const scheduled = new Set(defenseList.map((d) => d.thesis.id))
+    readyToSchedule.value = theses
+      .filter((t) => t.status === 'sustentacion' && !scheduled.has(t.id))
+      .map((t) => ({
+        id: t.id,
+        code: t.code,
+        title: t.title,
+        student: t.student.name,
+        advisor: asesorDe(t)?.name ?? '—',
+      }))
+
+    const counts: Partial<Record<ThesisStatus, number>> = {}
+    for (const t of theses) counts[t.status] = (counts[t.status] ?? 0) + 1
+    funnelCounts.value = counts
+
+    // Un hito del periodo corresponde a una etapa si su título menciona el nombre de la etapa.
+    const dates: Partial<Record<ThesisStatus, string>> = {}
+    for (const item of schedule.filter((i) => i.kind === 'hito')) {
+      const stage = thesisFlow.find((status) => plain(item.title).includes(plain(thesisStatusMeta[status].label)))
+      if (stage && !dates[stage]) dates[stage] = item.startsAt
+    }
+    milestoneDates.value = dates
+    selectedStage.value = currentStageKey.value
+  } catch (error) {
+    loadError.value = apiErrorMessage(error, 'No se pudo cargar el cronograma.')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadAll)
 
 // ── Modal: programar sustentación ────────────────────────────
 
@@ -300,14 +405,35 @@ function openModal() {
   modalOpen.value = true
 }
 
-function confirmSchedule() {
-  if (!canConfirm.value) return
+const saving = ref(false)
+
+async function confirmSchedule() {
+  if (!canConfirm.value || saving.value) return
   const target = readyToSchedule.value.find((r) => r.id === selectedReady.value)
   if (!target) return
 
   const at = new Date(`${date.value}T${time.value}`).toISOString()
 
-  defenses.value = [
+  if (backendEnabled) {
+    saving.value = true
+    try {
+      await api.post('/defenses', {
+        thesisId: target.id,
+        startsAt: at,
+        mode: mode.value,
+        place: place.value.trim(),
+        ...(note.value.trim() ? { note: note.value.trim() } : {}),
+      })
+    } catch (error) {
+      toast.error('No se pudo programar', { description: apiErrorMessage(error), icon: 'x-circle' })
+      return
+    } finally {
+      saving.value = false
+    }
+    // El jurado, el estado y demás los define el backend: se vuelve a cargar.
+    void loadAll()
+  } else {
+    defenses.value = [
     ...defenses.value,
     {
       id: `d-${target.id}`,
@@ -321,9 +447,9 @@ function confirmSchedule() {
       jury: [],
       status: 'programada',
     },
-  ]
-
-  readyToSchedule.value = readyToSchedule.value.filter((r) => r.id !== target.id)
+    ]
+    readyToSchedule.value = readyToSchedule.value.filter((r) => r.id !== target.id)
+  }
 
   history.value = [
     {
@@ -331,7 +457,7 @@ function confirmSchedule() {
       title: `Sustentación programada · ${target.code}`,
       description: `${target.student} · ${formatDateTime(at)}`,
       date: new Date().toISOString(),
-      actor: 'Mg. José Alaniz Ramayo',
+      actor: auth.user?.name ?? 'Coordinación',
       actorRole: 'Coordinación',
       icon: 'calendar-check',
       tone: 'primary',
@@ -363,6 +489,7 @@ const crumbs = computed<Crumb[]>(() => [
 
       <template #actions>
         <UiButton
+          v-if="isAdmin"
           icon="calendar-check"
           :disabled="!readyToSchedule.length"
           @click="openModal"
@@ -371,6 +498,10 @@ const crumbs = computed<Crumb[]>(() => [
         </UiButton>
       </template>
     </UiPageHeader>
+
+    <UiAlert v-if="loadError" tone="danger" title="No se pudo cargar">
+      {{ loadError }}
+    </UiAlert>
 
     <!-- ── Indicadores ──────────────────────────────────── -->
     <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -418,8 +549,11 @@ const crumbs = computed<Crumb[]>(() => [
             <p class="text-[13.5px] font-semibold text-text">{{ selectedStageMeta.label }}</p>
             <p class="mt-0.5 text-[12.5px] text-text-muted">{{ selectedStageMeta.hint }}</p>
             <p class="mt-1.5 text-[11.5px] text-text-subtle">
-              {{ selectedStageIsPast ? 'Venció' : 'Vence' }} el {{ formatDate(selectedStageDue) }}
-              · {{ formatRelative(selectedStageDue) }}
+              <template v-if="selectedStageDue">
+                {{ selectedStageIsPast ? 'Venció' : 'Vence' }} el {{ formatDate(selectedStageDue) }}
+                · {{ formatRelative(selectedStageDue) }}
+              </template>
+              <template v-else>Sin fecha definida para esta etapa.</template>
             </p>
           </div>
         </div>
@@ -557,7 +691,7 @@ const crumbs = computed<Crumb[]>(() => [
 
       <template #footer>
         <UiButton variant="ghost" @click="modalOpen = false">Cancelar</UiButton>
-        <UiButton icon="check" :disabled="!canConfirm" @click="confirmSchedule">
+        <UiButton icon="check" :loading="saving" :disabled="!canConfirm" @click="confirmSchedule">
           Programar
         </UiButton>
       </template>
