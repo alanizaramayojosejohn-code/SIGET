@@ -4,11 +4,12 @@ import { isAxiosError } from 'axios'
 import { api } from '@/lib/api'
 import { backendEnabled } from '@/lib/config'
 import { aObservaciones, aTarea, type TareaApi } from '@/lib/tareas-api'
+import { rangoAgenda, type AgendaItemApi } from '@/lib/agenda'
 import type { InformeApi, TesisApiCompleta } from '@/lib/tesis-api'
 import type { BadgeTone, IconName } from '@/ui'
 
 export type TareaEstado = 'pendiente' | 'entregado' | 'observado' | 'aprobado'
-export type EventoTipo = 'entrega' | 'reunion' | 'hito'
+export type EventoTipo = 'entrega' | 'reunion' | 'hito' | 'sustentacion'
 
 export interface Tutor {
   id: string
@@ -82,6 +83,7 @@ export const eventoTipoMeta: Record<EventoTipo, { label: string; tone: BadgeTone
   entrega: { label: 'Entrega', tone: 'accent', icon: 'upload' },
   reunion: { label: 'Reunión', tone: 'teal', icon: 'users' },
   hito: { label: 'Hito', tone: 'violet', icon: 'flag' },
+  sustentacion: { label: 'Sustentación', tone: 'primary', icon: 'calendar-check' },
 }
 
 /** Imagen de ejemplo autocontenida (SVG) para la demo, sin depender de servicios externos. */
@@ -301,22 +303,45 @@ export const useEstudianteStore = defineStore('estudiante', () => {
 
   // ── Carga desde la API ───────────────────────────────────────
 
-  /** Tutores y cronograma se derivan de las tareas reales (aún no hay vistas propias en la API). */
-  function derivarDeTareas(origen: TareaApi[]) {
+  const cargoTutor: Record<string, string> = {
+    asesor: 'Asesor principal',
+    coasesor: 'Co-asesor',
+    metodologo: 'Metodólogo',
+  }
+
+  /**
+   * Tutores: los asignados a mi tesis (con cargo, área y correo) y, por si acaso, los docentes
+   * que me crearon tareas sin ser tutores formales.
+   */
+  function armarTutores(origen: TareaApi[]) {
     const vistos = new Map<string, Tutor>()
+    for (const t of tesis.value?.tutors ?? []) {
+      vistos.set(t.id, { id: t.id, nombre: t.name, cargo: cargoTutor[t.role] ?? 'Tutor', area: t.area ?? '', email: t.email })
+    }
     for (const t of origen) {
       if (!vistos.has(t.tutor.id)) {
         vistos.set(t.tutor.id, { id: t.tutor.id, nombre: t.tutor.name, cargo: 'Tutor', area: '', email: '' })
       }
     }
     tutores.value = [...vistos.values()]
-    eventos.value = origen.map<Evento>((t) => ({
-      id: `ev-${t.id}`,
-      titulo: `Entrega: ${t.assignment.title}`,
-      detalle: t.tutor.name,
-      at: t.dueAt,
-      tipo: 'entrega',
-    }))
+  }
+
+  /** Mi cronograma: reuniones, hitos, vencimientos de mis tareas y mi sustentación. */
+  async function cargarAgenda() {
+    if (!backendEnabled) return
+    try {
+      const { data } = await api.get<{ data: AgendaItemApi[] }>('/schedule', { params: rangoAgenda() })
+      eventos.value = data.data.map<Evento>((i) => ({
+        id: `${i.ref.type}-${i.id}`,
+        titulo: i.title,
+        detalle: i.detail,
+        at: i.startsAt,
+        tipo: i.kind,
+        lugar: i.location ?? undefined,
+      }))
+    } catch {
+      /* el panel sigue funcionando sin cronograma */
+    }
   }
 
   /** Reemplaza una tarea (y sus observaciones) con lo que devuelve el detalle de la API. */
@@ -343,6 +368,8 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     aplicarDetalle(data)
   }
 
+  let tareasApi: TareaApi[] = []
+
   async function cargarTareas() {
     if (!backendEnabled) return
     cargando.value = true
@@ -351,7 +378,8 @@ export const useEstudianteStore = defineStore('estudiante', () => {
       const { data } = await api.get<{ data: TareaApi[] }>('/tasks', { params: { limit: 100 } })
       tareas.value = data.data.map(aTarea)
       observaciones.value = []
-      derivarDeTareas(data.data)
+      tareasApi = data.data
+      armarTutores(data.data)
       // El listado solo trae cuántas observaciones hay: se piden las de las tareas que las tienen.
       await Promise.all(data.data.filter((t) => t.openObservations > 0).map((t) => cargarTarea(t.id)))
     } catch {
@@ -374,6 +402,7 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     try {
       const { data } = await api.get<TesisApiCompleta>('/theses/mine')
       tesis.value = data
+      armarTutores(tareasApi)
       informes.value = (await api.get<InformeApi[]>(`/theses/${data.id}/report`)).data
     } catch (error) {
       tesis.value = null
@@ -429,6 +458,7 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     eventos.value = []
     tesis.value = null
     informes.value = []
+    tareasApi = []
   }
 
   /** Descarga (con el token) un archivo de ayuda de la tarea. */
@@ -507,6 +537,7 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     cargandoTesis,
     errorTesis,
     cargarTesis,
+    cargarAgenda,
     subirInforme,
     descargarInforme,
     cargarTarea,

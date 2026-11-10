@@ -92,6 +92,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Cronograma' },
   },
   {
+    path: '/agenda',
+    name: 'agenda',
+    component: () => import('@/views/AgendaView.vue'),
+    meta: { title: 'Agenda' },
+  },
+  {
     path: '/tareas',
     name: 'tareas',
     component: () => import('@/views/TareasEstudianteView.vue'),
