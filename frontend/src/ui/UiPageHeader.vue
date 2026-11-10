@@ -24,11 +24,17 @@ withDefaults(
 
     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div class="flex min-w-0 items-start gap-3.5">
-        <span
-          v-if="icon"
-          class="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-gradient text-white shadow-sm"
-        >
-          <UiIcon :name="icon" :size="20" />
+        <span v-if="icon" class="group/icon relative shrink-0">
+          <!-- Resplandor de marca detrás del icono -->
+          <span
+            aria-hidden="true"
+            class="absolute inset-0 rounded-2xl bg-brand-gradient opacity-40 blur-md transition-opacity duration-500 group-hover/icon:opacity-70"
+          />
+          <span
+            class="relative grid size-11 place-items-center rounded-2xl bg-brand-gradient text-white shadow-sm ring-1 ring-inset ring-white/15 transition-transform duration-300 ease-[var(--ease-premium)] group-hover/icon:-rotate-3 group-hover/icon:scale-105"
+          >
+            <UiIcon :name="icon" :size="20" />
+          </span>
         </span>
 
         <div class="min-w-0">

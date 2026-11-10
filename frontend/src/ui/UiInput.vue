@@ -94,7 +94,7 @@ const counterText = computed(() =>
             sizes[size],
             error
               ? 'border-danger focus:border-danger focus:ring-danger/15'
-              : 'border-border hover:border-border-strong focus:border-accent focus:ring-accent/15',
+              : 'border-border shadow-xs hover:border-border-strong focus:border-accent focus:shadow-[0_6px_18px_-10px_rgb(from_var(--accent)_r_g_b/0.55)] focus:ring-accent/15',
             hasLeft && 'pl-10',
             hasRight && 'pr-10',
           )

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { backendEnabled } from '@/lib/config'
 import { useAuthStore } from '@/stores/auth'
 import { avisoMeta, avisoPorDefecto, useNotificacionesStore, type NotificacionApi } from '@/stores/notificaciones'
@@ -44,6 +44,17 @@ const userRole = computed(() => auth.user?.role ?? 'administrador')
 const userEmail = computed(() => auth.user?.email ?? '')
 
 const collapsed = ref(false)
+
+/** Activo también en sus subrutas (p. ej. /tesis/123 marca «Tesis»). */
+const route = useRoute()
+const isActive = (to?: string) =>
+  !!to && (route.path === to || (to !== `/${userRole.value}` && route.path.startsWith(`${to}/`)))
+
+/** El encabezado gana sombra solo cuando el contenido pasa por debajo. */
+const scrolled = ref(false)
+const onScroll = () => (scrolled.value = window.scrollY > 4)
+onMounted(() => window.addEventListener('scroll', onScroll, { passive: true }))
+onUnmounted(() => window.removeEventListener('scroll', onScroll))
 const mobileOpen = ref(false)
 const search = ref('')
 
@@ -136,12 +147,12 @@ function abrirAviso(n: NotificacionApi) {
 </script>
 
 <template>
-  <div class="flex min-h-dvh bg-bg">
+  <div class="bg-ambient flex min-h-dvh">
     <!-- ── Barra lateral ──────────────────────────────── -->
     <aside
       :class="
         cn(
-          'fixed inset-y-0 left-0 z-40 flex shrink-0 flex-col border-r border-border bg-surface transition-[width,transform] duration-300 ease-[var(--ease-snap)]',
+          'fixed inset-y-0 left-0 z-40 flex shrink-0 flex-col border-r border-border bg-surface/85 backdrop-blur-xl transition-[width,transform] duration-300 ease-[var(--ease-snap)]',
           'lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0',
           collapsed ? 'w-[72px]' : 'w-[264px]',
           mobileOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full',
@@ -187,7 +198,7 @@ function abrirAviso(n: NotificacionApi) {
                   :class="
                     cn(
                       'relative grid size-11 place-items-center rounded-xl transition-colors',
-                      $route.path === link.to
+                      isActive(link.to)
                         ? 'bg-primary-soft text-primary-soft-fg'
                         : 'text-text-muted hover:bg-surface-3 hover:text-text',
                     )
@@ -208,18 +219,32 @@ function abrirAviso(n: NotificacionApi) {
                 type="button"
                 :class="
                   cn(
-                    'group relative flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-[13.5px] font-medium transition-colors',
-                    $route.path === link.to
-                      ? 'bg-primary-soft text-primary-soft-fg'
+                    'group relative flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-[13.5px] font-medium transition-[background-color,color,box-shadow] duration-200',
+                    isActive(link.to)
+                      ? 'bg-gradient-to-r from-primary-soft to-accent-soft/60 text-primary-soft-fg shadow-[inset_0_0_0_1px_rgb(from_var(--accent)_r_g_b/0.12)]'
                       : 'text-text-muted hover:bg-surface-3 hover:text-text',
                   )
                 "
               >
-                <span
-                  v-if="$route.path === link.to"
-                  class="absolute inset-y-2 left-0 w-1 rounded-full bg-accent"
+                <Transition
+                  enter-active-class="transition-[transform,opacity] duration-300 ease-[var(--ease-premium)]"
+                  enter-from-class="scale-y-0 opacity-0"
+                >
+                  <span
+                    v-if="isActive(link.to)"
+                    class="absolute inset-y-2 left-0 w-1 origin-center rounded-full bg-gradient-to-b from-accent to-primary shadow-[0_0_10px_rgb(from_var(--accent)_r_g_b/0.6)]"
+                  />
+                </Transition>
+                <UiIcon
+                  :name="link.icon"
+                  :size="17"
+                  :class="
+                    cn(
+                      'shrink-0 transition-transform duration-300 ease-[var(--ease-premium)] group-hover:translate-x-0.5',
+                      isActive(link.to) && 'text-accent',
+                    )
+                  "
                 />
-                <UiIcon :name="link.icon" :size="17" class="shrink-0" />
                 <span class="flex-1 truncate text-left">{{ link.label }}</span>
                 <UiBadge v-if="link.badge" tone="danger" size="sm">{{ link.badge }}</UiBadge>
               </component>
@@ -264,7 +289,12 @@ function abrirAviso(n: NotificacionApi) {
     <!-- ── Contenido ──────────────────────────────────── -->
     <div class="flex min-w-0 flex-1 flex-col">
       <header
-        class="glass sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b border-border px-4 sm:px-6"
+        :class="
+          cn(
+            'glass sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b px-4 transition-[box-shadow,border-color] duration-300 sm:px-6',
+            scrolled ? 'border-border shadow-[0_8px_24px_-16px_rgb(var(--shadow-color)/0.35)]' : 'border-transparent',
+          )
+        "
       >
         <UiIconButton
           icon="menu"

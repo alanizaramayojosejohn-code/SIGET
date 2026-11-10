@@ -149,6 +149,13 @@
 
   --shadow-color: 13 42 71;
   --shadow-opacity: 1;
+
+  /* Efectos premium */
+  --highlight: rgb(255 255 255 / 0.9);
+  --spotlight: rgb(from var(--accent) r g b / 0.07);
+  --ambient-1: rgb(33 120 172 / 0.1);
+  --ambient-2: rgb(176 28 46 / 0.05);
+  --ambient-3: rgb(13 42 71 / 0.06);
 }
 
 /* ── Tokens semánticos · tema oscuro ──────────────────────── */
@@ -219,6 +226,12 @@
 
   --shadow-color: 0 0 0;
   --shadow-opacity: 2.2;
+
+  --highlight: rgb(255 255 255 / 0.05);
+  --spotlight: rgb(from var(--accent) r g b / 0.12);
+  --ambient-1: rgb(61 158 207 / 0.12);
+  --ambient-2: rgb(212 62 82 / 0.06);
+  --ambient-3: rgb(78 136 189 / 0.08);
 }
 
 /* ── Exposición de tokens semánticos a Tailwind ───────────── */
@@ -292,6 +305,17 @@
       rgb(var(--shadow-color) / calc(0.08 * var(--shadow-opacity))),
     0 32px 64px -16px
       rgb(var(--shadow-color) / calc(0.18 * var(--shadow-opacity)));
+
+  /* Tarjeta: borde de luz arriba + sombra en capas (profundidad sin peso) */
+  --shadow-card: inset 0 1px 0 0 var(--highlight),
+    0 1px 2px 0 rgb(var(--shadow-color) / calc(0.04 * var(--shadow-opacity))),
+    0 4px 12px -6px rgb(var(--shadow-color) / calc(0.08 * var(--shadow-opacity)));
+  --shadow-card-hover: inset 0 1px 0 0 var(--highlight),
+    0 2px 4px -2px rgb(var(--shadow-color) / calc(0.06 * var(--shadow-opacity))),
+    0 18px 36px -14px rgb(var(--shadow-color) / calc(0.18 * var(--shadow-opacity)));
+  /* Resplandor de los botones principales */
+  --shadow-glow: 0 1px 2px 0 rgb(var(--shadow-color) / 0.2),
+    0 6px 16px -6px rgb(from var(--accent) r g b / 0.55);
 }
 
 /* ── Base ─────────────────────────────────────────────────── */
@@ -494,8 +518,9 @@
 }
 
 .pop-enter-active {
-  transition: opacity 0.2s var(--ease-premium),
-    transform 0.2s var(--ease-premium);
+  /* Leve rebote al abrir: se siente físico sin distraer */
+  transition: opacity 0.22s var(--ease-premium),
+    transform 0.38s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 .pop-leave-active {
   transition: opacity 0.14s ease-in, transform 0.14s ease-in;
@@ -503,7 +528,161 @@
 .pop-enter-from,
 .pop-leave-to {
   opacity: 0;
-  transform: translateY(6px) scale(0.97);
+  transform: translateY(10px) scale(0.95);
+}
+
+
+/* ── Efectos premium ──────────────────────────────────────── */
+
+/* Fondo ambiental: luces suaves fijas detrás del contenido */
+@utility bg-ambient {
+  background-color: var(--bg);
+  background-image: radial-gradient(60rem 40rem at 0% 0%, var(--ambient-1), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 0%, var(--ambient-3), transparent 60%),
+    radial-gradient(44rem 32rem at 100% 100%, var(--ambient-2), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* Tarjeta con profundidad: borde de luz superior y elevación al pasar el cursor */
+@utility card-premium {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 0.3s var(--ease-premium), border-color 0.3s var(--ease-premium),
+    transform 0.3s var(--ease-premium);
+}
+
+/*
+ * Luz que sigue al cursor. La posición la escribe la directiva `v-spotlight` en --mx / --my;
+ * sin JavaScript (o con movimiento reducido) simplemente no aparece.
+ */
+@utility spotlight {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s var(--ease-premium);
+    background: radial-gradient(28rem circle at var(--mx, 50%) var(--my, 0%), var(--spotlight), transparent 45%);
+  }
+  &:hover::before {
+    opacity: 1;
+  }
+}
+
+/* Destello que cruza el botón al pasar el cursor */
+@utility shine {
+  overflow: hidden;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.22) 50%, transparent 70%);
+    transform: translateX(-120%);
+  }
+  &:hover::after {
+    transition: transform 0.7s var(--ease-premium);
+    transform: translateX(120%);
+  }
+}
+
+/* Borde con degradado (se ve como un filo de luz) */
+@utility ring-gradient {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(135deg, rgb(from var(--accent) r g b / 0.5), transparent 40%, rgb(from var(--danger) r g b / 0.25));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+}
+
+@keyframes ui-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes ui-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+@keyframes ui-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, -4%, 0) scale(1.08);
+  }
+}
+@keyframes ui-gradient-pan {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+@utility animate-reveal {
+  animation: ui-reveal 0.6s var(--ease-premium) both;
+}
+@utility animate-float {
+  animation: ui-float 6s ease-in-out infinite;
+}
+@utility animate-drift {
+  animation: ui-drift 18s ease-in-out infinite;
+}
+
+/*
+ * Entrada escalonada: los hijos directos aparecen uno tras otro. Se usa en la raíz de cada
+ * página, así el contenido «se construye» en lugar de aparecer de golpe.
+ */
+@utility stagger {
+  & > * {
+    animation: ui-reveal 0.55s var(--ease-premium) both;
+  }
+  & > *:nth-child(1) { animation-delay: 0ms; }
+  & > *:nth-child(2) { animation-delay: 60ms; }
+  & > *:nth-child(3) { animation-delay: 120ms; }
+  & > *:nth-child(4) { animation-delay: 180ms; }
+  & > *:nth-child(5) { animation-delay: 240ms; }
+  & > *:nth-child(6) { animation-delay: 300ms; }
+  & > *:nth-child(n + 7) { animation-delay: 340ms; }
+}
+
+/* Texto con degradado animado (títulos destacados) */
+@utility text-shimmer {
+  background-image: linear-gradient(90deg, var(--text) 0%, var(--accent) 25%, var(--text) 50%, var(--accent) 75%, var(--text) 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: ui-gradient-pan 8s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -514,5 +693,9 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  /* Sin movimiento, la luz que sigue al cursor tampoco aparece */
+  .spotlight::before {
+    display: none;
   }
 }

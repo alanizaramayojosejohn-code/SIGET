@@ -11,12 +11,13 @@ const route = useRoute()
 
   <AppShell v-else>
     <RouterView v-slot="{ Component }">
+      <!-- Al salir, la página se desvanece; al entrar, sus secciones aparecen escalonadas (`stagger`). -->
       <Transition
-        enter-active-class="transition-all duration-300 ease-[var(--ease-premium)]"
-        enter-from-class="translate-y-2 opacity-0"
+        leave-active-class="transition-opacity duration-150 ease-in"
+        leave-to-class="opacity-0"
         mode="out-in"
       >
-        <component :is="Component" />
+        <component :is="Component" class="stagger" />
       </Transition>
     </RouterView>
   </AppShell>

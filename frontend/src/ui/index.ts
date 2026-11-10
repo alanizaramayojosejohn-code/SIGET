@@ -71,3 +71,4 @@ export {
 } from './status'
 export type { ThesisStatus, StatusMeta, UserRole, RoleMeta } from './status'
 export type * from './types'
+export { vSpotlight } from './spotlight'

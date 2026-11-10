@@ -6,12 +6,14 @@ import { backendEnabled } from '@/lib/config'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiButton,
+  UiIcon,
   UiIconButton,
   UiInput,
   UiLogo,
   UiRadioGroup,
   roleMeta,
   useToast,
+  type IconName,
   type RadioOption,
   type UserRole,
 } from '@/ui'
@@ -116,31 +118,90 @@ async function loginWithGoogle() {
     router.push(`/${role.value}`)
   }, 550)
 }
+
+/** Contenido del panel de marca. */
+const features: { icon: IconName; text: string }[] = [
+  { icon: 'clipboard-list', text: 'Tareas y entregas con revisión y observaciones' },
+  { icon: 'scale', text: 'Evaluación del jurado con rúbrica ponderada' },
+  { icon: 'award', text: 'Sustentaciones y actas con nota final' },
+]
+const flow = ['Propuesta', 'Desarrollo', 'Jurado', 'Defensa']
 </script>
 
 <template>
-  <div class="relative flex min-h-dvh items-center justify-center overflow-hidden bg-bg px-4 py-10">
-    <div
-      class="pointer-events-none absolute -top-32 -left-32 size-96 rounded-full bg-navy-500/15 blur-3xl"
+  <div class="bg-ambient relative flex min-h-dvh">
+    <!-- ── Panel de marca (pantallas grandes) ───────────────── -->
+    <aside
+      class="relative hidden w-[46%] max-w-[44rem] shrink-0 overflow-hidden bg-brand-gradient text-white lg:flex lg:flex-col"
       aria-hidden="true"
-    />
-    <div
-      class="pointer-events-none absolute -right-32 -bottom-32 size-96 rounded-full bg-crimson-500/15 blur-3xl"
-      aria-hidden="true"
-    />
+    >
+      <div class="bg-grid absolute inset-0 opacity-[0.12] [mask-image:radial-gradient(ellipse_at_30%_30%,#000_30%,transparent_75%)]" />
+      <div class="animate-drift absolute -top-24 -left-24 size-[28rem] rounded-full bg-steel-300/30 blur-3xl" />
+      <div
+        class="animate-drift absolute -right-32 -bottom-32 size-[30rem] rounded-full bg-crimson-500/30 blur-3xl"
+        style="animation-delay: -9s"
+      />
 
-    <div class="relative w-full max-w-md">
-      <div class="mb-8 flex flex-col items-center gap-5 text-center">
-        <UiLogo variant="full" size="lg" />
+      <div class="relative flex flex-1 flex-col justify-between p-12 xl:p-14">
+        <UiLogo variant="full" size="lg" inverted />
+
+        <div class="animate-reveal max-w-md" style="animation-delay: 120ms">
+          <h2 class="font-display text-[2.4rem] leading-[1.1] font-bold tracking-tight">
+            De la propuesta a la sustentación, en un solo lugar.
+          </h2>
+          <p class="mt-4 text-[15px] leading-relaxed text-white/75">
+            Estudiantes, asesores, jurado y coordinación trabajan sobre el mismo expediente, con cada paso registrado.
+          </p>
+
+          <ul class="mt-8 flex flex-col gap-3.5 text-[14px] text-white/85">
+            <li v-for="(f, i) in features" :key="f.text" class="animate-reveal flex items-center gap-3" :style="{ animationDelay: `${260 + i * 90}ms` }">
+              <span class="grid size-8 place-items-center rounded-lg bg-white/12 ring-1 ring-white/20 backdrop-blur">
+                <UiIcon :name="f.icon" :size="15" />
+              </span>
+              {{ f.text }}
+            </li>
+          </ul>
+        </div>
+
+        <!-- Vista previa flotante: el flujo de una tesis -->
+        <div class="animate-float max-w-sm rounded-2xl bg-white/10 p-4 ring-1 ring-white/20 backdrop-blur-xl" style="animation-delay: -2s">
+          <p class="text-[11px] font-semibold tracking-[0.12em] text-white/60 uppercase">Flujo de una tesis</p>
+          <ol class="mt-3 flex items-center">
+            <li v-for="(step, i) in flow" :key="step" class="flex flex-1 items-center last:flex-none">
+              <span class="flex flex-col items-center gap-1.5">
+                <span
+                  :class="[
+                    'grid size-7 place-items-center rounded-full text-[11px] font-bold ring-1',
+                    i < 3 ? 'bg-white text-navy-800 ring-white' : 'bg-white/10 text-white/70 ring-white/30',
+                    i === 2 && 'animate-pulse-ring',
+                  ]"
+                >
+                  <UiIcon v-if="i < 2" name="check" :size="13" />
+                  <template v-else>{{ i + 1 }}</template>
+                </span>
+                <span class="text-[10.5px] text-white/70">{{ step }}</span>
+              </span>
+              <span v-if="i < flow.length - 1" :class="['mx-1.5 mb-5 h-px flex-1', i < 2 ? 'bg-white/80' : 'bg-white/25']" />
+            </li>
+          </ol>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ── Formulario ────────────────────────────────────── -->
+    <main class="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-10 sm:px-8">
+    <div class="stagger relative w-full max-w-md">
+      <div class="mb-8 flex flex-col items-center gap-5 text-center lg:items-start lg:text-left">
+        <UiLogo variant="full" size="lg" class="lg:hidden" />
         <div>
-          <h1 class="font-display text-xl font-bold text-text">Iniciar sesión</h1>
+          <h1 class="font-display text-2xl font-bold text-text">Bienvenido de nuevo</h1>
           <p class="mt-1.5 text-[13.5px] leading-relaxed text-text-muted">
             Accede con tu cuenta institucional para continuar en SIGET.
           </p>
         </div>
       </div>
 
-      <div class="rounded-2xl border border-border bg-surface p-6 shadow-sm sm:p-7">
+      <div v-spotlight class="card-premium spotlight ring-gradient rounded-2xl p-6 sm:p-7">
         <template v-if="!backendEnabled">
         <UiRadioGroup
           v-model="role"
@@ -230,9 +291,10 @@ async function loginWithGoogle() {
         </form>
       </div>
 
-      <p class="mt-6 text-center text-[12px] text-text-subtle">
+      <p class="mt-6 text-center text-[12px] text-text-subtle lg:text-left">
         ¿Problemas para ingresar? Escribe a la Oficina de Tecnologías de Información.
       </p>
     </div>
+    </main>
   </div>
 </template>

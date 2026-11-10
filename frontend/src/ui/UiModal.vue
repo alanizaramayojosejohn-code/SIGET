@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
         class="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto p-0 sm:items-center sm:p-6"
       >
         <div
-          class="fixed inset-0 bg-overlay backdrop-blur-[3px]"
+          class="fixed inset-0 bg-overlay backdrop-blur-[6px]"
           @click="close"
           aria-hidden="true"
         />
