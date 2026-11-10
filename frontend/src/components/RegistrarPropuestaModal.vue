@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { api, apiErrorMessage, listarTodo } from '@/lib/api'
 import { backendEnabled } from '@/lib/config'
+import { cargarLineas, cargarPeriodos, type LineaApi, type PeriodoApi } from '@/lib/catalogos'
 import { modalidadLabel, type AsesorCargaApi, type ModalidadApi, type TesisApiCompleta } from '@/lib/tesis-api'
 import { UiAlert, UiButton, UiInput, UiModal, UiSelect, useToast, type SelectOption } from '@/ui'
 
@@ -26,11 +27,13 @@ function periodoActual(): string {
 
 const estudiante = ref<string | number | null>(null)
 const titulo = ref<string | number | null>('')
-const linea = ref<string | number | null>('')
+const linea = ref<string | number | null>(null)
 const modalidad = ref<string | number | null>('tesis')
 const periodo = ref<string | number | null>(periodoActual())
 const asesor = ref<string | number | null>('')
 
+const lineas = ref<LineaApi[]>([])
+const periodos = ref<PeriodoApi[]>([])
 const estudiantes = ref<UsuarioApi[]>([])
 const asesores = ref<AsesorCargaApi[]>([])
 const cargando = ref(false)
@@ -50,6 +53,15 @@ const demoAsesores: AsesorCargaApi[] = [
 /** Universitarios activos que aún no tienen tesis, y docentes con su carga como asesor. */
 async function cargar() {
   errorCarga.value = ''
+  // Los catálogos son opcionales: sin ellos se escriben línea y periodo a mano.
+  void Promise.all([cargarLineas(true), cargarPeriodos()])
+    .then(([l, p]) => {
+      lineas.value = l
+      periodos.value = p
+      const vigente = p.find((x) => x.current)
+      if (vigente) periodo.value = vigente.code
+    })
+    .catch(() => undefined)
   if (!backendEnabled) {
     estudiantes.value = demoEstudiantes
     asesores.value = demoAsesores
@@ -76,7 +88,7 @@ watch(open, (value) => {
   if (!value) return
   estudiante.value = null
   titulo.value = ''
-  linea.value = ''
+  linea.value = null
   modalidad.value = 'tesis'
   periodo.value = periodoActual()
   asesor.value = ''
@@ -95,6 +107,11 @@ const opcionesAsesor = computed<SelectOption[]>(() => [
     disabled: a.full,
   })),
 ])
+const opcionesLinea = computed<SelectOption[]>(() => lineas.value.map((l) => ({ value: l.name, label: l.name })))
+const opcionesPeriodo = computed<SelectOption[]>(() =>
+  periodos.value.map((p) => ({ value: p.code, label: p.current ? `${p.code} (vigente)` : p.code })),
+)
+
 const opcionesModalidad: SelectOption[] = (Object.keys(modalidadLabel) as ModalidadApi[]).map((m) => ({
   value: m,
   label: modalidadLabel[m],
@@ -170,9 +187,18 @@ async function registrar() {
         :error="mostrar('titulo')"
         required
       />
-      <UiInput v-model="linea" label="Línea de investigación" placeholder="Ej. Ciencia de datos" :error="mostrar('linea')" required />
+      <UiSelect
+        v-if="opcionesLinea.length"
+        v-model="linea"
+        :options="opcionesLinea"
+        label="Línea de investigación"
+        :error="mostrar('linea')"
+        required
+      />
+      <UiInput v-else v-model="linea" label="Línea de investigación" placeholder="Ej. Ciencia de datos" :error="mostrar('linea')" required />
       <UiSelect v-model="modalidad" :options="opcionesModalidad" label="Modalidad" required />
-      <UiInput v-model="periodo" label="Periodo" placeholder="2026-II" :error="mostrar('periodo')" required />
+      <UiSelect v-if="opcionesPeriodo.length" v-model="periodo" :options="opcionesPeriodo" label="Periodo" :error="mostrar('periodo')" required />
+      <UiInput v-else v-model="periodo" label="Periodo" placeholder="2026-II" :error="mostrar('periodo')" required />
       <UiSelect
         v-model="asesor"
         :options="opcionesAsesor"

@@ -15,6 +15,7 @@ import { CreateAssignmentMaterials1730000010000 } from './1730000010000-create-a
 import { AddUserLastAccess1730000011000 } from './1730000011000-add-user-last-access.js';
 
 import { CreateAuditLog1730000013000 } from './1730000013000-create-audit-log.js';
+import { CreateCatalogs1730000015000 } from './1730000015000-create-catalogs.js';
 
 /** Migraciones en orden cronológico. Se registran aquí de forma explícita (sin globs). */
 export const migrations: (new () => MigrationInterface)[] = [
@@ -33,4 +34,5 @@ export const migrations: (new () => MigrationInterface)[] = [
   UsersPreregistration1730000012000,
   CreateAuditLog1730000013000,
   UserMustChangePassword1730000014000,
+  CreateCatalogs1730000015000,
 ];

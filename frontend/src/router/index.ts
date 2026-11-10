@@ -182,6 +182,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Usuarios y roles' },
   },
   {
+    path: '/catalogos',
+    name: 'catalogos',
+    component: () => import('@/views/CatalogosView.vue'),
+    meta: { title: 'Catálogos', role: 'administrador' },
+  },
+  {
     path: '/auditoria',
     name: 'auditoria',
     component: () => import('@/views/AuditoriaView.vue'),

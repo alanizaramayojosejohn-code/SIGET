@@ -36,6 +36,8 @@ export const entidadLabel: Record<string, string> = {
   defense_scores: 'Notas del acta',
   events: 'Cronograma',
   users: 'Usuarios',
+  research_lines: 'Líneas de investigación',
+  academic_periods: 'Periodos académicos',
 }
 
 export const accionLabel: Record<AuditoriaApi['action'], string> = {

@@ -12,6 +12,7 @@ import {
   type ModalidadApi,
   type TesisApiCompleta,
 } from '@/lib/tesis-api'
+import { cargarLineas } from '@/lib/catalogos'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiAlert,
@@ -359,8 +360,19 @@ const opcionesModalidad: SelectOption[] = (Object.keys(modalidadLabel) as Modali
 const tituloValido = computed(() => String(titulo.value ?? '').trim().length >= 5)
 const lineaValida = computed(() => String(linea.value ?? '').trim().length >= 2)
 
+const opcionesLinea = ref<SelectOption[]>([])
+
 function abrirEdicion() {
   if (!tesis.value) return
+  const actual = tesis.value.line
+  cargarLineas(true)
+    .then((ls) => {
+      const nombres = ls.map((l) => l.name)
+      // La línea actual se conserva aunque ya no esté activa en el catálogo.
+      if (actual && !nombres.some((n) => n.toLowerCase() === actual.toLowerCase())) nombres.unshift(actual)
+      opcionesLinea.value = nombres.map((n) => ({ value: n, label: n }))
+    })
+    .catch(() => (opcionesLinea.value = []))
   titulo.value = tesis.value.title
   linea.value = tesis.value.line
   modalidad.value = tesis.value.modality
@@ -638,7 +650,8 @@ const nota = (n: number | null | undefined) => (n === null || n === undefined ? 
           required
           :error="tituloValido ? undefined : 'Mínimo 5 caracteres'"
         />
-        <UiInput v-model="linea" label="Línea de investigación" required :error="lineaValida ? undefined : 'Mínimo 2 caracteres'" />
+        <UiSelect v-if="opcionesLinea.length > 1" v-model="linea" :options="opcionesLinea" label="Línea de investigación" required />
+        <UiInput v-else v-model="linea" label="Línea de investigación" required :error="lineaValida ? undefined : 'Mínimo 2 caracteres'" />
         <UiSelect v-model="modalidad" :options="opcionesModalidad" label="Modalidad" required />
       </div>
       <template #footer>

@@ -410,18 +410,18 @@ const statusOptions: SelectOption[] = [
   })),
 ]
 
-const lineOptions: SelectOption[] = [
+const lineOptions = computed<SelectOption[]>(() => [
   { value: '', label: 'Todas las líneas' },
   ...[...new Set(rows.value.map((row) => row.line))].sort().map((value) => ({ value, label: value })),
-]
+])
 
-const advisorOptions: SelectOption[] = [
+const advisorOptions = computed<SelectOption[]>(() => [
   { value: '', label: 'Todos los asesores' },
   ...[...new Set(rows.value.map((row) => row.advisor).filter((name): name is string => Boolean(name)))]
     .sort()
     .map((value) => ({ value, label: value })),
   { value: '__sin__', label: 'Sin asesor asignado' },
-]
+])
 
 const hasFilters = computed(
   () => Boolean(search.value || status.value || line.value || advisor.value),
