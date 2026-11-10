@@ -68,6 +68,18 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Expediente' },
   },
   {
+    path: '/gestion/sustentaciones',
+    name: 'gestion-sustentaciones',
+    component: () => import('@/views/SustentacionesGestionView.vue'),
+    meta: { title: 'Sustentaciones' },
+  },
+  {
+    path: '/gestion/actas',
+    name: 'gestion-actas',
+    component: () => import('@/views/SustentacionesGestionView.vue'),
+    meta: { title: 'Actas' },
+  },
+  {
     path: '/designaciones',
     name: 'designaciones',
     component: () => import('@/views/DesignacionesView.vue'),

@@ -812,7 +812,7 @@ function notImplemented(what: string) {
             icon="calendar"
             label="Ver cronograma"
             size="sm"
-            @click="notImplemented('Cronograma de sustentaciones')"
+            @click="router.push('/gestion/sustentaciones')"
           />
         </template>
   
@@ -866,9 +866,9 @@ function notImplemented(what: string) {
               <UiButton
                 variant="link"
                 size="xs"
-                @click="notImplemented(`Acta de ${defense.code}`)"
+                @click="router.push('/gestion/actas')"
               >
-                Preparar acta
+                Ver acta
               </UiButton>
             </div>
           </li>
