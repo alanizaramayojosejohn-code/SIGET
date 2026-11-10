@@ -49,7 +49,8 @@ export class AuditSubscriber implements EntitySubscriberInterface {
   }
 
   private async write(event: AnyEvent, action: AuditAction, entityId: string, row: Row, changes: FieldChanges) {
-    if (event.metadata.target === AuditLog || !entityId) return;
+    // Los avisos son un efecto derivado de otros cambios (ya auditados), no un dato de negocio.
+    if (event.metadata.target === AuditLog || event.metadata.tableName === 'notifications' || !entityId) return;
     if (Object.keys(changes).length === 0) return;
 
     const table = event.metadata.tableName;
