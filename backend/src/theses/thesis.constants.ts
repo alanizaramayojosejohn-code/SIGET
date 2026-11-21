@@ -21,7 +21,7 @@ export type TutorRole = (typeof TUTOR_ROLES)[number];
 
 /**
  * Estados que el asesor de la tesis puede fijar por su cuenta. El resto (tema aprobado,
- * jurado, sustentación, resultado final) los decide coordinación.
+ * jurado, defensa, resultado final) los decide coordinación.
  */
 export const ASESOR_STATUSES: readonly ThesisStatus[] = ['observada', 'en_desarrollo', 'en_revision'];
 

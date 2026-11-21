@@ -3,7 +3,7 @@ import { BaseEntity } from '../database/base.entity.js';
 import { User } from '../users/user.entity.js';
 import { Defense } from './defense.entity.js';
 
-/** Nota (0–20) que un miembro del jurado puso en el acta de una sustentación. */
+/** Nota (0–20) que un miembro del jurado puso en el acta de una defensa. */
 @Entity('defense_scores')
 @Unique(['defenseId', 'jurorId'])
 export class DefenseScore extends BaseEntity {

@@ -46,7 +46,7 @@ const yoDemo = { id: 'yo', name: auth.user?.name ?? 'Yo' }
 const demo: AgendaItemApi[] = [
   { id: 'e1', kind: 'reunion', title: 'Reunión de seguimiento', detail: 'Revisar avance del capítulo III', startsAt: enDias(1, 10), location: 'Oficina de asesoría', thesis: { id: 't1', code: 'EXP-2026-0042', studentName: 'Diego Mamani Peralta' }, ref: { type: 'event', id: 'e1' }, createdBy: yoDemo },
   { id: 'k1', kind: 'entrega', title: 'Entrega: Comparativa de modelos', detail: 'Dr. Hernán Cáceres Loayza', startsAt: enDias(3, 23, 59), location: null, thesis: null, ref: { type: 'task', id: 'k1' } },
-  { id: 'd1', kind: 'sustentacion', title: 'Sustentación EXP-2026-0188', detail: 'Mariana Huanca Torres', startsAt: enDias(4, 10), location: 'Auditorio A', thesis: { id: 't2', code: 'EXP-2026-0188', studentName: 'Mariana Huanca Torres' }, ref: { type: 'defense', id: 'd1' } },
+  { id: 'd1', kind: 'sustentacion', title: 'Defensa EXP-2026-0188', detail: 'Mariana Huanca Torres', startsAt: enDias(4, 10), location: 'Auditorio A', thesis: { id: 't2', code: 'EXP-2026-0188', studentName: 'Mariana Huanca Torres' }, ref: { type: 'defense', id: 'd1' } },
   { id: 'h1', kind: 'hito', title: 'Cierre de informes finales', detail: 'Periodo 2026-II', startsAt: enDias(14, 23, 59), location: null, thesis: null, ref: { type: 'event', id: 'h1' }, createdBy: { id: 'coord', name: 'Coordinación' } },
   { id: 'e0', kind: 'reunion', title: 'Revisión del marco teórico', detail: '', startsAt: enDias(-5, 16), location: 'Aula virtual', thesis: { id: 't1', code: 'EXP-2026-0042', studentName: 'Diego Mamani Peralta' }, ref: { type: 'event', id: 'e0' }, createdBy: yoDemo },
 ]
@@ -258,7 +258,7 @@ async function confirmarBorrado() {
   <div class="flex flex-col gap-5 sm:gap-6">
     <UiPageHeader
       title="Agenda"
-      description="Tus reuniones, hitos del periodo, vencimientos de entregas y sustentaciones."
+      description="Tus reuniones, hitos del periodo, vencimientos de entregas y defensas."
       icon="calendar"
     >
       <template v-if="puedeCitar" #actions>

@@ -36,7 +36,7 @@ const STATUS_LABEL: Record<string, string> = {
   en_desarrollo: 'En desarrollo',
   en_revision: 'En revisión',
   jurado: 'Con jurado',
-  sustentacion: 'Sustentación',
+  sustentacion: 'Defensa',
   aprobada: 'Aprobada',
   desaprobada: 'Desaprobada',
   archivada: 'Archivada',
@@ -88,7 +88,7 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
       case 'thesis_reports':
         return this.onReport(m, row);
       case 'defenses':
-        return this.onDefense(m, row, 'Sustentación programada');
+        return this.onDefense(m, row, 'Defensa programada');
       case 'events':
         return this.onMeeting(m, row);
     }
@@ -107,7 +107,7 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
       case 'defenses':
         if (changed(before, after, 'closedAt') && row.closedAt) return this.onRecordClosed(m, row);
         if (row.status === 'programada' && (changed(before, after, 'startsAt') || changed(before, after, 'place'))) {
-          return this.onDefense(m, row, 'Sustentación reprogramada');
+          return this.onDefense(m, row, 'Defensa reprogramada');
         }
         return;
       case 'evaluations':
@@ -119,7 +119,7 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
   async afterRemove(event: RemoveEvent<ObjectLiteral>) {
     if (event.metadata.tableName !== 'defenses') return;
     const row = (event.databaseEntity ?? event.entity) as Row | undefined;
-    if (row?.thesisId) await this.onDefense(event.manager, row, 'Sustentación cancelada');
+    if (row?.thesisId) await this.onDefense(event.manager, row, 'Defensa cancelada');
   }
 
   // ── Destinatarios ────────────────────────────────────────────
@@ -271,7 +271,7 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
     const resultado = row.result === 'aprobado' ? 'aprobada' : 'desaprobada';
     await this.send(m, [t.student_id, ...(await this.tutors(m, t.id))], {
       kind: 'acta',
-      title: `Acta cerrada: sustentación ${resultado}`,
+      title: `Acta cerrada: defensa ${resultado}`,
       detail: `${t.code} · nota final ${String(row.finalScore ?? '—')}`,
       link: '/agenda',
     });

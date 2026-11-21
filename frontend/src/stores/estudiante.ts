@@ -83,7 +83,7 @@ export const eventoTipoMeta: Record<EventoTipo, { label: string; tone: BadgeTone
   entrega: { label: 'Entrega', tone: 'accent', icon: 'upload' },
   reunion: { label: 'Reunión', tone: 'teal', icon: 'users' },
   hito: { label: 'Hito', tone: 'violet', icon: 'flag' },
-  sustentacion: { label: 'Sustentación', tone: 'primary', icon: 'calendar-check' },
+  sustentacion: { label: 'Defensa', tone: 'primary', icon: 'calendar-check' },
 }
 
 /** Imagen de ejemplo autocontenida (SVG) para la demo, sin depender de servicios externos. */
@@ -326,7 +326,7 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     tutores.value = [...vistos.values()]
   }
 
-  /** Mi cronograma: reuniones, hitos, vencimientos de mis tareas y mi sustentación. */
+  /** Mi cronograma: reuniones, hitos, vencimientos de mis tareas y mi defensa. */
   async function cargarAgenda() {
     if (!backendEnabled) return
     try {

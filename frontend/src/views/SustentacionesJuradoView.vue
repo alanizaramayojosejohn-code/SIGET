@@ -19,7 +19,7 @@ import {
 const store = useJuradoStore()
 const toast = useToast()
 
-/** El presidente puede dar la sustentación por realizada cuando llega su fecha. */
+/** El presidente puede dar la defensa por realizada cuando llega su fecha. */
 const puedeRealizar = (s: { presidente?: boolean; estado: string; at: string }) =>
   Boolean(s.presidente) && s.estado === 'programada' && new Date(s.at).getTime() <= Date.now()
 
@@ -29,7 +29,7 @@ async function realizar(id: string) {
   realizando.value = id
   try {
     await store.marcarRealizada(id)
-    toast.success('Sustentación realizada', { description: 'Ya puedes registrar tu nota en las actas.', icon: 'check-circle' })
+    toast.success('Defensa realizada', { description: 'Ya puedes registrar tu nota en las actas.', icon: 'check-circle' })
   } catch (error) {
     toast.error('No se pudo registrar', { description: apiErrorMessage(error), icon: 'x-circle' })
   } finally {
@@ -64,7 +64,7 @@ const fechaLarga = (iso: string) =>
 <template>
   <div class="flex flex-col gap-5 sm:gap-6">
     <UiPageHeader
-      title="Sustentaciones"
+      title="Defensas"
       description="Tu agenda como miembro del jurado: fecha, lugar y quiénes te acompañan."
       icon="calendar-check"
     />
@@ -125,7 +125,7 @@ const fechaLarga = (iso: string) =>
       v-else
       bordered
       icon="calendar"
-      :title="vista === 'proximas' ? 'Sin sustentaciones próximas' : 'Aún no participas en sustentaciones'"
+      :title="vista === 'proximas' ? 'Sin defensas próximas' : 'Aún no participas en defensas'"
     />
   </div>
 </template>

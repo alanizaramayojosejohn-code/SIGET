@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { apiErrorMessage } from '@/lib/api'
 import { backendEnabled } from '@/lib/config'
-import { ESTADOS_SUBIDA_INFORME, guardarArchivo, modalidadLabel } from '@/lib/tesis-api'
+import { abrirArchivo, ESTADOS_SUBIDA_INFORME, guardarArchivo, modalidadLabel } from '@/lib/tesis-api'
 import { useEstudianteStore } from '@/stores/estudiante'
 import {
   UiAlert,
@@ -97,6 +97,29 @@ async function descargar(id: string, nombre: string) {
     guardarArchivo(await store.descargarInforme(id), nombre)
   } catch (error) {
     toast.error('No se pudo descargar', { description: apiErrorMessage(error) })
+  } finally {
+    descargando.value = null
+  }
+}
+
+/** Muestra la versión en una pestaña nueva si es PDF o imagen; si no, la descarga. */
+async function ver(id: string, nombre: string) {
+  if (!backendEnabled) {
+    toast.info('Vista no disponible', { description: 'En la demo los archivos son solo de ejemplo.' })
+    return
+  }
+  descargando.value = id
+  try {
+    const resultado = abrirArchivo(await store.descargarInforme(id), nombre)
+    if (resultado === 'descargado') {
+      toast.info('Se descargó el archivo', { description: 'Este tipo de archivo no se puede mostrar en el navegador.' })
+    } else if (resultado === 'bloqueado') {
+      toast.warning('No se pudo abrir', {
+        description: 'El navegador bloqueó la pestaña nueva. Permite las ventanas emergentes para este sitio.',
+      })
+    }
+  } catch (error) {
+    toast.error('No se pudo abrir', { description: apiErrorMessage(error) })
   } finally {
     descargando.value = null
   }
@@ -195,6 +218,13 @@ async function descargar(id: string, nombre: string) {
                 </p>
                 <p v-if="informe.comment" class="mt-1.5 text-[12.5px] text-text-muted">{{ informe.comment }}</p>
               </div>
+              <UiIconButton
+                icon="eye"
+                label="Ver en el navegador"
+                size="sm"
+                :loading="descargando === informe.id"
+                @click="ver(informe.id, informe.originalName)"
+              />
               <UiIconButton
                 icon="download"
                 label="Descargar"

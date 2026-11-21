@@ -97,7 +97,7 @@ const seedStats: StatTile[] = [
     deltaLabel: 'últimos 30 días',
   },
   {
-    label: 'Sustentaciones del mes',
+    label: 'Defensas del mes',
     value: 7,
     icon: 'calendar-check',
     tone: 'accent',
@@ -194,7 +194,7 @@ const stats = computed<StatTile[]>(() => {
     { label: 'Expedientes activos', value: theses.filter((t) => !CLOSED.includes(t.status)).length, icon: 'book-open', tone: 'primary' },
     { label: 'Informes en revisión', value: theses.filter((t) => t.status === 'en_revision').length, icon: 'eye', tone: 'warning' },
     {
-      label: 'Sustentaciones del mes',
+      label: 'Defensas del mes',
       value: monthDefenses.length,
       icon: 'calendar-check',
       tone: 'accent',
@@ -245,7 +245,7 @@ const funnelChart = computed<ChartDatum[]>(() =>
   })),
 )
 
-// ── Sustentaciones por mes (últimos seis) ──────────────────
+// ── Defensas por mes (últimos seis) ──────────────────
 
 const monthName = new Intl.DateTimeFormat('es-PE', { month: 'short' })
 const seedPerMonth = [3, 4, 2, 5, 6, 7]
@@ -453,7 +453,13 @@ function openThesis(row: { id: string }) {
   router.push({ name: 'tesis-detalle', params: { id: row.id } })
 }
 
-// ── Próximas sustentaciones ────────────────────────────────
+/** Clic en la fila: las tesis por programar abren directamente el formulario de la defensa. */
+function onRowClick(row: { id: string; kind?: PendingKind }) {
+  if (row.kind === 'programar') router.push({ path: '/cronograma', query: { tesis: row.id } })
+  else openThesis(row)
+}
+
+// ── Próximas defensas ────────────────────────────────
 
 const seedDefenses = [
   {
@@ -598,7 +604,7 @@ const exportMenu: DropdownItem[] = [
   { header: 'Descargar' },
   { label: 'Resumen del periodo (PDF)', icon: 'file-text', value: 'summary' },
   { label: 'Expedientes activos (XLSX)', icon: 'bar-chart', value: 'active' },
-  { label: 'Cronograma de sustentaciones (PDF)', icon: 'calendar', value: 'defenses' },
+  { label: 'Cronograma de defensas (PDF)', icon: 'calendar', value: 'defenses' },
 ]
 
 function blocked() {
@@ -645,7 +651,7 @@ async function onExport(item: DropdownItem) {
           .map((d) => ({ code: d.thesis.code, student: d.student.name, at: d.startsAt, place: d.place, jury: d.jury.map((j) => j.name) }))
       : seedDefenses
     const ok = imprimirDocumento({
-      titulo: 'Cronograma de sustentaciones',
+      titulo: 'Cronograma de defensas',
       subtitulo: `${list.length} programada${list.length === 1 ? '' : 's'}`,
       columnas: ['Fecha', 'Expediente', 'Estudiante', 'Lugar', 'Jurado'],
       filas: list.map((d) => [formatDateTime(d.at), d.code, d.student, d.place, d.jury.join(', ')]),
@@ -785,7 +791,7 @@ function notImplemented(what: string) {
         empty-description="Cuando llegue un expediente a esta etapa aparecerá en la bandeja."
         empty-icon="check-circle"
         class="rounded-none! border-x-0! border-b-0! shadow-none!"
-        @row-click="openThesis"
+        @row-click="onRowClick"
       >
         <template #cell-code="{ row }">
           <div class="flex flex-col items-start gap-1">
@@ -835,15 +841,15 @@ function notImplemented(what: string) {
     <div class="grid items-start gap-5 lg:grid-cols-5">
       <UiCard
         class="min-w-0 lg:col-span-3"
-        title="Sustentaciones por mes"
+        title="Defensas por mes"
         description="Últimos seis meses, incluido el mes en curso."
         icon="calendar-check"
       >
         <UiBarChart
           :items="defensesPerMonth"
-          label="Sustentaciones realizadas por mes"
+          label="Defensas realizadas por mes"
           orientation="vertical"
-          value-label="Sustentaciones"
+          value-label="Defensas"
           :height="170"
         />
       </UiCard>
@@ -858,9 +864,9 @@ function notImplemented(what: string) {
       </UiCard>
     </div>
 
-    <!-- ── Sustentaciones · carga · actividad ───────────── -->
+    <!-- ── Defensas · carga · actividad ───────────── -->
     <div class="grid items-start gap-5 lg:grid-cols-2 xl:grid-cols-3">
-      <UiCard title="Próximas sustentaciones" icon="calendar-check">
+      <UiCard title="Próximas defensas" icon="calendar-check">
         <template #actions>
           <UiIconButton
             icon="calendar"

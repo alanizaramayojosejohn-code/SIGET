@@ -87,7 +87,7 @@ export class ThesesController {
   @Delete(':id/jury')
   @HttpCode(204)
   @Roles('administrador')
-  @ApiOperation({ summary: 'Quita el jurado y devuelve la tesis a «en revisión» (solo antes de la sustentación)' })
+  @ApiOperation({ summary: 'Quita el jurado y devuelve la tesis a «en revisión» (solo antes de la defensa)' })
   clearJury(@Param('id', ParseUUIDPipe) id: string) {
     return this.jury.clear(id);
   }

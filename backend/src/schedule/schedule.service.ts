@@ -118,7 +118,7 @@ export class ScheduleService {
     }));
   }
 
-  /** Sustentaciones programadas de las tesis a las que el usuario tiene acceso. */
+  /** Defensas programadas de las tesis a las que el usuario tiene acceso. */
   private async defenseItems(user: User, from: Date, to: Date): Promise<ScheduleItem[]> {
     const qb = this.defenses
       .createQueryBuilder('d')
@@ -138,7 +138,7 @@ export class ScheduleService {
     return rows.map((d) => ({
       id: d.id,
       kind: 'sustentacion',
-      title: `Sustentación: ${d.thesis.student.name}`,
+      title: `Defensa: ${d.thesis.student.name}`,
       detail: d.thesis.title,
       startsAt: d.startsAt.toISOString(),
       location: d.place,

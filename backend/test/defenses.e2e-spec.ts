@@ -25,7 +25,7 @@ const T = {
 
 const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
 
-describe('Sustentaciones (e2e)', () => {
+describe('Defensas (e2e)', () => {
   let app: INestApplication;
   let db: DataSource;
   let http: Awaited<ReturnType<typeof createTestApp>>['http'];
@@ -93,7 +93,7 @@ describe('Sustentaciones (e2e)', () => {
     db.query(`UPDATE defenses SET starts_at = now() - interval '1 hour' WHERE id = $1`, [defenseId]);
 
   describe('programar', () => {
-    it('programa la sustentación y devuelve el jurado ordenado', async () => {
+    it('programa la defensa y devuelve el jurado ordenado', async () => {
       const res = await schedule(thesis.diego, { note: 'Traer proyector' }).expect(201);
       expect(res.body).toMatchObject({
         status: 'programada',
@@ -134,12 +134,12 @@ describe('Sustentaciones (e2e)', () => {
       await schedule(thesis.diego).expect(409);
     });
 
-    it('una tesis tiene una sola sustentación', async () => {
+    it('una tesis tiene una sola defensa', async () => {
       await schedule(thesis.diego).expect(201);
       await schedule(thesis.diego, { startsAt: inHours(100) }).expect(409);
     });
 
-    it('un miembro del jurado no puede tener dos sustentaciones con menos de 2 horas de diferencia', async () => {
+    it('un miembro del jurado no puede tener dos defensas con menos de 2 horas de diferencia', async () => {
       await schedule(thesis.diego, { startsAt: inHours(48) }).expect(201);
       // Mariana comparte a Raúl con Diego.
       await schedule(thesis.mariana, { startsAt: inHours(49) }).expect(409);
@@ -194,7 +194,7 @@ describe('Sustentaciones (e2e)', () => {
       await schedule(thesis.diego).expect(201);
     });
 
-    it('una sustentación ya realizada no se modifica ni se cancela', async () => {
+    it('una defensa ya realizada no se modifica ni se cancela', async () => {
       await pastDate(id);
       await http().post(`/api/defenses/${id}/hold`).set(admin()).expect(200);
       await patch({ place: 'Otro' }).expect(409);
@@ -303,13 +303,13 @@ describe('Sustentaciones (e2e)', () => {
         (i) => i.kind === 'sustentacion',
       );
 
-    it('la sustentación programada aparece a quien corresponde y desaparece al realizarse', async () => {
+    it('la defensa programada aparece a quien corresponde y desaparece al realizarse', async () => {
       const id = (await schedule(thesis.diego, { place: 'Auditorio A' }).expect(201)).body.id;
 
       for (const who of [T.diego, T.carla, T.raul, T.hernan, T.admin]) {
         const items = await agenda(who);
         expect(items).toHaveLength(1);
-        expect(items[0]).toMatchObject({ title: 'Sustentación: Diego Mamani Peralta', location: 'Auditorio A', ref: { type: 'defense' } });
+        expect(items[0]).toMatchObject({ title: 'Defensa: Diego Mamani Peralta', location: 'Auditorio A', ref: { type: 'defense' } });
       }
       for (const who of [T.mariana, T.lucia, T.cesar]) expect(await agenda(who)).toHaveLength(0);
 

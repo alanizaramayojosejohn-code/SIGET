@@ -12,7 +12,7 @@ import {
   type DefenseStatus,
 } from './defense.constants.js';
 
-/** Sustentación de una tesis: fecha, lugar y modalidad. Cada tesis tiene una sola. */
+/** Defensa de una tesis: fecha, lugar y modalidad. Cada tesis tiene una sola. */
 @Entity('defenses')
 export class Defense extends BaseEntity {
   @Column({ name: 'thesis_id', type: 'uuid', unique: true })

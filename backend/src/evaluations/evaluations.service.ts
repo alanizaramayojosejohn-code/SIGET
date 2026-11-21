@@ -224,7 +224,7 @@ export class EvaluationsService {
   /**
    * Emite mi dictamen (definitivo). Exige los cinco criterios; «aprobado» exige nota final ≥ 11 y
    * «observado» al menos una observación. Si con este dictamen ya votaron los tres miembros, se decide
-   * el estado de la tesis: todos aprueban → sustentación; dos o más desaprueban → desaprobada; si no → observada.
+   * el estado de la tesis: todos aprueban → defensa; dos o más desaprueban → desaprobada; si no → observada.
    */
   async verdict(user: User, thesisId: string, dto: VerdictDto) {
     await this.withDraft(user, thesisId, async (tx, evaluation, thesis) => {

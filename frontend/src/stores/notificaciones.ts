@@ -42,7 +42,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
       ? []
       : [
           { id: 'n1', kind: 'revision', title: 'Entrega con observaciones', detail: 'Capítulo III · Marco teórico', link: '/tareas', createdAt: hace(20), readAt: null },
-          { id: 'n2', kind: 'sustentacion', title: 'Sustentación programada', detail: 'EXP-2026-0188 · 14 nov. 2026, 10:00 · Auditorio A', link: '/agenda', createdAt: hace(120), readAt: null },
+          { id: 'n2', kind: 'sustentacion', title: 'Defensa programada', detail: 'EXP-2026-0188 · 14 nov. 2026, 10:00 · Auditorio A', link: '/agenda', createdAt: hace(120), readAt: null },
           { id: 'n3', kind: 'reunion', title: 'Nueva reunión: Seguimiento', detail: 'Mañana, 10:00 · Oficina de asesoría', link: '/agenda', createdAt: hace(60 * 26), readAt: hace(60 * 20) },
         ],
   )

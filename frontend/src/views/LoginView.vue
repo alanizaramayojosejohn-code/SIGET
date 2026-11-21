@@ -123,7 +123,7 @@ async function loginWithGoogle() {
 const features: { icon: IconName; text: string }[] = [
   { icon: 'clipboard-list', text: 'Tareas y entregas con revisión y observaciones' },
   { icon: 'scale', text: 'Evaluación del jurado con rúbrica ponderada' },
-  { icon: 'award', text: 'Sustentaciones y actas con nota final' },
+  { icon: 'award', text: 'Defensas y actas con nota final' },
 ]
 const flow = ['Propuesta', 'Desarrollo', 'Jurado', 'Defensa']
 </script>
@@ -147,7 +147,7 @@ const flow = ['Propuesta', 'Desarrollo', 'Jurado', 'Defensa']
 
         <div class="animate-reveal max-w-md" style="animation-delay: 120ms">
           <h2 class="font-display text-[2.4rem] leading-[1.1] font-bold tracking-tight">
-            De la propuesta a la sustentación, en un solo lugar.
+            De la propuesta a la defensa, en un solo lugar.
           </h2>
           <p class="mt-4 text-[15px] leading-relaxed text-white/75">
             Estudiantes, asesores, jurado y coordinación trabajan sobre el mismo expediente, con cada paso registrado.

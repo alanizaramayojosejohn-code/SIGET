@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiErrorMessage } from '@/lib/api'
 import { backendEnabled } from '@/lib/config'
+import { abrirArchivo } from '@/lib/tesis-api'
 import { criterios, dictamenMeta, useJuradoStore, type Dictamen } from '@/stores/jurado'
 import {
   UiAlert,
@@ -113,6 +114,26 @@ async function descargar() {
     toast.error('No se pudo descargar', { description: apiErrorMessage(error), icon: 'x-circle' })
   }
 }
+
+/** Muestra el informe en una pestaña nueva si es PDF o imagen; si no, lo descarga. */
+async function ver() {
+  if (!backendEnabled || !tesis.value) {
+    toast.info('Vista no disponible', { description: 'En la demo este archivo es solo de ejemplo.', icon: 'info' })
+    return
+  }
+  try {
+    const resultado = abrirArchivo(await store.descargarInforme(tesis.value.id), tesis.value.informe.archivo)
+    if (resultado === 'descargado') {
+      toast.info('Se descargó el archivo', { description: 'Este tipo de archivo no se puede mostrar en el navegador.' })
+    } else if (resultado === 'bloqueado') {
+      toast.warning('No se pudo abrir', {
+        description: 'El navegador bloqueó la pestaña nueva. Permite las ventanas emergentes para este sitio.',
+      })
+    }
+  } catch (error) {
+    toast.error('No se pudo abrir', { description: apiErrorMessage(error), icon: 'x-circle' })
+  }
+}
 </script>
 
 <template>
@@ -151,6 +172,7 @@ async function descargar() {
             Versión {{ tesis.informe.version }} · {{ formatDate(tesis.informe.at) }}
           </p>
         </div>
+        <UiButton variant="secondary" size="sm" icon="eye" @click="ver">Ver</UiButton>
         <UiButton variant="secondary" size="sm" icon="download" @click="descargar">Descargar</UiButton>
       </div>
     </UiCard>

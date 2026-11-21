@@ -62,7 +62,7 @@ interface MiTesisApi {
   report: { id: string; version: number; originalName: string } | null
 }
 
-/** Sustentación tal como la devuelve `GET /defenses`. */
+/** Defensa tal como la devuelve `GET /defenses`. */
 interface SustentacionApi {
   id: string
   startsAt: string
@@ -90,7 +90,7 @@ export interface Sustentacion {
   /** Nota que cada miembro puso en el acta; `yo` es la mía. */
   acta: { yo: number | null; otros: Record<string, number> }
   cerrada: boolean
-  /** Soy el presidente del jurado: puedo dar la sustentación por realizada. */
+  /** Soy el presidente del jurado: puedo dar la defensa por realizada. */
   presidente?: boolean
 }
 
@@ -296,7 +296,7 @@ export const useJuradoStore = defineStore('jurado', () => {
         .filter((d) => mios.has(d.thesis.id) && d.jury.some((j) => j.id === yoId.value))
         .map(aSustentacion)
     } catch (error) {
-      errorCarga.value = apiErrorMessage(error, 'No pudimos cargar tus tesis y sustentaciones.')
+      errorCarga.value = apiErrorMessage(error, 'No pudimos cargar tus tesis y defensas.')
     } finally {
       cargando.value = false
     }
@@ -376,7 +376,7 @@ export const useJuradoStore = defineStore('jurado', () => {
       .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime()),
   )
 
-  /** Sustentaciones realizadas cuya acta sigue abierta. */
+  /** Defensas realizadas cuya acta sigue abierta. */
   const actasPendientes = computed(() => sustentaciones.value.filter((s) => s.estado === 'realizada' && !s.cerrada))
 
   // ── Evaluación ───────────────────────────────────────────────
@@ -448,7 +448,7 @@ export const useJuradoStore = defineStore('jurado', () => {
       est.eventos.push({
         id: `ev-dictamen-${tesisId}`,
         titulo: 'Informe aprobado por el jurado',
-        detalle: 'Sustentación por programar',
+        detalle: 'Defensa por programar',
         at: new Date(Date.now() + 10 * 86_400_000).toISOString(),
         tipo: 'hito',
       })
@@ -488,7 +488,7 @@ export const useJuradoStore = defineStore('jurado', () => {
     s.cerrada = true
   }
 
-  /** El presidente da la sustentación por realizada, para que el jurado pueda poner sus notas. */
+  /** El presidente da la defensa por realizada, para que el jurado pueda poner sus notas. */
   async function marcarRealizada(id: string) {
     const s = sustentaciones.value.find((x) => x.id === id)
     if (!s || s.estado !== 'programada') return

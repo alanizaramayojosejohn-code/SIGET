@@ -391,7 +391,7 @@ const tabs = computed<TabItem[]>(() =>
       ['todas', 'Todas', 'book-open'],
       ['activas', 'En trámite', 'workflow'],
       ['observadas', 'Con observaciones', 'message-square'],
-      ['por_sustentar', 'Por sustentar', 'scale'],
+      ['por_sustentar', 'Por defender', 'scale'],
       ['cerradas', 'Cerradas', 'archive'],
     ] as const
   ).map(([value, label, icon]) => ({
@@ -506,7 +506,7 @@ const rowMenu = computed<DropdownItem[]>(() => [
   ...(auth.user?.role === 'administrador' || !backendEnabled
     ? [
         { label: 'Designar jurado', icon: 'scale' as const, value: 'jury' },
-        { label: 'Programar sustentación', icon: 'calendar-check' as const, value: 'defense' },
+        { label: 'Programar defensa', icon: 'calendar-check' as const, value: 'defense' },
       ]
     : []),
 ])
@@ -518,7 +518,7 @@ function openThesis(row: Row) {
 function onRowMenu(row: Row, item: DropdownItem) {
   if (item.value === 'open') openThesis(row)
   else if (item.value === 'jury') router.push('/designaciones')
-  else if (item.value === 'defense') router.push('/cronograma')
+  else if (item.value === 'defense') router.push({ path: '/cronograma', query: { tesis: row.id } })
 }
 
 const crumbs = computed<Crumb[]>(() => [

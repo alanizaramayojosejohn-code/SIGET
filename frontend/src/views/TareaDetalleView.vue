@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiErrorMessage } from '@/lib/api'
 import { backendEnabled } from '@/lib/config'
+import { abrirArchivo } from '@/lib/tesis-api'
 import { tareaEstadoMeta, useEstudianteStore, type Material } from '@/stores/estudiante'
 import {
   UiAlert,
@@ -79,17 +80,13 @@ async function abrirMaterial(m: Material) {
     return
   }
   try {
-    const blob = await store.descargarMaterial(tarea.value!.id, m)
-    const url = URL.createObjectURL(blob)
-    if (m.tipo === 'imagen') {
-      window.open(url, '_blank', 'noopener')
-    } else {
-      const enlace = document.createElement('a')
-      enlace.href = url
-      enlace.download = m.nombre
-      enlace.click()
+    // PDF e imágenes se muestran en el navegador; el resto de tipos se descarga.
+    const resultado = abrirArchivo(await store.descargarMaterial(tarea.value!.id, m), m.nombre)
+    if (resultado === 'bloqueado') {
+      toast.warning('No se pudo abrir', {
+        description: 'El navegador bloqueó la pestaña nueva. Permite las ventanas emergentes para este sitio.',
+      })
     }
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
   } catch (error) {
     toast.error('No se pudo descargar', { description: apiErrorMessage(error) })
   }

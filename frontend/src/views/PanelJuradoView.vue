@@ -45,7 +45,7 @@ const monthFmt = (iso: string) =>
   <div class="flex flex-col gap-5 sm:gap-6">
     <UiPageHeader
       :title="`Hola, ${nombre}`"
-      description="Tesis que debes evaluar, tus próximas sustentaciones y actas por firmar."
+      description="Tesis que debes evaluar, tus próximas defensas y actas por firmar."
       icon="scale"
     />
 
@@ -105,7 +105,7 @@ const monthFmt = (iso: string) =>
         </template>
       </UiCard>
 
-      <UiCard class="min-w-0 lg:col-span-2" title="Próximas sustentaciones" icon="calendar-check">
+      <UiCard class="min-w-0 lg:col-span-2" title="Próximas defensas" icon="calendar-check">
         <ul v-if="proximasSustentaciones.length" class="flex flex-col gap-3">
           <li v-for="s in proximasSustentaciones" :key="s.id" class="flex items-center gap-3">
             <div class="grid size-12 shrink-0 place-items-center rounded-xl bg-primary-soft leading-none text-primary-soft-fg">
@@ -121,7 +121,7 @@ const monthFmt = (iso: string) =>
             </div>
           </li>
         </ul>
-        <UiEmptyState v-else icon="calendar" title="Sin sustentaciones próximas" />
+        <UiEmptyState v-else icon="calendar" title="Sin defensas próximas" />
 
         <template #footer>
           <UiButton variant="secondary" size="sm" icon="calendar-check" to="/sustentaciones" class="max-sm:w-full">

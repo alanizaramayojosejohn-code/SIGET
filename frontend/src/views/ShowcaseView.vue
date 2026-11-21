@@ -89,7 +89,7 @@ const modalidades: RadioOption[] = [
   {
     value: 'tesis',
     label: 'Tesis',
-    hint: 'Investigación individual o en pareja con sustentación pública',
+    hint: 'Investigación individual o en pareja con defensa pública',
     icon: 'book-open',
   },
   {
@@ -197,7 +197,7 @@ const steps: Step[] = thesisFlow.map((key) => ({
 const historial: TimelineItem[] = [
   {
     id: 1,
-    title: 'Sustentación programada',
+    title: 'Defensa programada',
     description: '14 de noviembre de 2026, 10:00 h · Auditorio A — Pabellón de Sistemas.',
     date: '2026-10-22T09:15:00',
     actor: 'Mg. Elena Chávez',
@@ -377,7 +377,7 @@ const chartScores: ChartDatum[] = [
         delta-label="vs. periodo anterior"
       />
       <UiStatCard
-        label="Sustentaciones del mes"
+        label="Defensas del mes"
         :value="17"
         icon="calendar-check"
         tone="accent"
@@ -550,7 +550,7 @@ const chartScores: ChartDatum[] = [
                 { label: 'Todas', active: true },
                 { label: 'En desarrollo' },
                 { label: 'Con jurado' },
-                { label: 'Sustentadas' },
+                { label: 'Defendidas' },
               ]"
               align="start"
             >
@@ -674,7 +674,7 @@ const chartScores: ChartDatum[] = [
         </UiCard>
       </section>
 
-      <UiCard title="Flujo de la tesis" description="EXP-2026-0188 · estado actual: Sustentación" icon="workflow">
+      <UiCard title="Flujo de la tesis" description="EXP-2026-0188 · estado actual: Defensa" icon="workflow">
         <div class="overflow-x-auto pb-2">
           <div class="min-w-[44rem]">
             <UiStepper :steps="steps" :current="5" />
@@ -837,7 +837,7 @@ const chartScores: ChartDatum[] = [
               </p>
               <p class="text-[15px] leading-relaxed text-text-muted">
                 Inter para texto corrido: resúmenes, observaciones del asesor y actas de
-                sustentación mantienen una lectura cómoda en ambos temas.
+                defensa mantienen una lectura cómoda en ambos temas.
               </p>
               <code class="rounded-lg bg-surface-inset px-3 py-2 font-mono text-[12px] text-text-muted">
                 EXP-2026-0188 · 14/11/2026 · 10:00

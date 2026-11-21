@@ -24,7 +24,7 @@ const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString(
 const pdf = () => Buffer.from('%PDF-1.4\ninforme\n%%EOF');
 const GOOD = { c1: 16, c2: 15, c3: 16, c4: 15, c5: 14 };
 
-describe('Actas de sustentación (e2e)', () => {
+describe('Actas de defensa (e2e)', () => {
   let app: INestApplication;
   let db: DataSource;
   let http: Awaited<ReturnType<typeof createTestApp>>['http'];
@@ -70,7 +70,7 @@ describe('Actas de sustentación (e2e)', () => {
   const patchThesis = (status: string) =>
     http().patch(`/api/theses/${thesisId}`).set(admin()).send({ status }).expect(200);
 
-  /** Deja la tesis en `sustentacion` con jurado y una sustentación programada. */
+  /** Deja la tesis en `sustentacion` con jurado y una defensa programada. */
   async function scheduled() {
     await patchThesis('en_revision');
     await http()
@@ -88,7 +88,7 @@ describe('Actas de sustentación (e2e)', () => {
     ).body.id as string;
   }
 
-  /** Igual, pero la sustentación ya se realizó: el acta está abierta. */
+  /** Igual, pero la defensa ya se realizó: el acta está abierta. */
   async function held() {
     const id = await scheduled();
     await db.query(`UPDATE defenses SET starts_at = now() - interval '1 hour' WHERE id = $1`, [id]);
@@ -106,7 +106,7 @@ describe('Actas de sustentación (e2e)', () => {
   };
 
   describe('registrar notas', () => {
-    it('solo con la sustentación ya realizada', async () => {
+    it('solo con la defensa ya realizada', async () => {
       const id = await scheduled();
       await score(id, T.raul, 16).expect(409);
       await close(id).expect(409);

@@ -20,7 +20,7 @@ export const agendaTipoMeta: Record<AgendaTipo, { label: string; tone: BadgeTone
   reunion: { label: 'Reunión', tone: 'teal', icon: 'users' },
   hito: { label: 'Hito', tone: 'violet', icon: 'flag' },
   entrega: { label: 'Entrega', tone: 'accent', icon: 'upload' },
-  sustentacion: { label: 'Sustentación', tone: 'primary', icon: 'calendar-check' },
+  sustentacion: { label: 'Defensa', tone: 'primary', icon: 'calendar-check' },
 }
 
 const DIA = 86_400_000

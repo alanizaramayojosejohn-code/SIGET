@@ -150,7 +150,7 @@ const opcionEtapas = (t: ChartTokens): EChartsOption => ({
   ],
 })
 
-// ── 2 · Sustentaciones por mes (línea con relleno suave, una serie) ─────
+// ── 2 · Defensas por mes (línea con relleno suave, una serie) ─────
 
 const meses = computed(() => {
   const hoy = new Date()
@@ -173,7 +173,7 @@ const opcionMeses = (t: ChartTokens): EChartsOption => ({
   yAxis: { type: 'value', minInterval: 1 },
   series: [
     {
-      name: 'Sustentaciones',
+      name: 'Defensas',
       type: 'line',
       data: sustentacionesMes.value.map((m) => m.value),
       // Monótono: suaviza sin inventar picos ni valles que no existen en los datos.
@@ -380,12 +380,12 @@ const opcionNotas = (t: ChartTokens): EChartsOption => ({
           />
         </UiCard>
 
-        <UiCard title="Sustentaciones por mes" description="Últimos 12 meses, programadas y realizadas." icon="calendar-check">
+        <UiCard title="Defensas por mes" description="Últimos 12 meses, programadas y realizadas." icon="calendar-check">
           <UiEChart
             :option="opcionMeses"
-            label="Sustentaciones por mes"
+            label="Defensas por mes"
             :height="300"
-            :table="{ columns: ['Mes', 'Sustentaciones'], rows: sustentacionesMes.map((m) => [m.label, m.value]) }"
+            :table="{ columns: ['Mes', 'Defensas'], rows: sustentacionesMes.map((m) => [m.label, m.value]) }"
           />
         </UiCard>
 

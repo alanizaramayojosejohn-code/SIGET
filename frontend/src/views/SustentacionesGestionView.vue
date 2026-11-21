@@ -27,7 +27,7 @@ import {
   type TabItem,
 } from '@/ui'
 
-/** Sustentación tal como la devuelve `GET /defenses`. */
+/** Defensa tal como la devuelve `GET /defenses`. */
 interface DefensaApi {
   id: string
   startsAt: string
@@ -117,7 +117,7 @@ async function cargar() {
   try {
     defensas.value = await listarTodo<DefensaApi>('/defenses')
   } catch (error) {
-    errorCarga.value = apiErrorMessage(error, 'No pudimos cargar las sustentaciones.')
+    errorCarga.value = apiErrorMessage(error, 'No pudimos cargar las defensas.')
   } finally {
     cargando.value = false
   }
@@ -206,7 +206,7 @@ async function guardarEdicion() {
     } else {
       Object.assign(d, body)
     }
-    toast.success('Sustentación reprogramada', { description: `${d.thesis.code} · ${formatDateTime(d.startsAt)}`, icon: 'calendar-check' })
+    toast.success('Defensa reprogramada', { description: `${d.thesis.code} · ${formatDateTime(d.startsAt)}`, icon: 'calendar-check' })
     editando.value = null
   } catch (error) {
     toast.error('No se pudo reprogramar', { description: apiErrorMessage(error) })
@@ -233,7 +233,7 @@ async function confirmarCancelacion() {
   try {
     if (backendEnabled) await api.delete(`/defenses/${d.id}`)
     defensas.value = defensas.value.filter((x) => x.id !== d.id)
-    toast.warning('Sustentación cancelada', { description: `${d.thesis.code} queda lista para programarse de nuevo.`, icon: 'calendar' })
+    toast.warning('Defensa cancelada', { description: `${d.thesis.code} queda lista para programarse de nuevo.`, icon: 'calendar' })
     cancelando.value = null
   } catch (error) {
     toast.error('No se pudo cancelar', { description: apiErrorMessage(error) })
@@ -261,10 +261,10 @@ async function cerrarActa(d: DefensaApi) {
   }
 }
 
-/** Acta de sustentación lista para imprimir o guardar como PDF. */
+/** Acta de defensa lista para imprimir o guardar como PDF. */
 function imprimirActa(d: DefensaApi) {
   const ok = imprimirDocumento({
-    titulo: 'Acta de sustentación',
+    titulo: 'Acta de defensa',
     subtitulo: `${d.thesis.code} · ${d.thesis.title}`,
     datos: [
       ['Estudiante', d.student.name],
@@ -296,7 +296,7 @@ async function darPorRealizada(d: DefensaApi) {
   try {
     if (backendEnabled) Object.assign(d, (await api.post<DefensaApi>(`/defenses/${d.id}/hold`)).data)
     else Object.assign(d, { status: 'realizada', heldAt: new Date().toISOString() })
-    toast.success('Sustentación realizada', { description: 'El jurado ya puede registrar sus notas en el acta.', icon: 'check-circle' })
+    toast.success('Defensa realizada', { description: 'El jurado ya puede registrar sus notas en el acta.', icon: 'check-circle' })
   } catch (error) {
     toast.error('No se pudo actualizar', { description: apiErrorMessage(error) })
   } finally {
@@ -308,11 +308,11 @@ async function darPorRealizada(d: DefensaApi) {
 <template>
   <div class="flex flex-col gap-5 sm:gap-6">
     <UiPageHeader
-      :title="tab === 'actas' ? 'Actas de sustentación' : 'Sustentaciones'"
+      :title="tab === 'actas' ? 'Actas de defensa' : 'Defensas'"
       :description="
         esAdmin
-          ? 'Reprograma, cancela o da por realizadas las sustentaciones, y sigue el cierre de cada acta.'
-          : 'Sustentaciones de las tesis que asesoras o en las que eres jurado.'
+          ? 'Reprograma, cancela o da por realizadas las defensas, y sigue el cierre de cada acta.'
+          : 'Defensas de las tesis que asesoras o en las que eres jurado.'
       "
       :icon="tab === 'actas' ? 'award' : 'calendar-check'"
     >
@@ -392,7 +392,9 @@ async function darPorRealizada(d: DefensaApi) {
         </li>
       </ul>
       <UiCard v-else>
-        <UiEmptyState icon="calendar" title="No hay sustentaciones programadas" description="Las tesis en etapa de sustentación se programan desde el cronograma." />
+        <UiEmptyState icon="calendar" title="No hay defensas programadas" description="Se programan desde el cronograma cuando la tesis llega al estado «Defensa»: jurado completo y los tres dictámenes aprobados.">
+          <UiButton v-if="esAdmin" variant="secondary" size="sm" icon="calendar-check" to="/cronograma">Ir al cronograma</UiButton>
+        </UiEmptyState>
       </UiCard>
     </template>
 
@@ -463,14 +465,14 @@ async function darPorRealizada(d: DefensaApi) {
         </li>
       </ul>
       <UiCard v-else>
-        <UiEmptyState icon="award" title="Aún no hay sustentaciones realizadas" />
+        <UiEmptyState icon="award" title="Aún no hay defensas realizadas" />
       </UiCard>
     </template>
 
     <!-- ── Reprogramar ─────────────────────────────────── -->
     <UiModal
       v-model:open="edicionAbierta"
-      title="Reprogramar sustentación"
+      title="Reprogramar defensa"
       :description="editando ? `${editando.thesis.code} · ${editando.student.name}` : ''"
       icon="calendar"
       size="md"
@@ -498,7 +500,7 @@ async function darPorRealizada(d: DefensaApi) {
     <!-- ── Cancelar ────────────────────────────────────── -->
     <UiModal
       v-model:open="cancelAbierto"
-      title="¿Cancelar la sustentación?"
+      title="¿Cancelar la defensa?"
       :description="cancelando ? `${cancelando.thesis.code} · ${formatDateTime(cancelando.startsAt)}` : ''"
       icon="alert-triangle"
       tone="danger"
@@ -511,7 +513,7 @@ async function darPorRealizada(d: DefensaApi) {
       <template #footer>
         <UiButton variant="ghost" @click="cancelAbierto = false">Volver</UiButton>
         <UiButton variant="danger" icon="x-circle" :loading="!!cancelando && ocupado === cancelando.id" @click="confirmarCancelacion">
-          Cancelar sustentación
+          Cancelar defensa
         </UiButton>
       </template>
     </UiModal>

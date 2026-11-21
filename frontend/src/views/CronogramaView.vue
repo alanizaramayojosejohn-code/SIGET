@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { api, apiErrorMessage, listarTodo } from '@/lib/api'
 import { backendEnabled } from '@/lib/config'
@@ -116,7 +117,7 @@ const selectedStageCount = computed(() => funnelCounts.value[selectedStage.value
 const selectedStageDue = computed(() => milestoneDates.value[selectedStage.value])
 const selectedStageIsPast = computed(() => selectedStageDue.value !== undefined && new Date(selectedStageDue.value) < now)
 
-// ── Sustentaciones programadas ───────────────────────────────
+// ── Defensas programadas ───────────────────────────────
 
 type DefenseStatus = 'programada' | 'realizada'
 type DefenseMode = 'presencial' | 'virtual'
@@ -258,6 +259,8 @@ const seedReady: ReadyToSchedule[] = [
   },
 ]
 const readyToSchedule = ref<ReadyToSchedule[]>(backendEnabled ? [] : seedReady)
+/** Tesis en evaluación del jurado: todavía no se pueden programar. */
+const enJurado = ref(0)
 
 const readyOptions = computed<SelectOption[]>(() =>
   readyToSchedule.value.map((r) => ({ value: r.id, label: `${r.code} · ${r.student}` })),
@@ -268,8 +271,8 @@ const readyOptions = computed<SelectOption[]>(() =>
 const seedHistory: TimelineItem[] = [
   {
     id: 'h1',
-    title: 'Sustentación realizada · EXP-2026-0171',
-    description: 'Melisa Gutiérrez Pacho sustentó y fue aprobada por el jurado.',
+    title: 'Defensa realizada · EXP-2026-0171',
+    description: 'Melisa Gutiérrez Pacho defendió y fue aprobada por el jurado.',
     date: inDays(-21, 14, 30),
     actor: 'Mg. José Alaniz Ramayo',
     actorRole: 'Coordinación',
@@ -349,6 +352,7 @@ async function loadAll() {
     const counts: Partial<Record<ThesisStatus, number>> = {}
     for (const t of theses) counts[t.status] = (counts[t.status] ?? 0) + 1
     funnelCounts.value = counts
+    enJurado.value = counts.jurado ?? 0
 
     // Un hito del periodo corresponde a una etapa si su título menciona el nombre de la etapa.
     const dates: Partial<Record<ThesisStatus, string>> = {}
@@ -365,9 +369,26 @@ async function loadAll() {
   }
 }
 
-onMounted(loadAll)
+const route = useRoute()
+const router = useRouter()
 
-// ── Modal: programar sustentación ────────────────────────────
+// Si se llega con ?tesis=<id> (desde Tesis, el expediente o el panel) se abre el modal con ese expediente.
+onMounted(async () => {
+  await loadAll()
+  const id = typeof route.query.tesis === 'string' ? route.query.tesis : ''
+  if (!id) return
+  if (isAdmin.value && readyToSchedule.value.some((r) => r.id === id)) {
+    openModal()
+    selectedReady.value = id
+  } else if (isAdmin.value) {
+    toast.warning('Esa tesis aún no se puede programar', {
+      description: 'Debe estar en estado «Defensa» y tener el jurado completo.',
+    })
+  }
+  router.replace({ query: { ...route.query, tesis: undefined } })
+})
+
+// ── Modal: programar defensa ────────────────────────────
 
 const modalOpen = ref(false)
 const selectedReady = ref<string | number | null>(null)
@@ -454,7 +475,7 @@ async function confirmSchedule() {
   history.value = [
     {
       id: `h-${target.id}`,
-      title: `Sustentación programada · ${target.code}`,
+      title: `Defensa programada · ${target.code}`,
       description: `${target.student} · ${formatDateTime(at)}`,
       date: new Date().toISOString(),
       actor: auth.user?.name ?? 'Coordinación',
@@ -466,7 +487,7 @@ async function confirmSchedule() {
   ]
 
   modalOpen.value = false
-  toast.success('Sustentación programada', { description: `${target.code} · ${formatDateTime(at)}`, icon: 'calendar-check' })
+  toast.success('Defensa programada', { description: `${target.code} · ${formatDateTime(at)}`, icon: 'calendar-check' })
 }
 
 const crumbs = computed<Crumb[]>(() => [
@@ -479,7 +500,7 @@ const crumbs = computed<Crumb[]>(() => [
   <div class="flex flex-col gap-6">
     <UiPageHeader
       title="Cronograma"
-      description="Hitos del flujo de tesis y sustentaciones programadas para el periodo."
+      description="Hitos del flujo de tesis y defensas programadas para el periodo."
       icon="calendar"
       :breadcrumbs="crumbs"
     >
@@ -494,7 +515,7 @@ const crumbs = computed<Crumb[]>(() => [
           :disabled="!readyToSchedule.length"
           @click="openModal"
         >
-          Programar sustentación
+          Programar defensa
         </UiButton>
       </template>
     </UiPageHeader>
@@ -503,17 +524,29 @@ const crumbs = computed<Crumb[]>(() => [
       {{ loadError }}
     </UiAlert>
 
+    <UiAlert
+      v-else-if="isAdmin && !loading && !readyToSchedule.length"
+      tone="info"
+      icon="info"
+      title="Todavía no hay tesis listas para programar"
+    >
+      Una defensa se programa cuando la tesis llegó al estado «Defensa»: tiene el jurado completo y los tres miembros
+      aprobaron su informe final.
+      <template v-if="enJurado">Ahora mismo hay {{ enJurado }} en evaluación del jurado.</template>
+      <RouterLink to="/designaciones" class="ml-1 font-medium underline">Ir a designaciones</RouterLink>
+    </UiAlert>
+
     <!-- ── Indicadores ──────────────────────────────────── -->
     <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <UiStatCard
-        label="Próxima sustentación"
+        label="Próxima defensa"
         :value="nextDefense ? formatRelative(nextDefense.at) : '—'"
         icon="calendar-check"
         tone="primary"
         :hint="nextDefense?.code"
       />
       <UiStatCard
-        label="Sustentaciones este mes"
+        label="Defensas este mes"
         :value="thisMonthCount"
         icon="calendar"
         tone="accent"
@@ -567,9 +600,9 @@ const crumbs = computed<Crumb[]>(() => [
       </div>
     </UiCard>
 
-    <!-- ── Sustentaciones ───────────────────────────────── -->
+    <!-- ── Defensas ───────────────────────────────── -->
     <UiCard
-      title="Sustentaciones"
+      title="Defensas"
       description="Defensas programadas y realizadas en el periodo."
       icon="calendar-check"
     >
@@ -637,7 +670,7 @@ const crumbs = computed<Crumb[]>(() => [
         v-else
         icon="calendar"
         title="Nada por aquí"
-        description="No hay sustentaciones en este alcance."
+        description="No hay defensas en este alcance."
       />
     </UiCard>
 
@@ -648,14 +681,14 @@ const crumbs = computed<Crumb[]>(() => [
         v-else
         icon="history"
         title="Sin movimientos todavía"
-        description="Las sustentaciones que programes aparecerán aquí."
+        description="Las defensas que programes aparecerán aquí."
       />
     </UiCard>
 
-    <!-- ── Modal: programar sustentación ─────────────────── -->
+    <!-- ── Modal: programar defensa ─────────────────── -->
     <UiModal
       v-model:open="modalOpen"
-      title="Programar sustentación"
+      title="Programar defensa"
       description="Define fecha, hora y modalidad para el expediente elegido."
       icon="calendar-check"
       size="lg"

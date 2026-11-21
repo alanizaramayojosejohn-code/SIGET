@@ -6,6 +6,7 @@ import { api, apiErrorMessage } from '@/lib/api'
 import { backendEnabled } from '@/lib/config'
 import { aLineaDeTiempo, type AuditoriaApi } from '@/lib/historial'
 import {
+  abrirArchivo,
   guardarArchivo,
   modalidadLabel,
   type InformeApi,
@@ -266,6 +267,10 @@ const esAdmin = computed(() => !backendEnabled || auth.user?.role === 'administr
 const esAsesor = computed(
   () => !!tesis.value && tesis.value.tutors.some((t) => t.id === auth.user?.id && t.role === 'asesor'),
 )
+/** En estado «Defensa», con jurado completo y sin defensa programada. */
+const puedeProgramar = computed(
+  () => !!tesis.value && tesis.value.status === 'sustentacion' && tesis.value.jury.length === 3 && !sustentaciones.value.length,
+)
 const puedeCambiarEstado = computed(() => {
   if (!tesis.value) return false
   if (esAdmin.value) return true
@@ -412,6 +417,30 @@ async function descargar(informe: InformeApi) {
   }
 }
 
+/** Muestra la versión del informe en una pestaña nueva si es PDF o imagen; si no, la descarga. */
+async function ver(informe: InformeApi) {
+  if (!backendEnabled) {
+    toast.info('Vista no disponible', { description: 'En la demo los archivos son solo de ejemplo.' })
+    return
+  }
+  descargando.value = informe.id
+  try {
+    const { data } = await api.get<Blob>(`/theses/${tesis.value!.id}/report/${informe.id}/file`, { responseType: 'blob' })
+    const resultado = abrirArchivo(data, informe.originalName)
+    if (resultado === 'descargado') {
+      toast.info('Se descargó el archivo', { description: 'Este tipo de archivo no se puede mostrar en el navegador.' })
+    } else if (resultado === 'bloqueado') {
+      toast.warning('No se pudo abrir', {
+        description: 'El navegador bloqueó la pestaña nueva. Permite las ventanas emergentes para este sitio.',
+      })
+    }
+  } catch (e) {
+    toast.error('No se pudo abrir', { description: apiErrorMessage(e) })
+  } finally {
+    descargando.value = null
+  }
+}
+
 const nota = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toFixed(1))
 </script>
 
@@ -443,6 +472,14 @@ const nota = (n: number | null | undefined) => (n === null || n === undefined ? 
         </template>
         <template #actions>
           <UiButton v-if="esAdmin" variant="secondary" icon="pencil" @click="abrirEdicion">Editar datos</UiButton>
+          <UiButton
+            v-if="esAdmin && puedeProgramar"
+            variant="secondary"
+            icon="calendar-check"
+            :to="{ path: '/cronograma', query: { tesis: tesis.id } }"
+          >
+            Programar defensa
+          </UiButton>
           <UiButton v-if="puedeCambiarEstado" icon="workflow" @click="abrirEstado">Cambiar estado</UiButton>
         </template>
       </UiPageHeader>
@@ -513,6 +550,13 @@ const nota = (n: number | null | undefined) => (n === null || n === undefined ? 
                   </p>
                   <p v-if="inf.comment" class="mt-1.5 text-[12.5px] text-text-muted">{{ inf.comment }}</p>
                 </div>
+                <UiIconButton
+                  icon="eye"
+                  label="Ver en el navegador"
+                  size="sm"
+                  :loading="descargando === inf.id"
+                  @click="ver(inf)"
+                />
                 <UiIconButton
                   icon="download"
                   label="Descargar"
@@ -598,7 +642,7 @@ const nota = (n: number | null | undefined) => (n === null || n === undefined ? 
             <UiEmptyState v-else icon="scale" title="Jurado sin designar" />
           </UiCard>
 
-          <UiCard title="Sustentación" icon="calendar-check">
+          <UiCard title="Defensa" icon="calendar-check">
             <div v-if="sustentaciones.length" class="flex flex-col gap-4">
               <div v-for="s in sustentaciones" :key="s.id" class="flex flex-col gap-2 text-[13px]">
                 <p class="flex items-center gap-2 font-medium text-text">
@@ -617,7 +661,7 @@ const nota = (n: number | null | undefined) => (n === null || n === undefined ? 
                 </div>
               </div>
             </div>
-            <UiEmptyState v-else icon="calendar" title="Sin sustentación programada" />
+            <UiEmptyState v-else icon="calendar" title="Sin defensa programada" />
           </UiCard>
         </div>
       </div>

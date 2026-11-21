@@ -69,7 +69,7 @@ export class JuryService {
     return this.thesesService.get(admin, thesisId);
   }
 
-  /** Quita el jurado y devuelve la tesis a «en revisión». Solo antes de la sustentación. */
+  /** Quita el jurado y devuelve la tesis a «en revisión». Solo antes de la defensa. */
   async clear(thesisId: string) {
     await this.db.transaction(async (tx) => {
       const thesis = await tx.findOne(Thesis, { where: { id: thesisId }, lock: { mode: 'pessimistic_write' } });

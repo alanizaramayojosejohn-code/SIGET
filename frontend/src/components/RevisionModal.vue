@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { apiErrorMessage } from '@/lib/api'
 import { backendEnabled } from '@/lib/config'
+import { abrirArchivo } from '@/lib/tesis-api'
 import { useAsesorStore, type Asignacion } from '@/stores/asesor'
 import { UiAvatar, UiButton, UiIcon, UiModal, UiTextarea, formatDateTime, useToast } from '@/ui'
 
@@ -64,6 +65,29 @@ async function descargar() {
     toast.error('No se pudo descargar', { description: apiErrorMessage(error) })
   }
 }
+
+/** Muestra la entrega en una pestaña nueva si es PDF o imagen; si no, la descarga. */
+async function ver() {
+  const entrega = props.asignacion ? store.ultimaEntrega(props.asignacion.tarea) : undefined
+  if (!props.asignacion || !entrega) return
+  if (!backendEnabled) {
+    toast.info('Vista no disponible', { description: 'En la demo los archivos son solo de ejemplo.', icon: 'info' })
+    return
+  }
+  try {
+    const blob = await store.descargarEntrega(props.asignacion.tarea.id, entrega.id)
+    const resultado = abrirArchivo(blob, entrega.archivo)
+    if (resultado === 'descargado') {
+      toast.info('Se descargó el archivo', { description: 'Este tipo de archivo no se puede mostrar en el navegador.' })
+    } else if (resultado === 'bloqueado') {
+      toast.warning('No se pudo abrir', {
+        description: 'El navegador bloqueó la pestaña nueva. Permite las ventanas emergentes para este sitio.',
+      })
+    }
+  } catch (error) {
+    toast.error('No se pudo abrir', { description: apiErrorMessage(error) })
+  }
+}
 </script>
 
 <template>
@@ -84,6 +108,7 @@ async function descargar() {
           <p class="truncate text-[13.5px] font-medium text-text">{{ store.ultimaEntrega(asignacion.tarea)?.archivo }}</p>
           <p class="text-[12px] text-text-subtle">{{ formatDateTime(store.ultimaEntrega(asignacion.tarea)?.at) }}</p>
         </div>
+        <UiButton variant="secondary" size="sm" icon="eye" @click="ver">Ver</UiButton>
         <UiButton variant="secondary" size="sm" icon="download" @click="descargar">Descargar</UiButton>
       </div>
 

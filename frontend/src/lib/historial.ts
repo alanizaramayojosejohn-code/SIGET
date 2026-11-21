@@ -32,7 +32,7 @@ export const entidadLabel: Record<string, string> = {
   thesis_reports: 'Informe final',
   evaluations: 'Evaluaciones',
   evaluation_observations: 'Observaciones del jurado',
-  defenses: 'Sustentaciones',
+  defenses: 'Defensas',
   defense_scores: 'Notas del acta',
   events: 'Cronograma',
   users: 'Usuarios',
@@ -117,11 +117,11 @@ function frase(e: AuditoriaApi): Frase {
       if (c.verdict?.to) return { title: `Dictamen del jurado: ${texto(c.verdict.to)}`, icon: 'award', tone: 'primary' }
       return { title: 'Evaluación del jurado actualizada', icon: 'scale', tone: 'neutral' }
     case 'defenses':
-      if (e.action === 'create') return { title: 'Sustentación programada', description: texto(to('place')), icon: 'calendar-check', tone: 'accent' }
-      if (e.action === 'delete') return { title: 'Sustentación cancelada', icon: 'calendar', tone: 'danger' }
+      if (e.action === 'create') return { title: 'Defensa programada', description: texto(to('place')), icon: 'calendar-check', tone: 'accent' }
+      if (e.action === 'delete') return { title: 'Defensa cancelada', icon: 'calendar', tone: 'danger' }
       if (c.closedAt?.to) return { title: 'Acta cerrada', description: texto(to('result')), icon: 'award', tone: 'success' }
-      if (c.status?.to === 'realizada') return { title: 'Sustentación realizada', icon: 'calendar-check', tone: 'accent' }
-      return { title: 'Sustentación reprogramada', description: resumenCambios(c), icon: 'calendar', tone: 'accent' }
+      if (c.status?.to === 'realizada') return { title: 'Defensa realizada', icon: 'calendar-check', tone: 'accent' }
+      return { title: 'Defensa reprogramada', description: resumenCambios(c), icon: 'calendar', tone: 'accent' }
     case 'events':
       return { title: `Cronograma: ${texto(to('title') ?? c.title?.from)}`, icon: 'calendar', tone: 'neutral' }
     default:

@@ -30,7 +30,7 @@ const JURY_SIZE = JURY_ROLES.length;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /**
- * Vista de una sustentación. Necesita la tesis con estudiante, tutores y jurado, y las notas del acta.
+ * Vista de una defensa. Necesita la tesis con estudiante, tutores y jurado, y las notas del acta.
  * Visibilidad del acta: el administrador y el jurado ven las notas de cada miembro desde el principio;
  * los tutores, solo con el acta cerrada; el estudiante nunca ve notas individuales. La nota final y el
  * resultado los ve cualquiera con acceso, una vez cerrada.
@@ -82,7 +82,7 @@ export class DefensesService {
 
   // ── Consulta ─────────────────────────────────────────────────
 
-  /** Sustentaciones visibles según el rol: todas (administrador) o las de las tesis a las que tienes acceso. */
+  /** Defensas visibles según el rol: todas (administrador) o las de las tesis a las que tienes acceso. */
   async list(user: User, query: ListDefensesQuery) {
     const qb = this.defenses
       .createQueryBuilder('d')
@@ -127,7 +127,7 @@ export class DefensesService {
 
   private async load(id: string): Promise<Defense> {
     const defense = await this.defenses.findOne({ where: { id }, relations: RELATIONS });
-    if (!defense) throw new NotFoundException('Sustentación no encontrada');
+    if (!defense) throw new NotFoundException('Defensa no encontrada');
     return defense;
   }
 
@@ -144,10 +144,10 @@ export class DefensesService {
     const startsAt = this.futureDate(dto.startsAt);
 
     const id = await this.db.transaction(async (tx) => {
-      // Programar es poco frecuente: un candado global evita que dos sustentaciones se crucen por una carrera.
+      // Programar es poco frecuente: un candado global evita que dos defensas se crucen por una carrera.
       await tx.query(`SELECT pg_advisory_xact_lock(hashtext('defense-scheduling'))`);
       if (await tx.existsBy(Defense, { thesisId: thesis.id })) {
-        throw new ConflictException('Esta tesis ya tiene una sustentación programada');
+        throw new ConflictException('Esta tesis ya tiene una defensa programada');
       }
       await this.assertNoJurorClash(tx, thesis.id, startsAt);
 
@@ -168,13 +168,13 @@ export class DefensesService {
 
   async update(admin: User, id: string, dto: UpdateDefenseDto) {
     const defense = await this.load(id);
-    if (defense.status !== 'programada') throw new ConflictException('La sustentación ya se realizó');
+    if (defense.status !== 'programada') throw new ConflictException('La defensa ya se realizó');
 
     await this.db.transaction(async (tx) => {
       await tx.query(`SELECT pg_advisory_xact_lock(hashtext('defense-scheduling'))`);
       const current = await tx.findOne(Defense, { where: { id }, lock: { mode: 'pessimistic_write' } });
-      if (!current) throw new NotFoundException('Sustentación no encontrada');
-      if (current.status !== 'programada') throw new ConflictException('La sustentación ya se realizó');
+      if (!current) throw new NotFoundException('Defensa no encontrada');
+      if (current.status !== 'programada') throw new ConflictException('La defensa ya se realizó');
 
       if (dto.startsAt !== undefined) {
         current.startsAt = this.futureDate(dto.startsAt);
@@ -190,28 +190,28 @@ export class DefensesService {
 
   async remove(id: string) {
     const defense = await this.defenses.findOneBy({ id });
-    if (!defense) throw new NotFoundException('Sustentación no encontrada');
-    if (defense.status !== 'programada') throw new ConflictException('La sustentación ya se realizó');
+    if (!defense) throw new NotFoundException('Defensa no encontrada');
+    if (defense.status !== 'programada') throw new ConflictException('La defensa ya se realizó');
     await this.defenses.remove(defense);
   }
 
   /**
-   * Da la sustentación por realizada. Lo hace coordinación o el presidente del jurado, y solo cuando ya
+   * Da la defensa por realizada. Lo hace coordinación o el presidente del jurado, y solo cuando ya
    * llegó la fecha. A partir de aquí el jurado puede registrar sus notas en el acta.
    */
   async hold(user: User, id: string) {
     const defense = await this.load(id);
     const isPresident = defense.thesis.jury.some((j) => j.jurorId === user.id && j.role === 'presidente');
     if (user.role !== 'administrador' && !isPresident) {
-      throw new ForbiddenException('Solo coordinación o el presidente del jurado pueden dar la sustentación por realizada');
+      throw new ForbiddenException('Solo coordinación o el presidente del jurado pueden dar la defensa por realizada');
     }
 
     await this.db.transaction(async (tx) => {
       const current = await tx.findOne(Defense, { where: { id }, lock: { mode: 'pessimistic_write' } });
-      if (!current) throw new NotFoundException('Sustentación no encontrada');
-      if (current.status !== 'programada') throw new ConflictException('La sustentación ya se realizó');
+      if (!current) throw new NotFoundException('Defensa no encontrada');
+      if (current.status !== 'programada') throw new ConflictException('La defensa ya se realizó');
       if (current.startsAt.getTime() > Date.now()) {
-        throw new ConflictException('Aún no llega la fecha de la sustentación');
+        throw new ConflictException('Aún no llega la fecha de la defensa');
       }
       current.status = 'realizada';
       current.heldAt = new Date();
@@ -223,14 +223,14 @@ export class DefensesService {
   // ── Acta ─────────────────────────────────────────────────────
 
   /**
-   * Un miembro del jurado registra (o corrige) su nota de la sustentación ya realizada, mientras el acta
+   * Un miembro del jurado registra (o corrige) su nota de la defensa ya realizada, mientras el acta
    * siga abierta. Las notas son de 0 a 20, en pasos de 0,5.
    */
   async score(user: User, id: string, dto: ScoreDto) {
     if (!Number.isInteger(dto.score * 2)) throw new BadRequestException('La nota debe ir en pasos de 0,5');
 
     await this.db.transaction(async (tx) => {
-      // Bloquea la sustentación: una nota no puede entrar mientras otro miembro cierra el acta.
+      // Bloquea la defensa: una nota no puede entrar mientras otro miembro cierra el acta.
       const defense = await this.lockedDefense(tx, id);
       if (!(await tx.existsBy(JuryMember, { thesisId: defense.thesisId, jurorId: user.id }))) {
         throw new ForbiddenException('Solo los miembros del jurado registran notas en el acta');
@@ -263,7 +263,7 @@ export class DefensesService {
 
       const thesis = await tx.findOne(Thesis, { where: { id: defense.thesisId }, lock: { mode: 'pessimistic_write' } });
       if (!thesis) throw new NotFoundException('Tesis no encontrada');
-      if (thesis.status !== 'sustentacion') throw new ConflictException('La tesis ya no está en sustentación');
+      if (thesis.status !== 'sustentacion') throw new ConflictException('La tesis ya no está en defensa');
 
       const scores = await tx.findBy(DefenseScore, { defenseId: id });
       const given = jury.map((j) => scores.find((s) => s.jurorId === j.jurorId)?.score);
@@ -288,12 +288,12 @@ export class DefensesService {
 
   private async lockedDefense(tx: EntityManager, id: string): Promise<Defense> {
     const defense = await tx.findOne(Defense, { where: { id }, lock: { mode: 'pessimistic_write' } });
-    if (!defense) throw new NotFoundException('Sustentación no encontrada');
+    if (!defense) throw new NotFoundException('Defensa no encontrada');
     return defense;
   }
 
   private assertOpenActa(defense: Defense) {
-    if (defense.status !== 'realizada') throw new ConflictException('La sustentación aún no se realiza');
+    if (defense.status !== 'realizada') throw new ConflictException('La defensa aún no se realiza');
     if (defense.closedAt) throw new ConflictException('El acta ya está cerrada');
   }
 
@@ -301,11 +301,11 @@ export class DefensesService {
 
   private futureDate(iso: string): Date {
     const date = new Date(iso);
-    if (date.getTime() <= Date.now()) throw new BadRequestException('La sustentación debe programarse en el futuro');
+    if (date.getTime() <= Date.now()) throw new BadRequestException('La defensa debe programarse en el futuro');
     return date;
   }
 
-  /** Ningún miembro del jurado puede tener otra sustentación a menos de `DEFENSE_DURATION_MINUTES`. */
+  /** Ningún miembro del jurado puede tener otra defensa a menos de `DEFENSE_DURATION_MINUTES`. */
   private async assertNoJurorClash(tx: EntityManager, thesisId: string, startsAt: Date, exceptId?: string) {
     const clash = await tx.query<{ id: string }[]>(
       `SELECT d.id FROM defenses d
@@ -321,7 +321,7 @@ export class DefensesService {
     );
     if (clash.length) {
       throw new ConflictException(
-        `Un miembro del jurado ya tiene otra sustentación con menos de ${DEFENSE_DURATION_MINUTES / 60} horas de diferencia`,
+        `Un miembro del jurado ya tiene otra defensa con menos de ${DEFENSE_DURATION_MINUTES / 60} horas de diferencia`,
       );
     }
   }

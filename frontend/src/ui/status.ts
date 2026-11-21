@@ -60,16 +60,16 @@ export const thesisStatusMeta: Record<ThesisStatus, StatusMeta> = {
     hint: 'Jurado designado, en evaluación del informe',
   },
   sustentacion: {
-    label: 'Sustentación',
+    label: 'Defensa',
     tone: 'teal',
     icon: 'calendar-check',
-    hint: 'Sustentación programada',
+    hint: 'Defensa programada',
   },
   aprobada: {
     label: 'Aprobada',
     tone: 'success',
     icon: 'award',
-    hint: 'Sustentada y aprobada por el jurado',
+    hint: 'Defendida y aprobada por el jurado',
   },
   desaprobada: {
     label: 'Desaprobada',

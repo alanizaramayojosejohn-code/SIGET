@@ -230,7 +230,7 @@ describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
       expect(new Set(t.body.jury.map((j: { id: string }) => j.id)).size).toBe(3);
     });
 
-    it('quitar el jurado devuelve la tesis a revisión, solo antes de la sustentación', async () => {
+    it('quitar el jurado devuelve la tesis a revisión, solo antes de la defensa', async () => {
       const id = await readyThesis();
       await http().delete(`/api/theses/${id}/jury`).set(admin()).expect(404); // aún no tiene jurado
 

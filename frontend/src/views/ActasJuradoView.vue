@@ -41,7 +41,7 @@ function resultado(nota: number) {
   <div class="flex flex-col gap-5 sm:gap-6">
     <UiPageHeader
       title="Actas"
-      description="Registra tu nota de cada sustentación realizada y cierra el acta cuando todo el jurado haya calificado."
+      description="Registra tu nota de cada defensa realizada y cierra el acta cuando todo el jurado haya calificado."
       icon="award"
     />
 
@@ -116,7 +116,7 @@ function resultado(nota: number) {
       bordered
       icon="award"
       title="Aún no hay actas"
-      description="Aparecerán cuando se realice una sustentación en la que participes."
+      description="Aparecerán cuando se realice una defensa en la que participes."
     />
   </div>
 </template>
