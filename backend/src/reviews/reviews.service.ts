@@ -88,7 +88,7 @@ export class ReviewsService {
       .innerJoinAndSelect('r.reviewer', 'rv')
       .innerJoinAndSelect('r.submission', 'sub');
 
-    if (user.role === 'universitario') qb.andWhere('t.studentId = :uid', { uid: user.id });
+    if (user.role === 'universitario') qb.andWhere('t.estudianteId = :uid', { uid: user.id });
     else if (user.role === 'docente') {
       qb.andWhere('k.thesisId IN (SELECT thesis_id FROM thesis_tutors WHERE tutor_id = :uid)', { uid: user.id });
     } else if (user.role !== 'administrador') qb.andWhere('1 = 0');
@@ -120,7 +120,7 @@ export class ReviewsService {
       relations: { task: { assignment: true, thesis: true }, review: { reviewer: true, submission: true } },
     });
     if (!observation) throw new NotFoundException('Observación no encontrada');
-    if (observation.task.thesis.studentId !== user.id) {
+    if (observation.task.thesis.estudianteId !== user.id) {
       throw new ForbiddenException('Solo el estudiante de esta tesis puede levantar la observación');
     }
 

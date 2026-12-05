@@ -1,19 +1,14 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { api } from '@/lib/api'
-import { backendEnabled } from '@/lib/config'
 import type { BadgeTone, IconName } from '@/ui'
+import type { NotificacionApi } from '@/models/notificacion.model'
+import {
+  listarNotificaciones,
+  marcarNotificacionLeida,
+  marcarTodasLeidas,
+} from '@/services/notificaciones.service'
 
-/** Notificación tal como la devuelve `GET /notifications`. */
-export interface NotificacionApi {
-  id: string
-  kind: string
-  title: string
-  detail: string
-  link: string | null
-  createdAt: string
-  readAt: string | null
-}
+export type { NotificacionApi } from '@/models/notificacion.model'
 
 /** Icono y color de cada tipo de aviso. */
 export const avisoMeta: Record<string, { icon: IconName; tone: BadgeTone }> = {
@@ -31,30 +26,19 @@ export const avisoMeta: Record<string, { icon: IconName; tone: BadgeTone }> = {
 }
 export const avisoPorDefecto = { icon: 'bell' as IconName, tone: 'neutral' as BadgeTone }
 
-const hace = (minutos: number) => new Date(Date.now() - minutos * 60_000).toISOString()
-
 /** Cada cuánto se consultan avisos nuevos con la sesión abierta. */
 const INTERVALO_MS = 60_000
 
 export const useNotificacionesStore = defineStore('notificaciones', () => {
-  const items = ref<NotificacionApi[]>(
-    backendEnabled
-      ? []
-      : [
-          { id: 'n1', kind: 'revision', title: 'Entrega con observaciones', detail: 'Capítulo III · Marco teórico', link: '/tareas', createdAt: hace(20), readAt: null },
-          { id: 'n2', kind: 'sustentacion', title: 'Defensa programada', detail: 'EXP-2026-0188 · 14 nov. 2026, 10:00 · Auditorio A', link: '/agenda', createdAt: hace(120), readAt: null },
-          { id: 'n3', kind: 'reunion', title: 'Nueva reunión: Seguimiento', detail: 'Mañana, 10:00 · Oficina de asesoría', link: '/agenda', createdAt: hace(60 * 26), readAt: hace(60 * 20) },
-        ],
-  )
+  const items = ref<NotificacionApi[]>([])
   const noLeidasApi = ref(0)
-  const noLeidas = computed(() => (backendEnabled ? noLeidasApi.value : items.value.filter((n) => !n.readAt).length))
+  const noLeidas = computed(() => noLeidasApi.value)
 
   let timer: number | undefined
 
   async function cargar() {
-    if (!backendEnabled) return
     try {
-      const { data } = await api.get<{ data: NotificacionApi[]; unread: number }>('/notifications', { params: { limit: 20 } })
+      const data = await listarNotificaciones()
       items.value = data.data
       noLeidasApi.value = data.unread
     } catch {
@@ -64,7 +48,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
 
   /** Empieza a consultar avisos nuevos periódicamente (y cuando la pestaña vuelve a estar visible). */
   function iniciar() {
-    if (!backendEnabled || timer !== undefined) return
+    if (timer !== undefined) return
     void cargar()
     timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void cargar()
@@ -80,7 +64,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     if (timer !== undefined) window.clearInterval(timer)
     timer = undefined
     document.removeEventListener('visibilitychange', alVolver)
-    items.value = backendEnabled ? [] : items.value
+    items.value = []
     noLeidasApi.value = 0
   }
 
@@ -88,10 +72,9 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
     const n = items.value.find((x) => x.id === id)
     if (!n || n.readAt) return
     n.readAt = new Date().toISOString()
-    if (!backendEnabled) return
     noLeidasApi.value = Math.max(0, noLeidasApi.value - 1)
     try {
-      await api.post(`/notifications/${id}/read`)
+      await marcarNotificacionLeida(id)
     } catch {
       /* se corrige en la próxima consulta */
     }
@@ -100,10 +83,9 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
   async function marcarTodas() {
     const ahora = new Date().toISOString()
     for (const n of items.value) n.readAt ??= ahora
-    if (!backendEnabled) return
     noLeidasApi.value = 0
     try {
-      await api.post('/notifications/read-all')
+      await marcarTodasLeidas()
     } catch {
       void cargar()
     }

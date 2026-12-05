@@ -1,20 +1,7 @@
 import { readonly, ref } from 'vue'
-import type { IconName } from './icons'
+import type { Toast, ToastOptions } from '@/models/ui.model'
 
-export type ToastTone = 'info' | 'success' | 'warning' | 'danger' | 'neutral'
-
-export interface Toast {
-  id: number
-  title: string
-  description?: string
-  tone: ToastTone
-  icon?: IconName
-  /** Milisegundos antes de cerrarse; 0 lo deja fijo */
-  duration: number
-  action?: { label: string; onClick: () => void }
-}
-
-export type ToastOptions = Partial<Omit<Toast, 'id' | 'title'>>
+export type { Toast, ToastOptions, ToastTone } from '@/models/ui.model'
 
 const toasts = ref<Toast[]>([])
 let seq = 0

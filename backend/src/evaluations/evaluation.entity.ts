@@ -1,7 +1,7 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, Unique, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { ThesisReport } from '../reports/thesis-report.entity.js';
-import { Thesis } from '../theses/thesis.entity.js';
+import { Tesis } from '../theses/thesis.entity.js';
 import { User } from '../users/user.entity.js';
 import { EvaluationObservation } from './evaluation-observation.entity.js';
 import { VERDICTS, type Scores, type Verdict } from './rubric.js';
@@ -16,9 +16,9 @@ export class Evaluation extends BaseEntity {
   @Column({ name: 'thesis_id', type: 'uuid' })
   thesisId: string;
 
-  @ManyToOne(() => Thesis, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Tesis, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'thesis_id' })
-  thesis: Relation<Thesis>;
+  thesis: Relation<Tesis>;
 
   @Column({ name: 'juror_id', type: 'uuid' })
   jurorId: string;

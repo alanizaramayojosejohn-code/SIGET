@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import { apiErrorMessage } from '@/lib/api'
-import { backendEnabled } from '@/lib/config'
+import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { abrirArchivo, ESTADOS_SUBIDA_INFORME, guardarArchivo, modalidadLabel } from '@/lib/tesis-api'
 import { useEstudianteStore } from '@/stores/estudiante'
 import {
@@ -32,14 +31,14 @@ const toast = useToast()
 const { tesis, informes, cargandoTesis, errorTesis } = storeToRefs(store)
 
 onMounted(() => {
-  if (backendEnabled && !tesis.value) store.cargarTesis()
+  if (!tesis.value) store.cargarTesis()
 })
 
-const puedeSubir = computed(() => !!tesis.value && ESTADOS_SUBIDA_INFORME.includes(tesis.value.status))
+const puedeSubir = computed(() => !!tesis.value && ESTADOS_SUBIDA_INFORME.includes(tesis.value.estado))
 
 /** Por qué no se puede subir, según la etapa de la tesis. */
 const motivoBloqueo = computed(() => {
-  const status = tesis.value?.status
+  const status = tesis.value?.estado
   if (!status || puedeSubir.value) return ''
   if (status === 'propuesta' || status === 'tema_aprobado') {
     return 'El informe final se sube cuando tu tesis pasa a desarrollo.'
@@ -51,10 +50,10 @@ const motivoBloqueo = computed(() => {
 const datos = computed<DescriptionItem[]>(() =>
   tesis.value
     ? [
-        { key: 'code', label: 'Expediente', value: tesis.value.code, icon: 'folder' },
-        { key: 'period', label: 'Periodo', value: tesis.value.period, icon: 'calendar' },
-        { key: 'modality', label: 'Modalidad', value: modalidadLabel[tesis.value.modality], icon: 'book-open' },
-        { key: 'line', label: 'Línea de investigación', value: tesis.value.line || '—', icon: 'tag' },
+        { key: 'code', label: 'Expediente', value: tesis.value.codigo, icon: 'folder' },
+        { key: 'period', label: 'Periodo', value: tesis.value.periodo, icon: 'calendar' },
+        { key: 'modality', label: 'Modalidad', value: modalidadLabel[tesis.value.modalidad], icon: 'book-open' },
+        { key: 'line', label: 'Línea de investigación', value: tesis.value.linea || '—', icon: 'tag' },
       ]
     : [],
 )
@@ -88,10 +87,6 @@ async function subir() {
 const descargando = ref<string | null>(null)
 
 async function descargar(id: string, nombre: string) {
-  if (!backendEnabled) {
-    toast.info('Descarga no disponible', { description: 'En la demo los archivos son solo de ejemplo.' })
-    return
-  }
   descargando.value = id
   try {
     guardarArchivo(await store.descargarInforme(id), nombre)
@@ -104,10 +99,6 @@ async function descargar(id: string, nombre: string) {
 
 /** Muestra la versión en una pestaña nueva si es PDF o imagen; si no, la descarga. */
 async function ver(id: string, nombre: string) {
-  if (!backendEnabled) {
-    toast.info('Vista no disponible', { description: 'En la demo los archivos son solo de ejemplo.' })
-    return
-  }
   descargando.value = id
   try {
     const resultado = abrirArchivo(await store.descargarInforme(id), nombre)
@@ -134,7 +125,7 @@ async function ver(id: string, nombre: string) {
       icon="file-text"
     >
       <template v-if="tesis" #meta>
-        <UiStatusBadge :status="tesis.status" with-icon />
+        <UiStatusBadge :status="tesis.estado" with-icon />
       </template>
     </UiPageHeader>
 
@@ -156,7 +147,7 @@ async function ver(id: string, nombre: string) {
     </UiCard>
 
     <template v-else>
-      <UiCard :title="tesis.title" :description="thesisStatusMeta[tesis.status].hint" icon="book-open">
+      <UiCard :title="tesis.titulo" :description="thesisStatusMeta[tesis.estado].pista" icon="book-open">
         <UiDescriptionList :items="datos" :columns="2" />
       </UiCard>
 
@@ -209,28 +200,28 @@ async function ver(id: string, nombre: string) {
               </span>
               <div class="min-w-0 flex-1">
                 <p class="flex flex-wrap items-center gap-2 text-[13.5px] font-medium text-text">
-                  <span class="truncate">{{ informe.originalName }}</span>
+                  <span class="truncate">{{ informe.nombreOriginal }}</span>
                   <UiBadge size="sm" :tone="i === 0 ? 'primary' : 'neutral'">v{{ informe.version }}</UiBadge>
                   <UiBadge v-if="i === 0" size="sm" tone="success">Vigente</UiBadge>
                 </p>
-                <p class="mt-0.5 text-[12px] text-text-subtle" :title="formatDateTime(informe.submittedAt)">
-                  {{ formatRelative(informe.submittedAt) }} · {{ formatBytes(informe.sizeBytes) }}
+                <p class="mt-0.5 text-[12px] text-text-subtle" :title="formatDateTime(informe.enviadoEn)">
+                  {{ formatRelative(informe.enviadoEn) }} · {{ formatBytes(informe.tamanoBytes) }}
                 </p>
-                <p v-if="informe.comment" class="mt-1.5 text-[12.5px] text-text-muted">{{ informe.comment }}</p>
+                <p v-if="informe.comentario" class="mt-1.5 text-[12.5px] text-text-muted">{{ informe.comentario }}</p>
               </div>
               <UiIconButton
                 icon="eye"
                 label="Ver en el navegador"
                 size="sm"
                 :loading="descargando === informe.id"
-                @click="ver(informe.id, informe.originalName)"
+                @click="ver(informe.id, informe.nombreOriginal)"
               />
               <UiIconButton
                 icon="download"
                 label="Descargar"
                 size="sm"
                 :loading="descargando === informe.id"
-                @click="descargar(informe.id, informe.originalName)"
+                @click="descargar(informe.id, informe.nombreOriginal)"
               />
             </li>
           </ul>

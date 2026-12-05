@@ -1,22 +1,8 @@
-import { roleMeta, thesisStatusMeta, type IconName, type ThesisStatus, type TimelineItem, type TimelineTone, type UserRole } from '@/ui'
+import { roleMeta, thesisStatusMeta, type EstadoTesis, type TimelineItem } from '@/ui'
+import type { AuditoriaApi, CambioApi } from '@/models/auditoria.model'
+import type { FraseHistorial } from '@/models/vistas.model'
 
-/** Cambio de un campo tal como lo registra la auditoría. */
-export interface CambioApi {
-  from: unknown
-  to: unknown
-}
-
-/** Entrada del historial (`GET /theses/:id/history` y `GET /audit`). */
-export interface AuditoriaApi {
-  id: string
-  at: string
-  entity: string
-  entityId: string
-  thesisId: string | null
-  action: 'create' | 'update' | 'delete'
-  actor: { id: string; name: string; role: UserRole } | null
-  changes: Record<string, CambioApi>
-}
+export type { AuditoriaApi, CambioApi } from '@/models/auditoria.model'
 
 /** Nombre legible de cada tabla auditada. */
 export const entidadLabel: Record<string, string> = {
@@ -55,7 +41,7 @@ const cargos: Record<string, string> = {
   vocal: 'Vocal',
 }
 const cargo = (v: unknown) => cargos[String(v)] ?? texto(v)
-const estado = (v: unknown) => thesisStatusMeta[v as ThesisStatus]?.label ?? String(v)
+const estado = (v: unknown) => thesisStatusMeta[v as EstadoTesis]?.etiqueta ?? String(v)
 const texto = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : String(v))
 
 /** Resumen de los campos cambiados («Campo: antes → después»), para la vista genérica. */
@@ -67,15 +53,8 @@ export function resumenCambios(changes: Record<string, CambioApi>, max = 3): str
   return partes.slice(0, max).join(' · ') + extra
 }
 
-interface Frase {
-  title: string
-  description?: string
-  icon: IconName
-  tone: TimelineTone
-}
-
 /** Frase legible para una entrada del historial de una tesis. */
-function frase(e: AuditoriaApi): Frase {
+function frase(e: AuditoriaApi): FraseHistorial {
   const c = e.changes
   const to = (campo: string) => c[campo]?.to
   switch (e.entity) {
@@ -84,7 +63,7 @@ function frase(e: AuditoriaApi): Frase {
       if (c.status) {
         return {
           title: `Estado: ${estado(c.status.from)} → ${estado(c.status.to)}`,
-          icon: thesisStatusMeta[c.status.to as ThesisStatus]?.icon ?? 'workflow',
+          icon: thesisStatusMeta[c.status.to as EstadoTesis]?.icono ?? 'workflow',
           tone: 'accent',
         }
       }

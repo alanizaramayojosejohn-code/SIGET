@@ -1,6 +1,19 @@
-import type { ThesisStatus } from '@/ui'
+import type {
+  EstadoTesis,
+  MiembroApi,
+  ModalidadApi,
+  ResultadoApertura,
+  TesisApiCompleta,
+} from '@/models/tesis.model'
 
-export type ModalidadApi = 'tesis' | 'trabajo_investigacion' | 'suficiencia_profesional'
+export type {
+  AsesorCargaApi,
+  InformeApi,
+  MiembroApi,
+  ModalidadApi,
+  ResultadoApertura,
+  TesisApiCompleta,
+} from '@/models/tesis.model'
 
 export const modalidadLabel: Record<ModalidadApi, string> = {
   tesis: 'Tesis',
@@ -8,34 +21,8 @@ export const modalidadLabel: Record<ModalidadApi, string> = {
   suficiencia_profesional: 'Suficiencia profesional',
 }
 
-/** Miembro (tutor o jurado) tal como lo devuelve la API. */
-export interface MiembroApi {
-  id: string
-  name: string
-  email: string
-  area: string | null
-  role: string
-}
-
-/** Tesis tal como la devuelve `GET /theses` y `GET /theses/:id`. */
-export interface TesisApiCompleta {
-  id: string
-  code: string
-  title: string
-  line: string
-  modality: ModalidadApi
-  status: ThesisStatus
-  period: string
-  createdAt: string
-  updatedAt: string
-  report: { id: string; version: number; originalName: string; submittedAt: string } | null
-  student: { id: string; name: string; email: string; studentCode: string | null }
-  tutors: MiembroApi[]
-  jury: MiembroApi[]
-}
-
 /** La API no calcula el avance: se estima según la etapa del flujo en que está el expediente. */
-const AVANCE: Record<ThesisStatus, number> = {
+const AVANCE: Record<EstadoTesis, number> = {
   propuesta: 5,
   observada: 30,
   tema_aprobado: 20,
@@ -48,38 +35,17 @@ const AVANCE: Record<ThesisStatus, number> = {
   archivada: 0,
 }
 
-export function avanceDe(status: ThesisStatus): number {
-  return AVANCE[status]
+export function avanceDe(estado: EstadoTesis): number {
+  return AVANCE[estado]
 }
 
 /** Nombre del asesor principal, o `null` si la tesis aún no tiene. */
-export function asesorDe(t: Pick<TesisApiCompleta, 'tutors'>): MiembroApi | null {
-  return t.tutors.find((x) => x.role === 'asesor') ?? null
-}
-
-/** Docente tal como lo devuelve `GET /advisors/load`. */
-export interface AsesorCargaApi {
-  id: string
-  name: string
-  area: string | null
-  load: number
-  capacity: number
-  full: boolean
-}
-
-/** Versión del informe final tal como la devuelve `GET /theses/:id/report`. */
-export interface InformeApi {
-  id: string
-  version: number
-  originalName: string
-  mimeType: string
-  sizeBytes: number
-  comment: string
-  submittedAt: string
+export function asesorDe(t: Pick<TesisApiCompleta, 'tutores'>): MiembroApi | null {
+  return t.tutores.find((x) => x.rol === 'asesor') ?? null
 }
 
 /** Estados en los que el estudiante puede subir una nueva versión del informe final (igual que en el backend). */
-export const ESTADOS_SUBIDA_INFORME: readonly ThesisStatus[] = ['en_desarrollo', 'observada', 'en_revision']
+export const ESTADOS_SUBIDA_INFORME: readonly EstadoTesis[] = ['en_desarrollo', 'observada', 'en_revision']
 
 /** Tipos que el navegador sabe mostrar por sí solo: PDF e imágenes. El resto (docx, zip…) solo se descarga. */
 const TIPOS_VISIBLES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp']
@@ -106,8 +72,6 @@ export function verArchivo(blob: Blob): boolean {
   window.setTimeout(() => URL.revokeObjectURL(url), 5 * 60_000)
   return true
 }
-
-export type ResultadoApertura = 'visto' | 'descargado' | 'bloqueado'
 
 /**
  * Abre el archivo en el navegador si es PDF o imagen; si es de otro tipo lo descarga.

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import UiBadge from './UiBadge.vue'
-import { thesisStatusMeta, type ThesisStatus } from './status'
+import { thesisStatusMeta, type EstadoTesis } from './status'
 
 const props = withDefaults(
   defineProps<{
-    status: ThesisStatus
+    status: EstadoTesis
     size?: 'sm' | 'md'
     /** Muestra el icono del estado en lugar del punto */
     withIcon?: boolean
@@ -18,12 +18,12 @@ const meta = computed(() => thesisStatusMeta[props.status])
 
 <template>
   <UiBadge
-    :tone="meta.tone"
+    :tone="meta.tono"
     :size="size"
     :dot="!withIcon"
-    :icon="withIcon ? meta.icon : undefined"
-    :title="meta.hint"
+    :icon="withIcon ? meta.icono : undefined"
+    :title="meta.pista"
   >
-    {{ meta.label }}
+    {{ meta.etiqueta }}
   </UiBadge>
 </template>

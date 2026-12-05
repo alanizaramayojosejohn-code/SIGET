@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { apiErrorMessage } from '@/lib/api'
-import { backendEnabled } from '@/lib/config'
+import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { abrirArchivo } from '@/lib/tesis-api'
 import { useAsesorStore, type Asignacion } from '@/stores/asesor'
 import { UiAvatar, UiButton, UiIcon, UiModal, UiTextarea, formatDateTime, useToast } from '@/ui'
@@ -49,10 +48,6 @@ async function observar() {
 async function descargar() {
   const entrega = props.asignacion ? store.ultimaEntrega(props.asignacion.tarea) : undefined
   if (!props.asignacion || !entrega) return
-  if (!backendEnabled) {
-    toast.info('Descarga', { description: 'En la demo los archivos son solo de ejemplo.', icon: 'info' })
-    return
-  }
   try {
     const blob = await store.descargarEntrega(props.asignacion.tarea.id, entrega.id)
     const url = URL.createObjectURL(blob)
@@ -70,10 +65,6 @@ async function descargar() {
 async function ver() {
   const entrega = props.asignacion ? store.ultimaEntrega(props.asignacion.tarea) : undefined
   if (!props.asignacion || !entrega) return
-  if (!backendEnabled) {
-    toast.info('Vista no disponible', { description: 'En la demo los archivos son solo de ejemplo.', icon: 'info' })
-    return
-  }
   try {
     const blob = await store.descargarEntrega(props.asignacion.tarea.id, entrega.id)
     const resultado = abrirArchivo(blob, entrega.archivo)

@@ -3,9 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AccountExistsError, AccountProvisioner } from '../auth/account-provisioner.js';
-import { ThesisTutor } from '../theses/thesis-tutor.entity.js';
-import { THESIS_MODALITIES, type ThesisModality } from '../theses/thesis.constants.js';
-import { ThesesService } from '../theses/theses.service.js';
+import { TesisTutor } from '../theses/thesis-tutor.entity.js';
+import { MODALIDADES_TESIS, type ModalidadTesis } from '../theses/thesis.constants.js';
+import { TesisService } from '../theses/theses.service.js';
 import { User } from '../users/user.entity.js';
 import type { ImportStudentRowDto, ImportStudentsDto } from './dto/import-students.dto.js';
 import { studentEmailLocal } from './student-email.js';
@@ -28,8 +28,8 @@ const key = (text: string) =>
     .trim();
 
 /** Acepta el identificador («trabajo_investigacion») y el nombre que se ve en pantalla («Trabajo de investigación»). */
-const MODALITY_BY_KEY: Record<string, ThesisModality> = {
-  ...Object.fromEntries(THESIS_MODALITIES.map((m) => [key(m), m])),
+const MODALITY_BY_KEY: Record<string, ModalidadTesis> = {
+  ...Object.fromEntries(MODALIDADES_TESIS.map((m) => [key(m), m])),
   'trabajo de investigacion': 'trabajo_investigacion',
 };
 
@@ -59,8 +59,8 @@ export class ImportsService {
 
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
-    @InjectRepository(ThesisTutor) private readonly tutors: Repository<ThesisTutor>,
-    private readonly theses: ThesesService,
+    @InjectRepository(TesisTutor) private readonly tutors: Repository<TesisTutor>,
+    private readonly theses: TesisService,
     private readonly accounts: AccountProvisioner,
     private readonly config: ConfigService,
   ) {}
@@ -108,7 +108,7 @@ export class ImportsService {
       .createQueryBuilder('tt')
       .select('tt.tutorId', 'tutorId')
       .addSelect('count(*)::int', 'n')
-      .where(`tt.role = 'asesor'`)
+      .where(`tt.rol = 'asesor'`)
       .groupBy('tt.tutorId')
       .getRawMany<{ tutorId: string; n: number }>();
     const projected = new Map(loads.map((l) => [l.tutorId, l.n]));
@@ -255,13 +255,13 @@ export class ImportsService {
     }
 
     try {
-      await this.theses.create({
-        studentId: user.id,
-        title: result.thesisTitle,
-        line: squash(source.linea),
-        modality: MODALITY_BY_KEY[key(squash(source.modalidad))] ?? 'tesis',
-        period: dto.period,
-        tutors: result.advisor ? [{ tutorId: result.advisor.id, role: 'asesor' }] : [],
+      await this.theses.crear({
+        estudianteId: user.id,
+        titulo: result.thesisTitle,
+        linea: squash(source.linea),
+        modalidad: MODALITY_BY_KEY[key(squash(source.modalidad))] ?? 'tesis',
+        periodo: dto.period,
+        tutores: result.advisor ? [{ tutorId: result.advisor.id, rol: 'asesor' }] : [],
       });
       result.status = 'created';
     } catch (error) {

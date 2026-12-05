@@ -165,7 +165,7 @@ function vencida(estado: string, limite: string) {
         </div>
         <p class="mt-1.5 text-[13px] leading-relaxed text-text-muted">{{ obs.detalle }}</p>
         <p class="mt-2 flex items-center gap-2 text-[11.5px] text-text-subtle">
-          <UiAvatar name="Carla Meneses" size="xs" />{{ formatRelative(obs.at) }}
+          <UiAvatar v-if="obs.autorNombre" :name="obs.autorNombre" size="xs" />{{ formatRelative(obs.at) }}
         </p>
       </div>
       <UiEmptyState v-if="!observaciones.length" bordered icon="check-circle" title="Sin observaciones registradas" />

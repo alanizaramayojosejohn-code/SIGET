@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
 import { useEstudianteStore } from '@/stores/estudiante'
-import { UiAvatar, UiBadge, UiButton, UiCard, UiIcon, UiPageHeader } from '@/ui'
+import { UiAvatar, UiBadge, UiButton, UiCard, UiEmptyState, UiIcon, UiPageHeader } from '@/ui'
 
 const store = useEstudianteStore()
 const { tutores } = storeToRefs(store)
@@ -23,7 +23,15 @@ function resumen(tutorId: string) {
       icon="users"
     />
 
-    <ul class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <UiEmptyState
+      v-if="!tutores.length"
+      icon="users"
+      title="Sin tutores asignados"
+      description="Cuando la coordinación te asigne un tutor, aparecerá aquí."
+      bordered
+    />
+
+    <ul v-else class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       <li v-for="tutor in tutores" :key="tutor.id" class="min-w-0">
         <UiCard class="h-full">
           <div class="flex items-center gap-3">

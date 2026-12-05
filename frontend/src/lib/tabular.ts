@@ -1,18 +1,11 @@
 /** Lectura de planillas (CSV o Excel) y generación de archivos CSV para descargar. */
 
+import type { ParsedStudents, StudentRowInput } from '@/models/planilla.model'
+
+export type { ParsedStudents, StudentRowInput } from '@/models/planilla.model'
+
 /** Contraseña provisional de las cuentas creadas en lote: carnet + este texto (igual que en el backend). */
 export const PASSWORD_SUFFIX = 'sisINF'
-
-export interface StudentRowInput {
-  nombres: string
-  apellidos: string
-  carnet: string
-  codigo?: string
-  titulo?: string
-  linea?: string
-  modalidad?: string
-  asesor?: string
-}
 
 export const TEMPLATE_HEADERS = ['nombres', 'apellidos', 'carnet', 'codigo', 'titulo', 'linea', 'modalidad', 'asesor']
 
@@ -81,12 +74,6 @@ export async function readTable(file: File): Promise<string[][]> {
   const { readSheet } = await import('read-excel-file/browser')
   const sheet = await readSheet(file)
   return sheet.map((row) => row.map((cell) => (cell === null || cell === undefined ? '' : String(cell))))
-}
-
-export interface ParsedStudents {
-  rows: StudentRowInput[]
-  /** Problema que impide usar el archivo (faltan columnas, está vacío…). */
-  error: string | null
 }
 
 /** Convierte la tabla en filas de estudiantes usando los encabezados de la primera fila. */

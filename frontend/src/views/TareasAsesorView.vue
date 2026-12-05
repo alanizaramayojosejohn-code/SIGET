@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import { AppError, apiErrorMessage } from '@/lib/api'
+import { AppError, apiErrorMessage } from '@/lib/apiErrorMessage'
 import { useAsesorStore, type Maestra } from '@/stores/asesor'
 import type { Material } from '@/stores/estudiante'
 import {

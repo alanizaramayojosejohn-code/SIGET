@@ -2,7 +2,7 @@ import { Column, Entity, JoinColumn, ManyToOne, OneToMany, Unique, type Relation
 import { BaseEntity } from '../database/base.entity.js';
 import { Observation } from '../reviews/observation.entity.js';
 import { Review } from '../reviews/review.entity.js';
-import { Thesis } from '../theses/thesis.entity.js';
+import { Tesis } from '../theses/thesis.entity.js';
 import { TASK_STATUSES, type TaskStatus } from './assignment.constants.js';
 import { Assignment } from './assignment.entity.js';
 import { Submission } from './submission.entity.js';
@@ -21,9 +21,9 @@ export class Task extends BaseEntity {
   @Column({ name: 'thesis_id', type: 'uuid' })
   thesisId: string;
 
-  @ManyToOne(() => Thesis, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => Tesis, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'thesis_id' })
-  thesis: Relation<Thesis>;
+  thesis: Relation<Tesis>;
 
   @Column({ type: 'enum', enum: TASK_STATUSES, enumName: 'task_status', default: 'pendiente' })
   status: TaskStatus;

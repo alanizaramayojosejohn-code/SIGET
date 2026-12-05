@@ -4,8 +4,8 @@ import { DataSource, Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 import { FileStorage } from '../storage/file-storage.js';
 import { validateUpload } from '../storage/uploads.js';
-import { ThesesService } from '../theses/theses.service.js';
-import { Thesis } from '../theses/thesis.entity.js';
+import { TesisService } from '../theses/theses.service.js';
+import { Tesis } from '../theses/thesis.entity.js';
 import type { User } from '../users/user.entity.js';
 import { ThesisReport } from './thesis-report.entity.js';
 
@@ -34,12 +34,12 @@ export class ReportsService {
     @InjectRepository(ThesisReport) private readonly reports: Repository<ThesisReport>,
     private readonly db: DataSource,
     private readonly storage: FileStorage,
-    private readonly theses: ThesesService,
+    private readonly theses: TesisService,
   ) {}
 
   /** Historial de versiones, de la más reciente a la más antigua. Lo ve quien tiene acceso a la tesis. */
   async list(user: User, thesisId: string) {
-    await this.theses.access(user, thesisId);
+    await this.theses.acceder(user, thesisId);
     const rows = await this.reports.find({ where: { thesisId }, order: { version: 'DESC' } });
     return rows.map(reportView);
   }
@@ -50,11 +50,11 @@ export class ReportsService {
   }
 
   async upload(user: User, thesisId: string, file: Express.Multer.File | undefined, comment?: string) {
-    const thesis = await this.theses.access(user, thesisId);
-    if (thesis.studentId !== user.id) {
+    const thesis = await this.theses.acceder(user, thesisId);
+    if (thesis.estudianteId !== user.id) {
       throw new ForbiddenException('Solo el estudiante de la tesis puede subir el informe final');
     }
-    this.assertUploadable(thesis.status);
+    this.assertUploadable(thesis.estado);
 
     const { originalName, extension, mime } = validateUpload(file, REPORT_FILE_TYPES);
 
@@ -64,9 +64,9 @@ export class ReportsService {
     try {
       const saved = await this.db.transaction(async (tx) => {
         // Bloquea la tesis: dos subidas simultáneas no pueden tomar la misma versión, y el estado se relee.
-        const locked = await tx.findOne(Thesis, { where: { id: thesis.id }, lock: { mode: 'pessimistic_write' } });
+        const locked = await tx.findOne(Tesis, { where: { id: thesis.id }, lock: { mode: 'pessimistic_write' } });
         if (!locked) throw new NotFoundException('Tesis no encontrada');
-        this.assertUploadable(locked.status);
+        this.assertUploadable(locked.estado);
 
         const last = (await tx.maximum(ThesisReport, 'version', { thesisId: thesis.id })) ?? 0;
         return tx.save(
@@ -99,7 +99,7 @@ export class ReportsService {
   }
 
   async download(user: User, thesisId: string, reportId: string) {
-    await this.theses.access(user, thesisId);
+    await this.theses.acceder(user, thesisId);
     const report = await this.reports.findOneBy({ id: reportId, thesisId });
     if (!report) throw new NotFoundException('Informe no encontrado');
 

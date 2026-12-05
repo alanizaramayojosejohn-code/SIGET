@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useJuradoStore } from '@/stores/jurado'
-import { apiErrorMessage } from '@/lib/api'
+import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import {
   UiAvatar,
   UiBadge,

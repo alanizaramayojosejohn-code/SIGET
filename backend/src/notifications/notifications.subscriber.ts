@@ -102,7 +102,7 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
     const m = event.manager;
     switch (event.metadata.tableName) {
       case 'theses':
-        if (changed(before, after, 'status')) return this.onThesisStatus(m, row);
+        if (changed(before, after, 'estado')) return this.onThesisStatus(m, row);
         return;
       case 'defenses':
         if (changed(before, after, 'closedAt') && row.closedAt) return this.onRecordClosed(m, row);
@@ -220,20 +220,20 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
   }
 
   private async onTutor(m: EntityManager, row: Row) {
-    const t = await this.thesis(m, row.thesisId);
+    const t = await this.thesis(m, row.tesisId);
     if (!t) return;
     await this.send(m, [row.tutorId as string], {
       kind: 'asignacion',
-      title: `Te asignaron como ${ROLE_LABEL[row.role as string] ?? 'tutor'}`,
+      title: `Te asignaron como ${ROLE_LABEL[row.rol as string] ?? 'tutor'}`,
       detail: `${t.code} · ${t.student}`,
       link: '/mis-estudiantes',
     });
   }
 
   private async onJuror(m: EntityManager, row: Row) {
-    const t = await this.thesis(m, row.thesisId);
+    const t = await this.thesis(m, row.tesisId);
     if (!t) return;
-    await this.send(m, [row.jurorId as string], {
+    await this.send(m, [row.juradoId as string], {
       kind: 'jurado',
       title: 'Te designaron miembro del jurado',
       detail: `${t.code} · ${t.title}`,
@@ -294,7 +294,7 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
     if (!t) return;
     await this.send(m, [t.student_id], {
       kind: 'estado',
-      title: `Tu tesis pasó a «${STATUS_LABEL[row.status as string] ?? String(row.status)}»`,
+      title: `Tu tesis pasó a «${STATUS_LABEL[row.estado as string] ?? String(row.estado)}»`,
       detail: t.code,
       link: '/informe-final',
     });

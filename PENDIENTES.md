@@ -57,7 +57,7 @@ Menú del usuario: «Mi perfil», «Preferencias» y «Cambiar de rol» no hacen
 - `tsc` sobre el `tsconfig.json` completo falla en dos archivos de prueba (`local-disk.storage.spec.ts` por `Array.fromAsync` y `auth.e2e-spec.ts`). La compilación de producción (`tsconfig.build.json`) pasa.
 - La carpeta `.playwright-mcp/` (logs de una sesión) está versionada: conviene borrarla y agregarla a `.gitignore`.
 - El frontend no tiene pruebas.
-- Quedan los datos simulados del modo demostración (`seed*`) en casi todas las vistas. Conviene decidir si el modo sin backend se mantiene.
+- Los datos simulados del modo demostración (`seed*`, `backendEnabled`, `SIMULATED_USERS`) se eliminaron en la fase 5: todas las pantallas usan la API real.
 
 ## Orden sugerido
 
@@ -84,4 +84,4 @@ Menú del usuario: «Mi perfil», «Preferencias» y «Cambiar de rol» no hacen
 | 10 | `feature/notificaciones` | Backend (subscriber que genera avisos en la misma transacción) y campana con contador, lectura y enlaces |
 
 Sigue pendiente: pruebas del frontend, limpiar `.playwright-mcp/`, los dos errores de tipos en archivos de prueba del backend,
-decidir si se conserva el modo demostración, y el envío de correos (las notificaciones hoy son solo dentro del sistema).
+y el envío de correos (las notificaciones hoy son solo dentro del sistema).

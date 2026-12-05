@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { api, apiErrorMessage } from '@/lib/api'
-import { backendEnabled } from '@/lib/config'
+import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { accionLabel, entidadLabel, resumenCambios, type AuditoriaApi } from '@/lib/historial'
+import { listarAuditoria } from '@/services/auditoria.service'
 import {
   UiAlert,
   UiAvatar,
@@ -32,23 +32,6 @@ const accionTone: Record<AuditoriaApi['action'], BadgeTone> = {
   delete: 'danger',
 }
 
-// ── Datos de la demostración ─────────────────────────────────
-
-function haceHoras(h: number): string {
-  return new Date(Date.now() - h * 3_600_000).toISOString()
-}
-
-const coord = { id: 'a', name: 'Coordinación Académica', role: 'administrador' as const }
-const carla = { id: 'd1', name: 'Mg. Carla Meneses Villar', role: 'docente' as const }
-const diego = { id: 's1', name: 'Diego Mamani Peralta', role: 'universitario' as const }
-const demo: AuditoriaApi[] = [
-  { id: 'a1', at: haceHoras(1), entity: 'theses', entityId: 't1', thesisId: 't1', action: 'update', actor: carla, changes: { status: { from: 'en_desarrollo', to: 'en_revision' } } },
-  { id: 'a2', at: haceHoras(3), entity: 'submissions', entityId: 'x', thesisId: 't1', action: 'create', actor: diego, changes: { version: { from: null, to: 2 }, originalName: { from: null, to: 'capitulo-3-v2.pdf' } } },
-  { id: 'a3', at: haceHoras(20), entity: 'users', entityId: 'u9', thesisId: null, action: 'update', actor: coord, changes: { role: { from: 'universitario', to: 'docente' } } },
-  { id: 'a4', at: haceHoras(26), entity: 'defenses', entityId: 'df1', thesisId: 't2', action: 'create', actor: coord, changes: { place: { from: null, to: 'Auditorio A' }, mode: { from: null, to: 'presencial' } } },
-  { id: 'a5', at: haceHoras(50), entity: 'events', entityId: 'e1', thesisId: null, action: 'delete', actor: coord, changes: { title: { from: 'Cierre de planes', to: null } } },
-]
-
 // ── Filtros y carga paginada ─────────────────────────────────
 
 const entidad = ref<string | number | null>('')
@@ -71,21 +54,13 @@ const errorCarga = ref('')
 
 async function cargar() {
   errorCarga.value = ''
-  if (!backendEnabled) {
-    const lista = demo.filter((e) => (!entidad.value || e.entity === entidad.value) && (!accion.value || e.action === accion.value))
-    total.value = lista.length
-    filas.value = lista.slice((pagina.value - 1) * POR_PAGINA, pagina.value * POR_PAGINA)
-    return
-  }
   cargando.value = true
   try {
-    const { data } = await api.get<{ items: AuditoriaApi[]; total: number }>('/audit', {
-      params: {
-        page: pagina.value,
-        limit: POR_PAGINA,
-        ...(entidad.value ? { entity: entidad.value } : {}),
-        ...(accion.value ? { action: accion.value } : {}),
-      },
+    const data = await listarAuditoria({
+      page: pagina.value,
+      limit: POR_PAGINA,
+      ...(entidad.value ? { entity: entidad.value } : {}),
+      ...(accion.value ? { action: accion.value } : {}),
     })
     filas.value = data.items
     total.value = data.total

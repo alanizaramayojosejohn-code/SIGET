@@ -9,7 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 import { FileStorage } from '../storage/file-storage.js';
-import { ThesisTutor } from '../theses/thesis-tutor.entity.js';
+import { TesisTutor } from '../theses/thesis-tutor.entity.js';
 import type { User } from '../users/user.entity.js';
 import { validateUpload } from '../storage/uploads.js';
 import { SUBMITTABLE } from './assignment.constants.js';
@@ -20,7 +20,7 @@ import { submissionView, taskView } from './views.js';
 
 const RELATIONS = {
   assignment: { creator: true, materials: true },
-  thesis: { student: true },
+  thesis: { estudiante: true },
   submissions: true,
   reviews: { reviewer: true, submission: true },
   observations: { review: { reviewer: true, submission: true } },
@@ -30,7 +30,7 @@ const RELATIONS = {
 export class TasksService {
   constructor(
     @InjectRepository(Task) private readonly tasks: Repository<Task>,
-    @InjectRepository(ThesisTutor) private readonly thesisTutors: Repository<ThesisTutor>,
+    @InjectRepository(TesisTutor) private readonly thesisTutors: Repository<TesisTutor>,
     private readonly db: DataSource,
     private readonly storage: FileStorage,
   ) {}
@@ -47,7 +47,7 @@ export class TasksService {
       .innerJoinAndSelect('t.student', 's')
       .leftJoinAndSelect('k.submissions', 'sub');
 
-    if (user.role === 'universitario') qb.andWhere('t.studentId = :uid', { uid: user.id });
+    if (user.role === 'universitario') qb.andWhere('t.estudianteId = :uid', { uid: user.id });
     else if (user.role === 'docente') {
       qb.andWhere('k.thesisId IN (SELECT thesis_id FROM thesis_tutors WHERE tutor_id = :uid)', { uid: user.id });
     } else if (user.role !== 'administrador') qb.andWhere('1 = 0');
@@ -96,10 +96,10 @@ export class TasksService {
   /** Estudiante dueño, docente tutor de la tesis (o creador de la entrega) o administrador. */
   private async assertCanView(user: User, task: Task) {
     if (user.role === 'administrador') return;
-    if (user.role === 'universitario' && task.thesis.studentId === user.id) return;
+    if (user.role === 'universitario' && task.thesis.estudianteId === user.id) return;
     if (user.role === 'docente') {
       if (task.assignment.createdBy === user.id) return;
-      if (await this.thesisTutors.existsBy({ thesisId: task.thesisId, tutorId: user.id })) return;
+      if (await this.thesisTutors.existsBy({ tesisId: task.thesisId, tutorId: user.id })) return;
     }
     throw new ForbiddenException('No tienes acceso a esta tarea');
   }
@@ -108,7 +108,7 @@ export class TasksService {
 
   async submit(user: User, id: string, file: Express.Multer.File | undefined, comment?: string) {
     const task = await this.load(id);
-    if (task.thesis.studentId !== user.id) throw new ForbiddenException('Esta tarea no es tuya');
+    if (task.thesis.estudianteId !== user.id) throw new ForbiddenException('Esta tarea no es tuya');
     this.assertSubmittable(task.status);
 
     const { originalName, extension, mime } = validateUpload(file, ['pdf', 'docx', 'zip']);

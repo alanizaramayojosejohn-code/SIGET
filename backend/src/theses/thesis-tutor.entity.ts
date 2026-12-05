@@ -1,18 +1,18 @@
 import { Column, Entity, JoinColumn, ManyToOne, Unique, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { User } from '../users/user.entity.js';
-import { TUTOR_ROLES, type TutorRole } from './thesis.constants.js';
-import { Thesis } from './thesis.entity.js';
+import { ROLES_TUTOR, type RolTutor } from './thesis.constants.js';
+import { Tesis } from './thesis.entity.js';
 
 @Entity('thesis_tutors')
-@Unique(['thesisId', 'tutorId'])
-export class ThesisTutor extends BaseEntity {
+@Unique(['tesisId', 'tutorId'])
+export class TesisTutor extends BaseEntity {
   @Column({ name: 'thesis_id', type: 'uuid' })
-  thesisId: string;
+  tesisId: string;
 
-  @ManyToOne(() => Thesis, (t) => t.tutors, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Tesis, (t) => t.tutores, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'thesis_id' })
-  thesis: Relation<Thesis>;
+  tesis: Relation<Tesis>;
 
   @Column({ name: 'tutor_id', type: 'uuid' })
   tutorId: string;
@@ -21,6 +21,6 @@ export class ThesisTutor extends BaseEntity {
   @JoinColumn({ name: 'tutor_id' })
   tutor: Relation<User>;
 
-  @Column({ type: 'enum', enum: TUTOR_ROLES, enumName: 'thesis_tutor_role' })
-  role: TutorRole;
+  @Column({ name: 'role', type: 'enum', enum: ROLES_TUTOR, enumName: 'thesis_tutor_role' })
+  rol: RolTutor;
 }

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { apiErrorMessage } from '@/lib/api'
-import { backendEnabled } from '@/lib/config'
+import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { abrirArchivo } from '@/lib/tesis-api'
 import { tareaEstadoMeta, useEstudianteStore, type Material } from '@/stores/estudiante'
 import {
@@ -57,11 +56,10 @@ const historial = computed(() => [...(tarea.value?.entregas ?? [])].reverse())
 
 // ── Carga ────────────────────────────────────────────────────
 
-/** Con backend la tarea se pide a la API (trae las observaciones); en demo ya está en memoria. */
-const cargada = ref(!backendEnabled)
+/** La tarea se pide a la API (trae las observaciones). */
+const cargada = ref(false)
 
 onMounted(async () => {
-  if (!backendEnabled) return
   const id = String(route.params.id)
   try {
     await store.cargarTarea(id)
@@ -74,11 +72,6 @@ onMounted(async () => {
 })
 
 async function abrirMaterial(m: Material) {
-  if (!backendEnabled) {
-    if (m.url) window.open(m.url, '_blank', 'noopener')
-    else toast.info('Descarga no disponible', { description: 'En la demo este archivo es solo de ejemplo.' })
-    return
-  }
   try {
     // PDF e imágenes se muestran en el navegador; el resto de tipos se descarga.
     const resultado = abrirArchivo(await store.descargarMaterial(tarea.value!.id, m), m.nombre)

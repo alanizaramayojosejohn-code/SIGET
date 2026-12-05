@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { api, apiErrorMessage } from '@/lib/api'
-import { backendEnabled } from '@/lib/config'
+import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { importarEstudiantes, listarCargaDocente } from '@/services/usuarios.service'
 import type { AsesorCargaApi } from '@/lib/tesis-api'
 import {
   PASSWORD_SUFFIX,
@@ -25,27 +25,7 @@ import {
   type SelectOption,
   type TableColumn,
 } from '@/ui'
-
-type RowStatus = 'valid' | 'invalid' | 'created' | 'partial' | 'failed'
-
-interface ResultRow {
-  row: number
-  name: string
-  email: string
-  carnet: string
-  studentCode: string | null
-  thesisTitle: string | null
-  advisor: { id: string; name: string } | null
-  emailAdjusted: boolean
-  status: RowStatus
-  errors: string[]
-}
-
-interface ImportResponse {
-  dryRun: boolean
-  summary: { total: number; valid: number; invalid: number; created: number; partial: number; failed: number }
-  rows: ResultRow[]
-}
+import type { ImportResponse, RowStatus } from '@/models/vistas.model'
 
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ done: [] }>()
@@ -74,8 +54,8 @@ const advisorOptions = computed<SelectOption[]>(() => [
   { value: '', label: 'Sin asesor por defecto' },
   ...advisors.value.map((a) => ({
     value: a.id,
-    label: `${a.name} · ${a.load}/${a.capacity}${a.full ? ' (sin cupo)' : ''}`,
-    disabled: a.full,
+    label: `${a.nombre} · ${a.carga}/${a.capacidad}${a.lleno ? ' (sin cupo)' : ''}`,
+    disabled: a.lleno,
   })),
 ])
 
@@ -93,9 +73,8 @@ function reset() {
 watch(open, async (isOpen) => {
   if (!isOpen) return
   reset()
-  if (!backendEnabled) return
   try {
-    advisors.value = (await api.get<{ data: AsesorCargaApi[] }>('/advisors/load')).data.data
+    advisors.value = (await listarCargaDocente()).data
   } catch {
     advisors.value = []
   }
@@ -106,16 +85,12 @@ async function run(dryRun: boolean) {
   working.value = true
   requestError.value = ''
   try {
-    const { data } = await api.post<ImportResponse>(
-      '/imports/students',
-      {
-        rows: students.value,
-        period: period.value.trim(),
-        dryRun,
-        ...(advisorId.value ? { defaultAdvisorId: advisorId.value } : {}),
-      },
-      { timeout: 180_000 },
-    )
+    const data = await importarEstudiantes({
+      rows: students.value,
+      period: period.value.trim(),
+      dryRun,
+      ...(advisorId.value ? { defaultAdvisorId: String(advisorId.value) } : {}),
+    })
     result.value = data
     if (!dryRun) {
       stage.value = 'done'

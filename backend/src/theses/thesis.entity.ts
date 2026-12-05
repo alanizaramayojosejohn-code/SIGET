@@ -1,48 +1,48 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { User } from '../users/user.entity.js';
-import { THESIS_MODALITIES, THESIS_STATUSES, type ThesisModality, type ThesisStatus } from './thesis.constants.js';
+import { MODALIDADES_TESIS, ESTADOS_TESIS, type ModalidadTesis, type EstadoTesis } from './thesis.constants.js';
 import { ThesisReport } from '../reports/thesis-report.entity.js';
-import { JuryMember } from './jury-member.entity.js';
-import { ThesisTutor } from './thesis-tutor.entity.js';
+import { MiembroJurado } from './jury-member.entity.js';
+import { TesisTutor } from './thesis-tutor.entity.js';
 
 @Entity('theses')
-export class Thesis extends BaseEntity {
+export class Tesis extends BaseEntity {
   /** Código de expediente, p. ej. EXP-2026-0191. */
-  @Column({ type: 'varchar', length: 20, unique: true })
-  code: string;
+  @Column({ name: 'code', type: 'varchar', length: 20, unique: true })
+  codigo: string;
 
-  @Column({ type: 'varchar', length: 500 })
-  title: string;
+  @Column({ name: 'title', type: 'varchar', length: 500 })
+  titulo: string;
 
   /** Línea de investigación. */
-  @Column({ type: 'varchar', length: 120 })
-  line: string;
+  @Column({ name: 'line', type: 'varchar', length: 120 })
+  linea: string;
 
-  @Column({ type: 'enum', enum: THESIS_MODALITIES, enumName: 'thesis_modality' })
-  modality: ThesisModality;
+  @Column({ name: 'modality', type: 'enum', enum: MODALIDADES_TESIS, enumName: 'thesis_modality' })
+  modalidad: ModalidadTesis;
 
-  @Column({ type: 'enum', enum: THESIS_STATUSES, enumName: 'thesis_status', default: 'propuesta' })
-  status: ThesisStatus;
+  @Column({ name: 'status', type: 'enum', enum: ESTADOS_TESIS, enumName: 'thesis_status', default: 'propuesta' })
+  estado: EstadoTesis;
 
   /** Periodo académico, p. ej. 2026-II. */
-  @Column({ type: 'varchar', length: 10 })
-  period: string;
+  @Column({ name: 'period', type: 'varchar', length: 10 })
+  periodo: string;
 
   /** Un estudiante tiene una sola tesis. */
   @Column({ name: 'student_id', type: 'uuid', unique: true })
-  studentId: string;
+  estudianteId: string;
 
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'student_id' })
-  student: Relation<User>;
+  estudiante: Relation<User>;
 
-  @OneToMany(() => ThesisTutor, (t) => t.thesis)
-  tutors: ThesisTutor[];
+  @OneToMany(() => TesisTutor, (t) => t.tesis)
+  tutores: TesisTutor[];
 
-  @OneToMany(() => JuryMember, (j) => j.thesis)
-  jury: JuryMember[];
+  @OneToMany(() => MiembroJurado, (j) => j.tesis)
+  jurado: MiembroJurado[];
 
   @OneToMany(() => ThesisReport, (r) => r.thesis)
-  reports: ThesisReport[];
+  informes: ThesisReport[];
 }

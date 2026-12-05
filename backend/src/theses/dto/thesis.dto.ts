@@ -16,96 +16,96 @@ import {
   ValidateNested,
 } from 'class-validator';
 import {
-  THESIS_MODALITIES,
-  THESIS_STATUSES,
-  TUTOR_ROLES,
-  type ThesisModality,
-  type ThesisStatus,
-  type TutorRole,
+  MODALIDADES_TESIS,
+  ESTADOS_TESIS,
+  ROLES_TUTOR,
+  type ModalidadTesis,
+  type EstadoTesis,
+  type RolTutor,
 } from '../thesis.constants.js';
 
 const toBoolean = ({ value }: { value: unknown }) =>
   value === 'true' ? true : value === 'false' ? false : value;
 
-export class TutorAssignmentDto {
+export class AsignacionTutorDto {
   @ApiProperty({ format: 'uuid', description: 'Usuario con rol docente.' })
   @IsUUID()
   tutorId: string;
 
-  @ApiProperty({ enum: TUTOR_ROLES })
-  @IsIn(TUTOR_ROLES)
-  role: TutorRole;
+  @ApiProperty({ enum: ROLES_TUTOR })
+  @IsIn(ROLES_TUTOR)
+  rol: RolTutor;
 }
 
-export class SetTutorRoleDto {
-  @ApiProperty({ enum: TUTOR_ROLES })
-  @IsIn(TUTOR_ROLES)
-  role: TutorRole;
+export class FijarRolTutorDto {
+  @ApiProperty({ enum: ROLES_TUTOR })
+  @IsIn(ROLES_TUTOR)
+  rol: RolTutor;
 }
 
-export class CreateThesisDto {
+export class CrearTesisDto {
   @ApiProperty({ format: 'uuid', description: 'Usuario con rol universitario.' })
   @IsUUID()
-  studentId: string;
+  estudianteId: string;
 
   @ApiProperty({ maxLength: 500 })
   @IsString()
   @Length(5, 500)
-  title: string;
+  titulo: string;
 
   @ApiProperty({ example: 'Ciencia de datos' })
   @IsString()
   @Length(2, 120)
-  line: string;
+  linea: string;
 
-  @ApiProperty({ enum: THESIS_MODALITIES })
-  @IsIn(THESIS_MODALITIES)
-  modality: ThesisModality;
+  @ApiProperty({ enum: MODALIDADES_TESIS })
+  @IsIn(MODALIDADES_TESIS)
+  modalidad: ModalidadTesis;
 
   @ApiProperty({ example: '2026-II' })
-  @Matches(/^\d{4}-(I|II)$/, { message: 'period debe tener el formato AAAA-I o AAAA-II' })
-  period: string;
+  @Matches(/^\d{4}-(I|II)$/, { message: 'periodo debe tener el formato AAAA-I o AAAA-II' })
+  periodo: string;
 
-  @ApiPropertyOptional({ type: [TutorAssignmentDto] })
+  @ApiPropertyOptional({ type: [AsignacionTutorDto] })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(5)
   @ValidateNested({ each: true })
-  @Type(() => TutorAssignmentDto)
-  tutors?: TutorAssignmentDto[];
+  @Type(() => AsignacionTutorDto)
+  tutores?: AsignacionTutorDto[];
 }
 
-export class UpdateThesisDto {
+export class ActualizarTesisDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   @Length(5, 500)
-  title?: string;
+  titulo?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   @Length(2, 120)
-  line?: string;
+  linea?: string;
 
-  @ApiPropertyOptional({ enum: THESIS_MODALITIES })
+  @ApiPropertyOptional({ enum: MODALIDADES_TESIS })
   @IsOptional()
-  @IsIn(THESIS_MODALITIES)
-  modality?: ThesisModality;
+  @IsIn(MODALIDADES_TESIS)
+  modalidad?: ModalidadTesis;
 
-  @ApiPropertyOptional({ enum: THESIS_STATUSES })
+  @ApiPropertyOptional({ enum: ESTADOS_TESIS })
   @IsOptional()
-  @IsIn(THESIS_STATUSES)
-  status?: ThesisStatus;
+  @IsIn(ESTADOS_TESIS)
+  estado?: EstadoTesis;
 }
 
-export class ListThesesQuery {
+export class ConsultaTesis {
   @ApiPropertyOptional({ default: 1, minimum: 1 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  page = 1;
+  pagina = 1;
 
   @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 100 })
   @IsOptional()
@@ -113,24 +113,24 @@ export class ListThesesQuery {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit = 20;
+  limite = 20;
 
-  @ApiPropertyOptional({ enum: THESIS_STATUSES })
+  @ApiPropertyOptional({ enum: ESTADOS_TESIS })
   @IsOptional()
-  @IsIn(THESIS_STATUSES)
-  status?: ThesisStatus;
+  @IsIn(ESTADOS_TESIS)
+  estado?: EstadoTesis;
 
   @ApiPropertyOptional({ description: 'true = tesis sin asesor; false = con asesor.' })
   @IsOptional()
   @Transform(toBoolean)
   @IsBoolean()
-  withoutAdvisor?: boolean;
+  sinAsesor?: boolean;
 
   @ApiPropertyOptional({ description: 'true = tesis sin jurado designado; false = con jurado.' })
   @IsOptional()
   @Transform(toBoolean)
   @IsBoolean()
-  withoutJury?: boolean;
+  sinJurado?: boolean;
 
   @ApiPropertyOptional({ description: 'Busca en título, código y nombre del estudiante.' })
   @IsOptional()
@@ -139,14 +139,14 @@ export class ListThesesQuery {
   q?: string;
 }
 
-export class DesignateJuryDto {
+export class DesignarJuradoDto {
   @ApiProperty({ format: 'uuid', description: 'Presidente del jurado (docente o jurado).' })
   @IsUUID()
-  presidentId: string;
+  presidenteId: string;
 
   @ApiProperty({ format: 'uuid', description: 'Secretario del jurado.' })
   @IsUUID()
-  secretaryId: string;
+  secretarioId: string;
 
   @ApiProperty({ format: 'uuid', description: 'Vocal del jurado.' })
   @IsUUID()

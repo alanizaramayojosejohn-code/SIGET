@@ -139,7 +139,7 @@ const timeFmt = (iso: string) =>
             <UiAvatar :name="e.nombre" size="sm" />
             <div class="min-w-0 flex-1">
               <p class="truncate text-[13.5px] font-semibold text-text">{{ e.nombre }}</p>
-              <p class="text-[11.5px] text-text-subtle">{{ thesisStatusMeta[e.etapa].label }}</p>
+              <p class="text-[11.5px] text-text-subtle">{{ thesisStatusMeta[e.etapa].etiqueta }}</p>
             </div>
             <UiBadge v-if="store.porRevisarDe(e.id)" tone="accent" size="sm">
               {{ store.porRevisarDe(e.id) }} por revisar

@@ -1,6 +1,6 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
-import { Thesis } from '../theses/thesis.entity.js';
+import { Tesis } from '../theses/thesis.entity.js';
 import { User } from '../users/user.entity.js';
 import { DefenseScore } from './defense-score.entity.js';
 import {
@@ -18,9 +18,9 @@ export class Defense extends BaseEntity {
   @Column({ name: 'thesis_id', type: 'uuid', unique: true })
   thesisId: string;
 
-  @OneToOne(() => Thesis, { onDelete: 'CASCADE' })
+  @OneToOne(() => Tesis, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'thesis_id' })
-  thesis: Relation<Thesis>;
+  thesis: Relation<Tesis>;
 
   @Column({ type: 'timestamptz' })
   startsAt: Date;

@@ -54,7 +54,7 @@ export class AuditSubscriber implements EntitySubscriberInterface {
     if (Object.keys(changes).length === 0) return;
 
     const table = event.metadata.tableName;
-    const thesisId = table === 'theses' ? entityId : ((row.thesisId as string | null | undefined) ?? null);
+    const thesisId = table === 'theses' ? entityId : (((row.tesisId ?? row.thesisId) as string | null | undefined) ?? null);
 
     const entry = Object.assign(new AuditLog(), {
       entity: table,

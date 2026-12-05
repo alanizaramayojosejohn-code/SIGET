@@ -1,10 +1,8 @@
 /** Columna de una exportación: título y cómo obtener el valor de cada fila. */
-export interface ColumnaExport<T> {
-  titulo: string
-  valor: (fila: T) => string | number | null | undefined
-  /** Ancho aproximado en caracteres (solo XLSX). */
-  ancho?: number
-}
+
+import type { ColumnaExport, DocumentoImprimible } from '@/models/exportacion.model'
+
+export type { ColumnaExport, DocumentoImprimible } from '@/models/exportacion.model'
 
 /** Fecha y hora para los nombres de archivo: 2026-11-10_1530. */
 function sello(): string {
@@ -36,20 +34,6 @@ const escapar = (v: unknown) =>
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
-
-export interface DocumentoImprimible {
-  titulo: string
-  subtitulo?: string
-  /** Bloques previos a la tabla: pares etiqueta/valor (p. ej. datos de un acta). */
-  datos?: [string, string][]
-  /** Tabla principal. */
-  columnas?: string[]
-  filas?: (string | number | null)[][]
-  /** Texto al pie (firmas, observaciones). */
-  pie?: string
-  /** Líneas de firma al final del documento. */
-  firmas?: string[]
-}
 
 /**
  * Abre el documento en una ventana lista para imprimir; el navegador permite guardarlo como PDF.

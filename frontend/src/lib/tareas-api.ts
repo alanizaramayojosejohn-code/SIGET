@@ -1,59 +1,19 @@
-import type { Entrega, Material, Observacion, Tarea, TareaEstado } from '@/stores/estudiante'
+import type { Entrega, Material, Observacion, Tarea } from '@/models/estudiante.model'
+import type { ObservacionApi, TareaApi } from '@/models/tarea.model'
 
-/** Forma de una tarea tal como la devuelve `GET /tasks` y `GET /tasks/:id`. */
-export interface TareaApi {
-  id: string
-  status: TareaEstado
-  dueAt: string
-  openObservations: number
-  assignment: {
-    id: string
-    title: string
-    description: string
-    createdAt: string
-    materials: { id: string; originalName: string; sizeBytes: number; kind: 'documento' | 'imagen' }[]
-  }
-  tutor: { id: string; name: string }
-  thesis: { id: string; code: string }
-  student: { id: string; name: string; studentCode: string | null }
-  submissions: { id: string; originalName: string; comment: string; submittedAt: string }[]
-  observations?: {
-    id: string
-    detail: string
-    resolved: boolean
-    createdAt: string
-    author: { id: string; name: string }
-  }[]
-}
-
-/** Observación tal como la devuelve `GET /observations`. */
-export interface ObservacionApi {
-  id: string
-  detail: string
-  resolved: boolean
-  createdAt: string
-  author: { id: string; name: string }
-  task: { id: string; title: string }
-}
+export type { ObservacionApi, TareaApi } from '@/models/tarea.model'
+export type { TesisApi } from '@/models/tesis.model'
 
 export function aObservacion(o: ObservacionApi): Observacion {
   return {
     id: o.id,
     tareaId: o.task.id,
     tutorId: o.author.id,
+    autorNombre: o.author.name,
     detalle: o.detail,
     at: o.createdAt,
     resuelta: o.resolved,
   }
-}
-
-/** Tesis tal como la devuelve `GET /theses` (solo lo que usa el panel del asesor). */
-export interface TesisApi {
-  id: string
-  title: string
-  status: string
-  student: { id: string; name: string; studentCode: string | null }
-  tutors: { id: string }[]
 }
 
 export function aTarea(t: TareaApi): Tarea {
@@ -86,6 +46,7 @@ export function aObservaciones(t: TareaApi): Observacion[] {
     id: o.id,
     tareaId: t.id,
     tutorId: o.author.id,
+    autorNombre: o.author.name,
     detalle: o.detail,
     at: o.createdAt,
     resuelta: o.resolved,

@@ -2,7 +2,6 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { firebaseErrorMessage } from '@/lib/firebase'
-import { backendEnabled } from '@/lib/config'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiButton,
@@ -10,25 +9,14 @@ import {
   UiIconButton,
   UiInput,
   UiLogo,
-  UiRadioGroup,
-  roleMeta,
   useToast,
   type IconName,
-  type RadioOption,
-  type UserRole,
 } from '@/ui'
 
 const router = useRouter()
 const auth = useAuthStore()
 const toast = useToast()
 
-const roleOptions: RadioOption[] = (Object.keys(roleMeta) as UserRole[]).map((key) => ({
-  value: key,
-  label: roleMeta[key].label,
-  icon: roleMeta[key].icon,
-}))
-
-const role = ref<UserRole>('universitario')
 const email = ref('')
 const password = ref('')
 const showPassword = ref(false)
@@ -71,52 +59,32 @@ async function submit() {
   if (!validate() || submitting.value) return
   submitting.value = true
 
-  if (backendEnabled) {
-    try {
-      await auth.signInWithEmail(email.value.trim(), password.value)
-      toast.success('Bienvenido de nuevo', { description: auth.user?.name, icon: 'check-circle' })
-      router.push(`/${auth.user!.role}`)
-    } catch (error) {
-      const message = failureMessage(error)
-      if (message) passwordError.value = message
-    } finally {
-      submitting.value = false
-    }
-    return
-  }
-
-  window.setTimeout(() => {
-    auth.loginWithEmail(email.value.trim(), role.value)
-    submitting.value = false
+  try {
+    await auth.signInWithEmail(email.value.trim(), password.value)
     toast.success('Bienvenido de nuevo', { description: auth.user?.name, icon: 'check-circle' })
-    router.push(`/${role.value}`)
-  }, 450)
+    router.push(`/${auth.user!.role}`)
+  } catch (error) {
+    const message = failureMessage(error)
+    if (message) passwordError.value = message
+  } finally {
+    submitting.value = false
+  }
 }
 
 async function loginWithGoogle() {
   if (googleLoading.value) return
   googleLoading.value = true
 
-  if (backendEnabled) {
-    try {
-      await auth.signInWithGoogle()
-      toast.success('Sesión iniciada con Google', { description: auth.user?.name, icon: 'check-circle' })
-      router.push(`/${auth.user!.role}`)
-    } catch (error) {
-      const message = failureMessage(error)
-      if (message) toast.error('No se pudo iniciar sesión', { description: message })
-    } finally {
-      googleLoading.value = false
-    }
-    return
-  }
-
-  window.setTimeout(() => {
-    auth.loginWithGoogle(role.value)
-    googleLoading.value = false
+  try {
+    await auth.signInWithGoogle()
     toast.success('Sesión iniciada con Google', { description: auth.user?.name, icon: 'check-circle' })
-    router.push(`/${role.value}`)
-  }, 550)
+    router.push(`/${auth.user!.role}`)
+  } catch (error) {
+    const message = failureMessage(error)
+    if (message) toast.error('No se pudo iniciar sesión', { description: message })
+  } finally {
+    googleLoading.value = false
+  }
 }
 
 /** Contenido del panel de marca. */
@@ -202,21 +170,6 @@ const flow = ['Propuesta', 'Desarrollo', 'Jurado', 'Defensa']
       </div>
 
       <div v-spotlight class="card-premium spotlight ring-gradient rounded-2xl p-6 sm:p-7">
-        <template v-if="!backendEnabled">
-        <UiRadioGroup
-          v-model="role"
-          label="Entrar como"
-          hint="Aún no hay backend conectado: elige el rol con el que quieres explorar SIGET."
-          :options="roleOptions"
-          variant="cards"
-          :columns="2"
-        />
-
-        <div class="my-5 flex items-center gap-3">
-          <span class="h-px flex-1 bg-border-subtle" />
-        </div>
-        </template>
-
         <UiButton
           variant="outline"
           size="lg"

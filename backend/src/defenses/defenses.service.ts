@@ -8,10 +8,10 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { PASSING_SCORE } from '../evaluations/rubric.js';
-import { JuryMember } from '../theses/jury-member.entity.js';
-import { ThesesService } from '../theses/theses.service.js';
-import { JURY_ROLES } from '../theses/thesis.constants.js';
-import { Thesis } from '../theses/thesis.entity.js';
+import { MiembroJurado } from '../theses/jury-member.entity.js';
+import { TesisService } from '../theses/theses.service.js';
+import { ROLES_JURADO } from '../theses/thesis.constants.js';
+import { Tesis } from '../theses/thesis.entity.js';
 import type { User } from '../users/user.entity.js';
 import { DEFENSE_DURATION_MINUTES } from './defense.constants.js';
 import { DefenseScore } from './defense-score.entity.js';
@@ -21,11 +21,11 @@ import type { CreateDefenseDto, ListDefensesQuery, ScoreDto, UpdateDefenseDto } 
 const RELATIONS = {
   scheduler: true,
   scores: true,
-  thesis: { student: true, tutors: true, jury: { juror: true } },
+  thesis: { estudiante: true, tutores: true, jurado: { jurado: true } },
 } as const;
 
 /** El jurado completo tiene tres miembros: presidente, secretario y vocal. */
-const JURY_SIZE = JURY_ROLES.length;
+const JURY_SIZE = ROLES_JURADO.length;
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -37,13 +37,13 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
  */
 export function defenseView(d: Defense, user: User) {
   const isAdmin = user.role === 'administrador';
-  const isJuror = d.thesis.jury.some((j) => j.jurorId === user.id);
-  const isTutor = d.thesis.tutors.some((t) => t.tutorId === user.id);
+  const isJuror = d.thesis.jurado.some((j) => j.juradoId === user.id);
+  const isTutor = d.thesis.tutores.some((t) => t.tutorId === user.id);
   const closed = d.closedAt !== null;
 
-  const jury = [...d.thesis.jury]
-    .sort((a, b) => JURY_ROLES.indexOf(a.role) - JURY_ROLES.indexOf(b.role))
-    .map((j) => ({ id: j.juror.id, name: j.juror.name, role: j.role }));
+  const jury = [...d.thesis.jurado]
+    .sort((a, b) => ROLES_JURADO.indexOf(a.rol) - ROLES_JURADO.indexOf(b.rol))
+    .map((j) => ({ id: j.jurado.id, name: j.jurado.name, role: j.rol }));
   const scoreOf = new Map(d.scores.map((s) => [s.jurorId, s.score]));
 
   return {
@@ -54,8 +54,8 @@ export function defenseView(d: Defense, user: User) {
     note: d.note,
     status: d.status,
     heldAt: d.heldAt,
-    thesis: { id: d.thesis.id, code: d.thesis.code, title: d.thesis.title, status: d.thesis.status },
-    student: { id: d.thesis.student.id, name: d.thesis.student.name },
+    thesis: { id: d.thesis.id, code: d.thesis.codigo, title: d.thesis.titulo, status: d.thesis.estado },
+    student: { id: d.thesis.estudiante.id, name: d.thesis.estudiante.name },
     jury,
     acta: {
       closed,
@@ -75,9 +75,9 @@ export function defenseView(d: Defense, user: User) {
 export class DefensesService {
   constructor(
     @InjectRepository(Defense) private readonly defenses: Repository<Defense>,
-    @InjectRepository(Thesis) private readonly theses: Repository<Thesis>,
+    @InjectRepository(Tesis) private readonly theses: Repository<Tesis>,
     private readonly db: DataSource,
-    private readonly thesesService: ThesesService,
+    private readonly thesesService: TesisService,
   ) {}
 
   // ── Consulta ─────────────────────────────────────────────────
@@ -87,15 +87,15 @@ export class DefensesService {
     const qb = this.defenses
       .createQueryBuilder('d')
       .innerJoinAndSelect('d.thesis', 't')
-      .innerJoinAndSelect('t.student', 's')
-      .leftJoinAndSelect('t.tutors', 'tt')
-      .leftJoinAndSelect('t.jury', 'jm')
-      .leftJoinAndSelect('jm.juror', 'ju')
+      .innerJoinAndSelect('t.estudiante', 's')
+      .leftJoinAndSelect('t.tutores', 'tt')
+      .leftJoinAndSelect('t.jurado', 'jm')
+      .leftJoinAndSelect('jm.jurado', 'ju')
       .leftJoinAndSelect('d.scores', 'ds')
       .innerJoinAndSelect('d.scheduler', 'sc');
 
     const asJuror = 't.id IN (SELECT thesis_id FROM jury_members WHERE juror_id = :uid)';
-    if (user.role === 'universitario') qb.andWhere('t.studentId = :uid', { uid: user.id });
+    if (user.role === 'universitario') qb.andWhere('t.estudianteId = :uid', { uid: user.id });
     else if (user.role === 'docente') {
       qb.andWhere(`(t.id IN (SELECT thesis_id FROM thesis_tutors WHERE tutor_id = :uid) OR ${asJuror})`, {
         uid: user.id,
@@ -121,7 +121,7 @@ export class DefensesService {
 
   async get(user: User, id: string) {
     const defense = await this.load(id);
-    await this.thesesService.access(user, defense.thesisId);
+    await this.thesesService.acceder(user, defense.thesisId);
     return defenseView(defense, user);
   }
 
@@ -134,12 +134,12 @@ export class DefensesService {
   // ── Programación (administrador) ─────────────────────────────
 
   async schedule(admin: User, dto: CreateDefenseDto) {
-    const thesis = await this.theses.findOne({ where: { id: dto.thesisId }, relations: { jury: true } });
+    const thesis = await this.theses.findOne({ where: { id: dto.thesisId }, relations: { jurado: true } });
     if (!thesis) throw new BadRequestException('La tesis no existe');
-    if (thesis.status !== 'sustentacion') {
+    if (thesis.estado !== 'sustentacion') {
       throw new ConflictException('La tesis debe estar en estado «sustentacion» (informe aprobado por el jurado)');
     }
-    if (thesis.jury.length !== JURY_SIZE) throw new ConflictException('La tesis no tiene el jurado completo');
+    if (thesis.jurado.length !== JURY_SIZE) throw new ConflictException('La tesis no tiene el jurado completo');
 
     const startsAt = this.futureDate(dto.startsAt);
 
@@ -201,7 +201,7 @@ export class DefensesService {
    */
   async hold(user: User, id: string) {
     const defense = await this.load(id);
-    const isPresident = defense.thesis.jury.some((j) => j.jurorId === user.id && j.role === 'presidente');
+    const isPresident = defense.thesis.jurado.some((j) => j.juradoId === user.id && j.rol === 'presidente');
     if (user.role !== 'administrador' && !isPresident) {
       throw new ForbiddenException('Solo coordinación o el presidente del jurado pueden dar la defensa por realizada');
     }
@@ -232,7 +232,7 @@ export class DefensesService {
     await this.db.transaction(async (tx) => {
       // Bloquea la defensa: una nota no puede entrar mientras otro miembro cierra el acta.
       const defense = await this.lockedDefense(tx, id);
-      if (!(await tx.existsBy(JuryMember, { thesisId: defense.thesisId, jurorId: user.id }))) {
+      if (!(await tx.existsBy(MiembroJurado, { tesisId: defense.thesisId, juradoId: user.id }))) {
         throw new ForbiddenException('Solo los miembros del jurado registran notas en el acta');
       }
       this.assertOpenActa(defense);
@@ -255,18 +255,18 @@ export class DefensesService {
   async close(user: User, id: string) {
     await this.db.transaction(async (tx) => {
       const defense = await this.lockedDefense(tx, id);
-      const jury = await tx.findBy(JuryMember, { thesisId: defense.thesisId });
-      if (user.role !== 'administrador' && !jury.some((j) => j.jurorId === user.id)) {
+      const jury = await tx.findBy(MiembroJurado, { tesisId: defense.thesisId });
+      if (user.role !== 'administrador' && !jury.some((j) => j.juradoId === user.id)) {
         throw new ForbiddenException('Solo el jurado o coordinación pueden cerrar el acta');
       }
       this.assertOpenActa(defense);
 
-      const thesis = await tx.findOne(Thesis, { where: { id: defense.thesisId }, lock: { mode: 'pessimistic_write' } });
+      const thesis = await tx.findOne(Tesis, { where: { id: defense.thesisId }, lock: { mode: 'pessimistic_write' } });
       if (!thesis) throw new NotFoundException('Tesis no encontrada');
-      if (thesis.status !== 'sustentacion') throw new ConflictException('La tesis ya no está en defensa');
+      if (thesis.estado !== 'sustentacion') throw new ConflictException('La tesis ya no está en defensa');
 
       const scores = await tx.findBy(DefenseScore, { defenseId: id });
-      const given = jury.map((j) => scores.find((s) => s.jurorId === j.jurorId)?.score);
+      const given = jury.map((j) => scores.find((s) => s.jurorId === j.juradoId)?.score);
       const missing = given.filter((n) => n === undefined).length;
       if (jury.length !== JURY_SIZE || missing > 0) {
         throw new ConflictException(
@@ -280,7 +280,7 @@ export class DefensesService {
       defense.result = finalScore >= PASSING_SCORE ? 'aprobado' : 'desaprobado';
       await tx.save(defense);
 
-      thesis.status = defense.result === 'aprobado' ? 'aprobada' : 'desaprobada';
+      thesis.estado = defense.result === 'aprobado' ? 'aprobada' : 'desaprobada';
       await tx.save(thesis);
     });
     return this.get(user, id);

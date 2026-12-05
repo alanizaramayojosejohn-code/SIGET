@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { api, apiErrorMessage } from '@/lib/api'
-import { backendEnabled } from '@/lib/config'
-import { lineasDemo, periodosDemo, type LineaApi, type PeriodoApi } from '@/lib/catalogos'
+import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import type { LineaApi, PeriodoApi } from '@/lib/catalogos'
+import {
+  actualizarLinea,
+  actualizarPeriodo,
+  crearLinea,
+  crearPeriodo,
+  eliminarLinea,
+  listarLineas,
+  listarPeriodos,
+} from '@/services/catalogos.service'
 import {
   UiAlert,
   UiBadge,
@@ -32,17 +40,9 @@ async function cargar() {
   cargando.value = true
   errorCarga.value = ''
   try {
-    if (backendEnabled) {
-      const [l, p] = await Promise.all([
-        api.get<LineaApi[]>('/catalogs/lines').then((r) => r.data),
-        api.get<PeriodoApi[]>('/catalogs/periods').then((r) => r.data),
-      ])
-      lineas.value = l
-      periodos.value = p
-    } else {
-      lineas.value = lineasDemo.map((l) => ({ ...l }))
-      periodos.value = periodosDemo.map((p) => ({ ...p }))
-    }
+    const [l, p] = await Promise.all([listarLineas(), listarPeriodos()])
+    lineas.value = l
+    periodos.value = p
   } catch (error) {
     errorCarga.value = apiErrorMessage(error, 'No pudimos cargar los catálogos.')
   } finally {
@@ -68,29 +68,27 @@ function nuevaLinea() {
 
 function editarLinea(l: LineaApi) {
   lineaEditando.value = l
-  lineaNombre.value = l.name
+  lineaNombre.value = l.nombre
   lineaModal.value = true
 }
 
 async function guardarLinea() {
   if (!nombreValido.value || guardandoLinea.value) return
-  const name = String(lineaNombre.value).trim().replace(/\s+/g, ' ')
+  const nombre = String(lineaNombre.value).trim().replace(/\s+/g, ' ')
   guardandoLinea.value = true
   try {
     if (lineaEditando.value) {
       const actual = lineaEditando.value
-      const data = backendEnabled ? (await api.patch<LineaApi>(`/catalogs/lines/${actual.id}`, { name })).data : { ...actual, name }
+      const data = await actualizarLinea(actual.id, { nombre })
       Object.assign(actual, data)
       toast.success('Línea actualizada', {
-        description: actual.theses ? `También se renombró en ${actual.theses} tesis.` : name,
+        description: actual.tesis ? `También se renombró en ${actual.tesis} tesis.` : nombre,
         icon: 'check-circle',
       })
     } else {
-      const data = backendEnabled
-        ? (await api.post<LineaApi>('/catalogs/lines', { name })).data
-        : { id: `l-${Date.now()}`, name, active: true, theses: 0 }
-      lineas.value = [...lineas.value, data].sort((a, b) => a.name.localeCompare(b.name))
-      toast.success('Línea creada', { description: name, icon: 'check-circle' })
+      const data = await crearLinea(nombre)
+      lineas.value = [...lineas.value, data].sort((a, b) => a.nombre.localeCompare(b.nombre))
+      toast.success('Línea creada', { description: nombre, icon: 'check-circle' })
     }
     lineaModal.value = false
   } catch (error) {
@@ -100,22 +98,22 @@ async function guardarLinea() {
   }
 }
 
-async function alternarLinea(l: LineaApi, active: boolean) {
-  const antes = l.active
-  l.active = active
+async function alternarLinea(l: LineaApi, activo: boolean) {
+  const antes = l.activo
+  l.activo = activo
   try {
-    if (backendEnabled) await api.patch(`/catalogs/lines/${l.id}`, { active })
+    await actualizarLinea(l.id, { activo })
   } catch (error) {
-    l.active = antes
+    l.activo = antes
     toast.error('No se pudo actualizar', { description: apiErrorMessage(error) })
   }
 }
 
 async function borrarLinea(l: LineaApi) {
   try {
-    if (backendEnabled) await api.delete(`/catalogs/lines/${l.id}`)
+    await eliminarLinea(l.id)
     lineas.value = lineas.value.filter((x) => x.id !== l.id)
-    toast.warning('Línea eliminada', { description: l.name, icon: 'trash' })
+    toast.warning('Línea eliminada', { description: l.nombre, icon: 'trash' })
   } catch (error) {
     toast.error('No se pudo eliminar', { description: apiErrorMessage(error) })
   }
@@ -152,36 +150,34 @@ function nuevoPeriodo() {
 
 function editarPeriodo(p: PeriodoApi) {
   periodoEditando.value = p
-  codigo.value = p.code
-  inicio.value = p.startsOn
-  fin.value = p.endsOn
-  vigente.value = p.current
+  codigo.value = p.codigo
+  inicio.value = p.iniciaEn
+  fin.value = p.terminaEn
+  vigente.value = p.vigente
   periodoModal.value = true
 }
 
 function marcarVigenteLocal(id: string) {
-  for (const p of periodos.value) p.current = p.id === id
+  for (const p of periodos.value) p.vigente = p.id === id
 }
 
 async function guardarPeriodo() {
   if (!periodoValido.value || guardandoPeriodo.value) return
   guardandoPeriodo.value = true
-  const body = { startsOn: String(inicio.value), endsOn: String(fin.value), current: vigente.value }
+  const body = { iniciaEn: String(inicio.value), terminaEn: String(fin.value), vigente: vigente.value }
   try {
     if (periodoEditando.value) {
       const p = periodoEditando.value
-      const data = backendEnabled ? (await api.patch<PeriodoApi>(`/catalogs/periods/${p.id}`, body)).data : { ...p, ...body }
+      const data = await actualizarPeriodo(p.id, body)
       Object.assign(p, data)
-      if (data.current) marcarVigenteLocal(p.id)
-      toast.success('Periodo actualizado', { description: p.code, icon: 'check-circle' })
+      if (data.vigente) marcarVigenteLocal(p.id)
+      toast.success('Periodo actualizado', { description: p.codigo, icon: 'check-circle' })
     } else {
-      const code = String(codigo.value).trim()
-      const data = backendEnabled
-        ? (await api.post<PeriodoApi>('/catalogs/periods', { code, ...body })).data
-        : { id: `p-${Date.now()}`, code, ...body }
-      periodos.value = [data, ...periodos.value].sort((a, b) => b.startsOn.localeCompare(a.startsOn))
-      if (data.current) marcarVigenteLocal(data.id)
-      toast.success('Periodo creado', { description: code, icon: 'check-circle' })
+      const codigoNuevo = String(codigo.value).trim()
+      const data = await crearPeriodo({ codigo: codigoNuevo, ...body })
+      periodos.value = [data, ...periodos.value].sort((a, b) => b.iniciaEn.localeCompare(a.iniciaEn))
+      if (data.vigente) marcarVigenteLocal(data.id)
+      toast.success('Periodo creado', { description: codigoNuevo, icon: 'check-circle' })
     }
     periodoModal.value = false
   } catch (error) {
@@ -193,9 +189,9 @@ async function guardarPeriodo() {
 
 async function hacerVigente(p: PeriodoApi) {
   try {
-    if (backendEnabled) await api.patch(`/catalogs/periods/${p.id}`, { current: true })
+    await actualizarPeriodo(p.id, { vigente: true })
     marcarVigenteLocal(p.id)
-    toast.success('Periodo vigente', { description: p.code, icon: 'calendar-check' })
+    toast.success('Periodo vigente', { description: p.codigo, icon: 'calendar-check' })
   } catch (error) {
     toast.error('No se pudo actualizar', { description: apiErrorMessage(error) })
   }
@@ -227,21 +223,21 @@ async function hacerVigente(p: PeriodoApi) {
         <ul v-else-if="lineas.length" class="divide-y divide-border-subtle">
           <li v-for="l in lineas" :key="l.id" class="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
             <div class="min-w-0 flex-1">
-              <p :class="['truncate text-[13.5px] font-medium', l.active ? 'text-text' : 'text-text-subtle line-through']">
-                {{ l.name }}
+              <p :class="['truncate text-[13.5px] font-medium', l.activo ? 'text-text' : 'text-text-subtle line-through']">
+                {{ l.nombre }}
               </p>
-              <p class="text-[12px] text-text-subtle">{{ l.theses }} tesis</p>
+              <p class="text-[12px] text-text-subtle">{{ l.tesis }} tesis</p>
             </div>
-            <UiTooltip :content="l.active ? 'Activa' : 'Inactiva'">
-              <UiSwitch :model-value="l.active" size="sm" @update:model-value="(v: boolean) => alternarLinea(l, v)" />
+            <UiTooltip :content="l.activo ? 'Activa' : 'Inactiva'">
+              <UiSwitch :model-value="l.activo" size="sm" @update:model-value="(v: boolean) => alternarLinea(l, v)" />
             </UiTooltip>
             <UiIconButton icon="pencil" label="Renombrar" size="sm" @click="editarLinea(l)" />
             <UiIconButton
               icon="trash"
               label="Eliminar"
               size="sm"
-              :disabled="l.theses > 0"
-              :title="l.theses > 0 ? 'Tiene tesis: desactívala' : undefined"
+              :disabled="l.tesis > 0"
+              :title="l.tesis > 0 ? 'Tiene tesis: desactívala' : undefined"
               @click="borrarLinea(l)"
             />
           </li>
@@ -261,14 +257,14 @@ async function hacerVigente(p: PeriodoApi) {
           <li v-for="p in periodos" :key="p.id" class="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
             <div class="min-w-0 flex-1">
               <p class="flex items-center gap-2 text-[13.5px] font-medium text-text">
-                {{ p.code }}
-                <UiBadge v-if="p.current" tone="success" size="sm" icon="check-circle">Vigente</UiBadge>
+                {{ p.codigo }}
+                <UiBadge v-if="p.vigente" tone="success" size="sm" icon="check-circle">Vigente</UiBadge>
               </p>
               <p class="text-[12px] text-text-subtle">
-                {{ formatDate(`${p.startsOn}T12:00:00`) }} — {{ formatDate(`${p.endsOn}T12:00:00`) }}
+                {{ formatDate(`${p.iniciaEn}T12:00:00`) }} — {{ formatDate(`${p.terminaEn}T12:00:00`) }}
               </p>
             </div>
-            <UiButton v-if="!p.current" size="xs" variant="secondary" @click="hacerVigente(p)">Hacer vigente</UiButton>
+            <UiButton v-if="!p.vigente" size="xs" variant="secondary" @click="hacerVigente(p)">Hacer vigente</UiButton>
             <UiIconButton icon="pencil" label="Editar fechas" size="sm" @click="editarPeriodo(p)" />
           </li>
         </ul>
@@ -279,7 +275,7 @@ async function hacerVigente(p: PeriodoApi) {
     <UiModal
       v-model:open="lineaModal"
       :title="lineaEditando ? 'Renombrar línea' : 'Nueva línea de investigación'"
-      :description="lineaEditando?.theses ? `Se renombrará también en sus ${lineaEditando.theses} tesis.` : undefined"
+      :description="lineaEditando?.tesis ? `Se renombrará también en sus ${lineaEditando.tesis} tesis.` : undefined"
       icon="tag"
       size="sm"
     >
@@ -292,7 +288,7 @@ async function hacerVigente(p: PeriodoApi) {
 
     <UiModal
       v-model:open="periodoModal"
-      :title="periodoEditando ? `Periodo ${periodoEditando.code}` : 'Nuevo periodo académico'"
+      :title="periodoEditando ? `Periodo ${periodoEditando.codigo}` : 'Nuevo periodo académico'"
       icon="calendar"
       size="sm"
     >

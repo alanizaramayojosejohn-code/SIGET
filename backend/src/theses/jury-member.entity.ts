@@ -1,28 +1,28 @@
 import { Column, Entity, JoinColumn, ManyToOne, Unique, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
 import { User } from '../users/user.entity.js';
-import { JURY_ROLES, type JuryRole } from './thesis.constants.js';
-import { Thesis } from './thesis.entity.js';
+import { ROLES_JURADO, type RolJurado } from './thesis.constants.js';
+import { Tesis } from './thesis.entity.js';
 
 /** Miembro del jurado designado para una tesis. Cada tesis tiene presidente, secretario y vocal. */
 @Entity('jury_members')
-@Unique(['thesisId', 'jurorId'])
-@Unique(['thesisId', 'role'])
-export class JuryMember extends BaseEntity {
+@Unique(['tesisId', 'juradoId'])
+@Unique(['tesisId', 'rol'])
+export class MiembroJurado extends BaseEntity {
   @Column({ name: 'thesis_id', type: 'uuid' })
-  thesisId: string;
+  tesisId: string;
 
-  @ManyToOne(() => Thesis, (t) => t.jury, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Tesis, (t) => t.jurado, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'thesis_id' })
-  thesis: Relation<Thesis>;
+  tesis: Relation<Tesis>;
 
   @Column({ name: 'juror_id', type: 'uuid' })
-  jurorId: string;
+  juradoId: string;
 
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'juror_id' })
-  juror: Relation<User>;
+  jurado: Relation<User>;
 
-  @Column({ type: 'enum', enum: JURY_ROLES, enumName: 'jury_role' })
-  role: JuryRole;
+  @Column({ name: 'role', type: 'enum', enum: ROLES_JURADO, enumName: 'jury_role' })
+  rol: RolJurado;
 }

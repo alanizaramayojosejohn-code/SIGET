@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { api, apiErrorMessage, listarTodo } from '@/lib/api'
-import { backendEnabled } from '@/lib/config'
-import { agendaTipoMeta, rangoAgenda, type AgendaItemApi, type AgendaTipo } from '@/lib/agenda'
+import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { agendaTipoMeta, type AgendaItemApi, type AgendaTipo } from '@/lib/agenda'
 import type { TesisApiCompleta } from '@/lib/tesis-api'
+import { listarAgenda } from '@/services/agenda.service'
+import { actualizarEvento, crearEvento, eliminarEvento } from '@/services/eventos.service'
+import { listarTesis } from '@/services/tesis.service'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiAlert,
@@ -35,49 +37,25 @@ const puedeCitar = computed(() => rol.value === 'docente' || rol.value === 'admi
 
 // ── Datos ────────────────────────────────────────────────────
 
-function enDias(dias: number, hora = 10, minuto = 0): string {
-  const d = new Date()
-  d.setDate(d.getDate() + dias)
-  d.setHours(hora, minuto, 0, 0)
-  return d.toISOString()
-}
-
-const yoDemo = { id: 'yo', name: auth.user?.name ?? 'Yo' }
-const demo: AgendaItemApi[] = [
-  { id: 'e1', kind: 'reunion', title: 'Reunión de seguimiento', detail: 'Revisar avance del capítulo III', startsAt: enDias(1, 10), location: 'Oficina de asesoría', thesis: { id: 't1', code: 'EXP-2026-0042', studentName: 'Diego Mamani Peralta' }, ref: { type: 'event', id: 'e1' }, createdBy: yoDemo },
-  { id: 'k1', kind: 'entrega', title: 'Entrega: Comparativa de modelos', detail: 'Dr. Hernán Cáceres Loayza', startsAt: enDias(3, 23, 59), location: null, thesis: null, ref: { type: 'task', id: 'k1' } },
-  { id: 'd1', kind: 'sustentacion', title: 'Defensa EXP-2026-0188', detail: 'Mariana Huanca Torres', startsAt: enDias(4, 10), location: 'Auditorio A', thesis: { id: 't2', code: 'EXP-2026-0188', studentName: 'Mariana Huanca Torres' }, ref: { type: 'defense', id: 'd1' } },
-  { id: 'h1', kind: 'hito', title: 'Cierre de informes finales', detail: 'Periodo 2026-II', startsAt: enDias(14, 23, 59), location: null, thesis: null, ref: { type: 'event', id: 'h1' }, createdBy: { id: 'coord', name: 'Coordinación' } },
-  { id: 'e0', kind: 'reunion', title: 'Revisión del marco teórico', detail: '', startsAt: enDias(-5, 16), location: 'Aula virtual', thesis: { id: 't1', code: 'EXP-2026-0042', studentName: 'Diego Mamani Peralta' }, ref: { type: 'event', id: 'e0' }, createdBy: yoDemo },
-]
-
-const items = ref<AgendaItemApi[]>(backendEnabled ? [] : demo)
-const cargando = ref(backendEnabled)
+const items = ref<AgendaItemApi[]>([])
+const cargando = ref(true)
 const errorCarga = ref('')
 
 /** Tesis a las que puedo citar (docente: las que tutoro; administrador: todas). */
-const tesisOpciones = ref<SelectOption[]>(
-  backendEnabled
-    ? []
-    : [
-        { value: 't1', label: 'EXP-2026-0042 · Diego Mamani Peralta' },
-        { value: 't3', label: 'EXP-2026-0057 · Mariana Huanca Torres' },
-      ],
-)
+const tesisOpciones = ref<SelectOption[]>([])
 
 async function cargar() {
-  if (!backendEnabled) return
   cargando.value = true
   errorCarga.value = ''
   try {
     const [agenda, tesis] = await Promise.all([
-      api.get<{ data: AgendaItemApi[] }>('/schedule', { params: rangoAgenda() }).then((r) => r.data.data),
-      puedeCitar.value ? listarTodo<TesisApiCompleta>('/theses') : Promise.resolve([] as TesisApiCompleta[]),
+      listarAgenda(),
+      puedeCitar.value ? listarTesis() : Promise.resolve([] as TesisApiCompleta[]),
     ])
     items.value = agenda
     tesisOpciones.value = tesis
-      .filter((t) => esAdmin.value || t.tutors.some((x) => x.id === auth.user?.id))
-      .map((t) => ({ value: t.id, label: `${t.code} · ${t.student.name}` }))
+      .filter((t) => esAdmin.value || t.tutores.some((x) => x.id === auth.user?.id))
+      .map((t) => ({ value: t.id, label: `${t.codigo} · ${t.estudiante.nombre}` }))
   } catch (error) {
     errorCarga.value = apiErrorMessage(error, 'No pudimos cargar tu agenda.')
   } finally {
@@ -129,7 +107,7 @@ const grupos = computed(() => {
 
 /** Solo los eventos guardados se editan, y solo los propios (el administrador, todos). */
 const editable = (i: AgendaItemApi) =>
-  i.ref.type === 'event' && (esAdmin.value || i.createdBy?.id === (backendEnabled ? auth.user?.id : yoDemo.id))
+  i.ref.type === 'event' && (esAdmin.value || i.createdBy?.id === auth.user?.id)
 
 // ── Alta y edición ───────────────────────────────────────────
 
@@ -194,27 +172,11 @@ async function guardar() {
   guardando.value = true
   try {
     if (editando.value) {
-      if (backendEnabled) await api.patch(`/events/${editando.value.id}`, base)
-      else Object.assign(editando.value, { ...base, location: base.location ?? null })
+      await actualizarEvento(editando.value.id, base)
       toast.success('Evento actualizado', { description: base.title, icon: 'check-circle' })
     } else {
       const body = { kind: nuevoTipo.value, ...base, ...(esReunion.value ? { thesisId: tesisId.value } : {}) }
-      if (backendEnabled) {
-        await api.post('/events', body)
-      } else {
-        const t = tesisOpciones.value.find((o) => o.value === tesisId.value)
-        items.value.push({
-          id: `n-${Date.now()}`,
-          kind: nuevoTipo.value as AgendaTipo,
-          title: base.title,
-          detail: base.detail,
-          startsAt,
-          location: base.location ?? null,
-          thesis: t ? { id: String(t.value), code: t.label.split(' · ')[0], studentName: t.label.split(' · ')[1] } : null,
-          ref: { type: 'event', id: `n-${Date.now()}` },
-          createdBy: yoDemo,
-        })
-      }
+      await crearEvento({ ...body, kind: nuevoTipo.value as AgendaTipo })
       toast.success(esReunion.value ? 'Reunión agendada' : 'Hito creado', { description: base.title, icon: 'calendar-check' })
     }
     modalAbierto.value = false
@@ -242,7 +204,7 @@ async function confirmarBorrado() {
   if (!i) return
   eliminando.value = true
   try {
-    if (backendEnabled) await api.delete(`/events/${i.id}`)
+    await eliminarEvento(i.id)
     items.value = items.value.filter((x) => x !== i)
     toast.warning('Evento eliminado', { description: i.title, icon: 'trash' })
     borrando.value = null

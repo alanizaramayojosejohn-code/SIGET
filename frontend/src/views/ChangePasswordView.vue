@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { apiErrorMessage } from '@/lib/api'
+import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { useAuthStore } from '@/stores/auth'
 import { UiAlert, UiButton, UiIconButton, UiInput, UiLogo, useToast } from '@/ui'
 

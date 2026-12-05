@@ -8,9 +8,9 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { ThesisReport } from '../reports/thesis-report.entity.js';
-import { ThesesService } from '../theses/theses.service.js';
-import { JuryMember } from '../theses/jury-member.entity.js';
-import { Thesis } from '../theses/thesis.entity.js';
+import { TesisService } from '../theses/theses.service.js';
+import { MiembroJurado } from '../theses/jury-member.entity.js';
+import { Tesis } from '../theses/thesis.entity.js';
 import type { User } from '../users/user.entity.js';
 import type { AddObservationDto, SetScoresDto, VerdictDto } from './dto/evaluation.dto.js';
 import { EvaluationObservation } from './evaluation-observation.entity.js';
@@ -72,18 +72,18 @@ function studentView(e: Evaluation) {
 export class EvaluationsService {
   constructor(
     @InjectRepository(Evaluation) private readonly evaluations: Repository<Evaluation>,
-    @InjectRepository(JuryMember) private readonly jury: Repository<JuryMember>,
+    @InjectRepository(MiembroJurado) private readonly jury: Repository<MiembroJurado>,
     @InjectRepository(ThesisReport) private readonly reports: Repository<ThesisReport>,
     private readonly db: DataSource,
-    private readonly theses: ThesesService,
+    private readonly theses: TesisService,
   ) {}
 
   // ── Lectura del propio jurado ────────────────────────────────
 
   /** Mis tesis como jurado, con el estado de mi evaluación sobre el informe más reciente. */
   async mineList(user: User) {
-    const memberships = await this.jury.find({ where: { jurorId: user.id }, relations: { thesis: { student: true } } });
-    const thesisIds = memberships.map((m) => m.thesisId);
+    const memberships = await this.jury.find({ where: { juradoId: user.id }, relations: { tesis: { estudiante: true } } });
+    const thesisIds = memberships.map((m) => m.tesisId);
     if (!thesisIds.length) return [];
 
     const reports = await this.reports.find({ where: { thesisId: In(thesisIds) }, order: { version: 'DESC' } });
@@ -96,24 +96,24 @@ export class EvaluationsService {
     });
 
     const rows = memberships.map((m) => {
-      const report = latest.get(m.thesisId);
-      const evaluation = report ? mine.find((e) => e.thesisId === m.thesisId && e.reportId === report.id) : undefined;
+      const report = latest.get(m.tesisId);
+      const evaluation = report ? mine.find((e) => e.thesisId === m.tesisId && e.reportId === report.id) : undefined;
       const state = stateOf(evaluation, Boolean(report));
       return {
         thesis: {
-          id: m.thesis.id,
-          code: m.thesis.code,
-          title: m.thesis.title,
-          status: m.thesis.status,
-          student: { id: m.thesis.student.id, name: m.thesis.student.name },
+          id: m.tesis.id,
+          code: m.tesis.codigo,
+          title: m.tesis.titulo,
+          status: m.tesis.estado,
+          student: { id: m.tesis.estudiante.id, name: m.tesis.estudiante.name },
         },
-        juryRole: m.role,
+        juryRole: m.rol,
         report: report ? { id: report.id, version: report.version, originalName: report.originalName } : null,
         state,
         verdict: evaluation?.verdict ?? null,
         finalScore: evaluation?.finalScore ?? null,
         /** Hay algo por hacer: la tesis está en evaluación y aún no emití mi dictamen. */
-        actionable: m.thesis.status === 'jurado' && (state === 'pendiente' || state === 'en_evaluacion'),
+        actionable: m.tesis.estado === 'jurado' && (state === 'pendiente' || state === 'en_evaluacion'),
       };
     });
 
@@ -123,8 +123,8 @@ export class EvaluationsService {
 
   /** Mi evaluación de una tesis. Si aún no empecé, devuelve el borrador vacío (no se guarda nada). */
   async mine(user: User, thesisId: string) {
-    const thesis = await this.theses.access(user, thesisId);
-    if (!(await this.jury.existsBy({ thesisId, jurorId: user.id }))) {
+    const thesis = await this.theses.acceder(user, thesisId);
+    if (!(await this.jury.existsBy({ tesisId: thesisId, juradoId: user.id }))) {
       throw new ForbiddenException('No eres parte del jurado de esta tesis');
     }
 
@@ -138,11 +138,11 @@ export class EvaluationsService {
 
     const scores = evaluation?.scores ?? {};
     return {
-      thesis: { id: thesis.id, code: thesis.code, status: thesis.status },
+      thesis: { id: thesis.id, code: thesis.codigo, status: thesis.estado },
       report: report ? { id: report.id, version: report.version, originalName: report.originalName } : null,
       state: stateOf(evaluation, Boolean(report)),
       /** Se puede modificar: la tesis está con el jurado, hay informe y no emití mi dictamen. */
-      editable: thesis.status === 'jurado' && Boolean(report) && !evaluation?.verdict,
+      editable: thesis.estado === 'jurado' && Boolean(report) && !evaluation?.verdict,
       scores,
       partialScore: partialScore(scores),
       complete: isComplete(scores),
@@ -162,15 +162,15 @@ export class EvaluationsService {
   private async withDraft<T>(
     user: User,
     thesisId: string,
-    change: (tx: EntityManager, evaluation: Evaluation, thesis: Thesis) => Promise<T>,
+    change: (tx: EntityManager, evaluation: Evaluation, thesis: Tesis) => Promise<T>,
   ): Promise<T> {
     return this.db.transaction(async (tx) => {
-      const thesis = await tx.findOne(Thesis, { where: { id: thesisId }, lock: { mode: 'pessimistic_write' } });
+      const thesis = await tx.findOne(Tesis, { where: { id: thesisId }, lock: { mode: 'pessimistic_write' } });
       if (!thesis) throw new NotFoundException('Tesis no encontrada');
-      if (!(await tx.existsBy(JuryMember, { thesisId, jurorId: user.id }))) {
+      if (!(await tx.existsBy(MiembroJurado, { tesisId: thesisId, juradoId: user.id }))) {
         throw new ForbiddenException('No eres parte del jurado de esta tesis');
       }
-      if (thesis.status !== 'jurado') throw new ConflictException('La tesis no está en evaluación del jurado');
+      if (thesis.estado !== 'jurado') throw new ConflictException('La tesis no está en evaluación del jurado');
 
       const report = await tx.findOne(ThesisReport, { where: { thesisId }, order: { version: 'DESC' } });
       if (!report) throw new ConflictException('El estudiante aún no sube el informe final');
@@ -249,19 +249,19 @@ export class EvaluationsService {
   }
 
   /** Si los miembros actuales del jurado ya dictaminaron sobre este informe, fija el estado de la tesis. */
-  private async consolidate(tx: EntityManager, thesis: Thesis, reportId: string) {
-    const members = await tx.findBy(JuryMember, { thesisId: thesis.id });
+  private async consolidate(tx: EntityManager, thesis: Tesis, reportId: string) {
+    const members = await tx.findBy(MiembroJurado, { tesisId: thesis.id });
     const done = await tx.findBy(Evaluation, { thesisId: thesis.id, reportId });
 
     const verdicts: Verdict[] = [];
     for (const m of members) {
-      const verdict = done.find((e) => e.jurorId === m.jurorId)?.verdict;
+      const verdict = done.find((e) => e.jurorId === m.juradoId)?.verdict;
       if (!verdict) return;
       verdicts.push(verdict);
     }
     if (!verdicts.length) return;
 
-    thesis.status = outcomeOf(verdicts);
+    thesis.estado = outcomeOf(verdicts);
     await tx.save(thesis);
   }
 
@@ -272,9 +272,9 @@ export class EvaluationsService {
    * el estudiante, solo dictámenes y observaciones. Un jurado no ve las de sus colegas (son independientes).
    */
   async all(user: User, thesisId: string) {
-    const thesis = await this.theses.access(user, thesisId);
-    const isStaff = user.role === 'administrador' || thesis.tutors.some((t) => t.tutorId === user.id);
-    const isStudent = thesis.studentId === user.id;
+    const thesis = await this.theses.acceder(user, thesisId);
+    const isStaff = user.role === 'administrador' || thesis.tutores.some((t) => t.tutorId === user.id);
+    const isStudent = thesis.estudianteId === user.id;
     if (!isStaff && !isStudent) {
       throw new ForbiddenException('Las evaluaciones de cada jurado son independientes: solo ves la tuya');
     }

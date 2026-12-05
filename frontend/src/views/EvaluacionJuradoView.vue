@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { apiErrorMessage } from '@/lib/api'
-import { backendEnabled } from '@/lib/config'
+import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { abrirArchivo } from '@/lib/tesis-api'
 import { criterios, dictamenMeta, useJuradoStore, type Dictamen } from '@/stores/jurado'
 import {
@@ -98,8 +97,8 @@ async function emitir() {
 }
 
 async function descargar() {
-  if (!backendEnabled || !tesis.value) {
-    toast.info('Descarga no disponible', { description: 'En la demo este archivo es solo de ejemplo.', icon: 'info' })
+  if (!tesis.value) {
+    toast.info('Descarga no disponible', { description: 'El expediente aún no tiene informe.', icon: 'info' })
     return
   }
   try {
@@ -117,8 +116,8 @@ async function descargar() {
 
 /** Muestra el informe en una pestaña nueva si es PDF o imagen; si no, lo descarga. */
 async function ver() {
-  if (!backendEnabled || !tesis.value) {
-    toast.info('Vista no disponible', { description: 'En la demo este archivo es solo de ejemplo.', icon: 'info' })
+  if (!tesis.value) {
+    toast.info('Vista no disponible', { description: 'El expediente aún no tiene informe.', icon: 'info' })
     return
   }
   try {

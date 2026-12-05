@@ -1,20 +1,8 @@
-import type { BadgeTone, IconName } from '@/ui'
+import type { IconName } from '@/ui/icons'
+import type { BadgeTone } from '@/models/ui.model'
+import type { AgendaTipo } from '@/models/agenda.model'
 
-export type AgendaTipo = 'reunion' | 'hito' | 'entrega' | 'sustentacion'
-
-/** Elemento del cronograma personal tal como lo devuelve `GET /schedule`. */
-export interface AgendaItemApi {
-  id: string
-  kind: AgendaTipo
-  title: string
-  detail: string
-  startsAt: string
-  location: string | null
-  thesis: { id: string; code: string; studentName: string } | null
-  ref: { type: 'event' | 'task' | 'assignment' | 'defense'; id: string }
-  /** Solo en los eventos guardados (reuniones e hitos). */
-  createdBy?: { id: string; name: string } | null
-}
+export type { AgendaItemApi, AgendaTipo } from '@/models/agenda.model'
 
 export const agendaTipoMeta: Record<AgendaTipo, { label: string; tone: BadgeTone; icon: IconName }> = {
   reunion: { label: 'Reunión', tone: 'teal', icon: 'users' },

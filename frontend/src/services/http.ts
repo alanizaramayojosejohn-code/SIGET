@@ -1,0 +1,24 @@
+import axios from 'axios'
+import { API_URL } from '@/lib/config'
+
+/** Cliente HTTP de la API de SIGET: añade el ID token de Firebase a cada petición. */
+export const http = axios.create({ baseURL: API_URL, timeout: 30_000 })
+
+http.interceptors.request.use(async (config) => {
+  const { getIdToken } = await import('@/lib/firebase')
+  const token = await getIdToken()
+  if (token) config.headers.set('Authorization', `Bearer ${token}`)
+  return config
+})
+
+/** Lee todas las páginas de un listado de la API (de 100 en 100). */
+export async function listarTodo<T>(url: string, params: Record<string, unknown> = {}): Promise<T[]> {
+  const todo: T[] = []
+  for (let page = 1; ; page++) {
+    const { data } = await http.get<{ data: T[]; total: number }>(url, {
+      params: { ...params, page, limit: 100 },
+    })
+    todo.push(...data.data)
+    if (!data.data.length || todo.length >= data.total) return todo
+  }
+}

@@ -11,8 +11,8 @@ import { DataSource, In, Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 import { FileStorage } from '../storage/file-storage.js';
 import { validateUpload } from '../storage/uploads.js';
-import { ThesisTutor } from '../theses/thesis-tutor.entity.js';
-import { Thesis } from '../theses/thesis.entity.js';
+import { TesisTutor } from '../theses/thesis-tutor.entity.js';
+import { Tesis } from '../theses/thesis.entity.js';
 import type { User } from '../users/user.entity.js';
 import { MATERIAL_IMAGE_TYPES, MATERIAL_TYPES, MAX_MATERIALS, type MaterialKind } from './assignment.constants.js';
 import { AssignmentMaterial } from './assignment-material.entity.js';
@@ -27,8 +27,8 @@ export class AssignmentsService {
 
   constructor(
     @InjectRepository(Assignment) private readonly assignments: Repository<Assignment>,
-    @InjectRepository(Thesis) private readonly theses: Repository<Thesis>,
-    @InjectRepository(ThesisTutor) private readonly thesisTutors: Repository<ThesisTutor>,
+    @InjectRepository(Tesis) private readonly theses: Repository<Tesis>,
+    @InjectRepository(TesisTutor) private readonly thesisTutors: Repository<TesisTutor>,
     private readonly db: DataSource,
     private readonly storage: FileStorage,
   ) {}
@@ -163,7 +163,7 @@ export class AssignmentsService {
   private async load(user: User, id: string) {
     const assignment = await this.assignments.findOne({
       where: { id },
-      relations: { creator: true, materials: true, tasks: { thesis: { student: true }, submissions: true } },
+      relations: { creator: true, materials: true, tasks: { thesis: { estudiante: true }, submissions: true } },
     });
     if (!assignment) throw new NotFoundException('Entrega no encontrada');
     if (user.role !== 'administrador' && assignment.createdBy !== user.id) {
@@ -180,7 +180,7 @@ export class AssignmentsService {
     if (found !== thesisIds.length) throw new BadRequestException('Alguna de las tesis no existe');
 
     if (user.role !== 'administrador') {
-      const mine = await this.thesisTutors.countBy({ tutorId: user.id, thesisId: In(thesisIds) });
+      const mine = await this.thesisTutors.countBy({ tutorId: user.id, tesisId: In(thesisIds) });
       if (mine !== thesisIds.length) {
         throw new ForbiddenException('Solo puedes asignar entregas a estudiantes que tutoras');
       }

@@ -1,9 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, apiErrorMessage, listarTodo } from '@/lib/api'
-import { backendEnabled } from '@/lib/config'
+import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { imprimirDocumento } from '@/lib/exportar'
+import {
+  cancelarDefensa,
+  cerrarActaDefensa,
+  listarDefensasGestion,
+  marcarDefensaRealizada,
+  reprogramarDefensa,
+} from '@/services/defensas.service'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiAlert,
@@ -26,96 +32,27 @@ import {
   type IconName,
   type TabItem,
 } from '@/ui'
-
-/** Defensa tal como la devuelve `GET /defenses`. */
-interface DefensaApi {
-  id: string
-  startsAt: string
-  mode: 'presencial' | 'virtual'
-  place: string
-  note: string
-  status: 'programada' | 'realizada'
-  heldAt: string | null
-  thesis: { id: string; code: string; title: string; status: string }
-  student: { id: string; name: string }
-  jury: { id: string; name: string; role: string }[]
-  acta: {
-    closed: boolean
-    closedAt: string | null
-    finalScore: number | null
-    result: 'aprobado' | 'desaprobado' | null
-    complete?: boolean
-    scores?: { jurorId: string; name: string; role: string; score: number | null }[]
-  }
-}
+import type { DefensaGestionApi } from '@/models/vistas.model'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const toast = useToast()
 
-const esAdmin = computed(() => !backendEnabled || auth.user?.role === 'administrador')
+const esAdmin = computed(() => auth.user?.role === 'administrador')
 const cargoLabel: Record<string, string> = { presidente: 'Presidente', secretario: 'Secretario', vocal: 'Vocal' }
 
 // ── Datos ────────────────────────────────────────────────────
 
-function enDias(dias: number, hora = 10): string {
-  const d = new Date()
-  d.setDate(d.getDate() + dias)
-  d.setHours(hora, 0, 0, 0)
-  return d.toISOString()
-}
-
-const jurado = [
-  { id: 'j1', name: 'Dr. Raúl Ticona Flores', role: 'presidente' },
-  { id: 'j2', name: 'Dr. Hernán Cáceres Loayza', role: 'secretario' },
-  { id: 'j3', name: 'Mg. Sofía Rivas Prado', role: 'vocal' },
-]
-const demo: DefensaApi[] = [
-  {
-    id: 'df1', startsAt: enDias(4), mode: 'presencial', place: 'Auditorio A', note: '', status: 'programada', heldAt: null,
-    thesis: { id: 't1', code: 'EXP-2026-0188', title: 'Arquitectura de microservicios para la gestión académica', status: 'sustentacion' },
-    student: { id: 's1', name: 'Mariana Huanca Torres' }, jury: jurado,
-    acta: { closed: false, closedAt: null, finalScore: null, result: null, complete: false, scores: jurado.map((j) => ({ jurorId: j.id, name: j.name, role: j.role, score: null })) },
-  },
-  {
-    id: 'df2', startsAt: enDias(-1, 15), mode: 'virtual', place: 'https://meet.sistemas.edu.bo/sus-0179', note: '', status: 'programada', heldAt: null,
-    thesis: { id: 't2', code: 'EXP-2026-0179', title: 'Detección temprana de plagas con visión por computadora', status: 'sustentacion' },
-    student: { id: 's2', name: 'Luis Quispe Mamani' }, jury: jurado,
-    acta: { closed: false, closedAt: null, finalScore: null, result: null, complete: false, scores: jurado.map((j) => ({ jurorId: j.id, name: j.name, role: j.role, score: null })) },
-  },
-  {
-    id: 'df3', startsAt: enDias(-12), mode: 'presencial', place: 'Sala de grados', note: '', status: 'realizada', heldAt: enDias(-12, 12),
-    thesis: { id: 't3', code: 'EXP-2026-0152', title: 'Chatbot de orientación vocacional con modelos de lenguaje', status: 'sustentacion' },
-    student: { id: 's3', name: 'Ana Torrico Vargas' }, jury: jurado,
-    acta: { closed: false, closedAt: null, finalScore: null, result: null, complete: false, scores: [
-      { jurorId: 'j1', name: jurado[0].name, role: 'presidente', score: 16 },
-      { jurorId: 'j2', name: jurado[1].name, role: 'secretario', score: 15.5 },
-      { jurorId: 'j3', name: jurado[2].name, role: 'vocal', score: null },
-    ] },
-  },
-  {
-    id: 'df4', startsAt: enDias(-30), mode: 'presencial', place: 'Auditorio B', note: '', status: 'realizada', heldAt: enDias(-30, 12),
-    thesis: { id: 't4', code: 'EXP-2026-0121', title: 'Sistema de trazabilidad de medicamentos con blockchain', status: 'aprobada' },
-    student: { id: 's4', name: 'Jorge Mendoza Rojas' }, jury: jurado,
-    acta: { closed: true, closedAt: enDias(-29), finalScore: 15.7, result: 'aprobado', complete: true, scores: [
-      { jurorId: 'j1', name: jurado[0].name, role: 'presidente', score: 16 },
-      { jurorId: 'j2', name: jurado[1].name, role: 'secretario', score: 15 },
-      { jurorId: 'j3', name: jurado[2].name, role: 'vocal', score: 16 },
-    ] },
-  },
-]
-
-const defensas = ref<DefensaApi[]>(backendEnabled ? [] : demo)
-const cargando = ref(backendEnabled)
+const defensas = ref<DefensaGestionApi[]>([])
+const cargando = ref(true)
 const errorCarga = ref('')
 
 async function cargar() {
-  if (!backendEnabled) return
   cargando.value = true
   errorCarga.value = ''
   try {
-    defensas.value = await listarTodo<DefensaApi>('/defenses')
+    defensas.value = await listarDefensasGestion()
   } catch (error) {
     errorCarga.value = apiErrorMessage(error, 'No pudimos cargar las defensas.')
   } finally {
@@ -150,13 +87,13 @@ const tabs = computed<TabItem[]>(() => [
   { value: 'actas', label: 'Actas', icon: 'award', count: realizadas.value.length },
 ])
 
-const yaPaso = (d: DefensaApi) => new Date(d.startsAt).getTime() <= Date.now()
+const yaPaso = (d: DefensaGestionApi) => new Date(d.startsAt).getTime() <= Date.now()
 const nota = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toFixed(1))
-const abrirExpediente = (d: DefensaApi) => router.push({ name: 'tesis-detalle', params: { id: d.thesis.id } })
+const abrirExpediente = (d: DefensaGestionApi) => router.push({ name: 'tesis-detalle', params: { id: d.thesis.id } })
 
 // ── Reprogramar ──────────────────────────────────────────────
 
-const editando = ref<DefensaApi | null>(null)
+const editando = ref<DefensaGestionApi | null>(null)
 const fecha = ref<string | number | null>('')
 const hora = ref<string | number | null>('')
 const modo = ref<string | number | null>('presencial')
@@ -171,7 +108,7 @@ const modeOptions = [
 
 const dos = (n: number) => String(n).padStart(2, '0')
 
-function abrirEdicion(d: DefensaApi) {
+function abrirEdicion(d: DefensaGestionApi) {
   const at = new Date(d.startsAt)
   fecha.value = `${at.getFullYear()}-${dos(at.getMonth() + 1)}-${dos(at.getDate())}`
   hora.value = `${dos(at.getHours())}:${dos(at.getMinutes())}`
@@ -194,18 +131,14 @@ async function guardarEdicion() {
   if (!d || !puedeGuardar.value || guardando.value) return
   const body = {
     startsAt: new Date(`${fecha.value}T${hora.value}`).toISOString(),
-    mode: modo.value as DefensaApi['mode'],
+    mode: modo.value as DefensaGestionApi['mode'],
     place: String(lugar.value).trim(),
     note: notaJurado.value.trim(),
   }
   guardando.value = true
   try {
-    if (backendEnabled) {
-      const { data } = await api.patch<DefensaApi>(`/defenses/${d.id}`, body)
-      Object.assign(d, data)
-    } else {
-      Object.assign(d, body)
-    }
+    const data = await reprogramarDefensa(d.id, body)
+    Object.assign(d, data)
     toast.success('Defensa reprogramada', { description: `${d.thesis.code} · ${formatDateTime(d.startsAt)}`, icon: 'calendar-check' })
     editando.value = null
   } catch (error) {
@@ -217,7 +150,7 @@ async function guardarEdicion() {
 
 // ── Cancelar y dar por realizada ─────────────────────────────
 
-const cancelando = ref<DefensaApi | null>(null)
+const cancelando = ref<DefensaGestionApi | null>(null)
 const cancelAbierto = computed({
   get: () => cancelando.value !== null,
   set: (v) => {
@@ -231,7 +164,7 @@ async function confirmarCancelacion() {
   if (!d) return
   ocupado.value = d.id
   try {
-    if (backendEnabled) await api.delete(`/defenses/${d.id}`)
+    await cancelarDefensa(d.id)
     defensas.value = defensas.value.filter((x) => x.id !== d.id)
     toast.warning('Defensa cancelada', { description: `${d.thesis.code} queda lista para programarse de nuevo.`, icon: 'calendar' })
     cancelando.value = null
@@ -243,16 +176,10 @@ async function confirmarCancelacion() {
 }
 
 /** Coordinación cierra el acta cuando todo el jurado ya registró su nota. */
-async function cerrarActa(d: DefensaApi) {
+async function cerrarActa(d: DefensaGestionApi) {
   ocupado.value = d.id
   try {
-    if (backendEnabled) {
-      Object.assign(d, (await api.post<DefensaApi>(`/defenses/${d.id}/close`)).data)
-    } else {
-      const notas = (d.acta.scores ?? []).map((s) => s.score as number)
-      const promedio = Math.round((notas.reduce((a, b) => a + b, 0) / notas.length) * 10) / 10
-      d.acta = { ...d.acta, closed: true, closedAt: new Date().toISOString(), finalScore: promedio, result: promedio >= 11 ? 'aprobado' : 'desaprobado' }
-    }
+    Object.assign(d, await cerrarActaDefensa(d.id))
     toast.success('Acta cerrada', { description: `${d.thesis.code} · nota final ${nota(d.acta.finalScore)}`, icon: 'award' })
   } catch (error) {
     toast.error('No se pudo cerrar el acta', { description: apiErrorMessage(error) })
@@ -262,7 +189,7 @@ async function cerrarActa(d: DefensaApi) {
 }
 
 /** Acta de defensa lista para imprimir o guardar como PDF. */
-function imprimirActa(d: DefensaApi) {
+function imprimirActa(d: DefensaGestionApi) {
   const ok = imprimirDocumento({
     titulo: 'Acta de defensa',
     subtitulo: `${d.thesis.code} · ${d.thesis.title}`,
@@ -288,14 +215,13 @@ function imprimirActa(d: DefensaApi) {
 }
 
 /** Todo el jurado registró su nota. */
-const actaCompleta = (d: DefensaApi) =>
+const actaCompleta = (d: DefensaGestionApi) =>
   d.acta.complete ?? (!!d.acta.scores?.length && d.acta.scores.every((s) => s.score !== null))
 
-async function darPorRealizada(d: DefensaApi) {
+async function darPorRealizada(d: DefensaGestionApi) {
   ocupado.value = d.id
   try {
-    if (backendEnabled) Object.assign(d, (await api.post<DefensaApi>(`/defenses/${d.id}/hold`)).data)
-    else Object.assign(d, { status: 'realizada', heldAt: new Date().toISOString() })
+    Object.assign(d, await marcarDefensaRealizada(d.id))
     toast.success('Defensa realizada', { description: 'El jurado ya puede registrar sus notas en el acta.', icon: 'check-circle' })
   } catch (error) {
     toast.error('No se pudo actualizar', { description: apiErrorMessage(error) })

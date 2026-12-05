@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { apiErrorMessage } from '@/lib/api'
-import { backendEnabled } from '@/lib/config'
+import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { firebaseErrorMessage } from '@/lib/firebase'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -127,10 +126,7 @@ async function cambiar() {
       </div>
 
       <UiCard class="min-w-0 lg:col-span-2" title="Cambiar contraseña" icon="lock">
-        <UiAlert v-if="!backendEnabled" tone="info" icon="info" title="Modo demostración">
-          Sin backend no hay cuentas reales: el cambio de contraseña no está disponible.
-        </UiAlert>
-        <form v-else class="flex flex-col gap-4" @submit.prevent="cambiar">
+        <form class="flex flex-col gap-4" @submit.prevent="cambiar">
           <UiInput v-model="actual" type="password" label="Contraseña actual" autocomplete="current-password" required />
           <UiInput
             v-model="nueva"

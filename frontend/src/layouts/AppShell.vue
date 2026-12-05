@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { backendEnabled } from '@/lib/config'
 import { useAuthStore } from '@/stores/auth'
 import { avisoMeta, avisoPorDefecto, useNotificacionesStore, type NotificacionApi } from '@/stores/notificaciones'
 import {
@@ -18,23 +17,8 @@ import {
   roleMeta,
   type DropdownItem,
   formatRelative,
-  type IconName,
-  type UserRole,
 } from '@/ui'
-
-interface NavLink {
-  label: string
-  icon: IconName
-  to?: string
-  badge?: number
-  /** Si se indica, el enlace solo aparece para estos roles. */
-  roles?: UserRole[]
-}
-
-interface NavSection {
-  title: string
-  links: NavLink[]
-}
+import type { NavSection } from '@/models/vistas.model'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -118,8 +102,6 @@ const userMenu: DropdownItem[] = [
   { header: 'Sesión' },
   { label: 'Mi perfil', icon: 'user', value: 'profile' },
   { label: 'Preferencias', icon: 'settings', value: 'profile' },
-  // Sin backend las cuentas son simuladas: se puede volver al login para entrar con otro rol.
-  ...(backendEnabled ? [] : [{ label: 'Cambiar de rol', icon: 'chevrons-up-down' as const, value: 'logout' }]),
   { divider: true },
   { label: 'Cerrar sesión', icon: 'log-out', danger: true, value: 'logout' },
 ]

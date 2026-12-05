@@ -1,92 +1,74 @@
-import type { IconName } from './icons'
-import type { BadgeTone } from './types'
+import type { RoleMeta, UserRole } from '@/models/usuario.model'
+import type { MetaEstado, EstadoTesis } from '@/models/tesis.model'
 
-/** Estados del flujo de una tesis. */
-export type ThesisStatus =
-  | 'propuesta'
-  | 'observada'
-  | 'tema_aprobado'
-  | 'en_desarrollo'
-  | 'en_revision'
-  | 'jurado'
-  | 'sustentacion'
-  | 'aprobada'
-  | 'desaprobada'
-  | 'archivada'
+export type { RoleMeta, UserRole } from '@/models/usuario.model'
+export type { MetaEstado, EstadoTesis } from '@/models/tesis.model'
 
-export interface StatusMeta {
-  label: string
-  tone: BadgeTone
-  icon: IconName
-  /** Descripción corta para tooltips y líneas de tiempo */
-  hint: string
-}
-
-export const thesisStatusMeta: Record<ThesisStatus, StatusMeta> = {
+export const thesisStatusMeta: Record<EstadoTesis, MetaEstado> = {
   propuesta: {
-    label: 'Propuesta',
-    tone: 'neutral',
-    icon: 'file-text',
-    hint: 'Registrada, a la espera de revisión del tema',
+    etiqueta: 'Propuesta',
+    tono: 'neutral',
+    icono: 'file-text',
+    pista: 'Registrada, a la espera de revisión del tema',
   },
   observada: {
-    label: 'Observada',
-    tone: 'warning',
-    icon: 'alert-triangle',
-    hint: 'Con observaciones por levantar',
+    etiqueta: 'Observada',
+    tono: 'warning',
+    icono: 'alert-triangle',
+    pista: 'Con observaciones por levantar',
   },
   tema_aprobado: {
-    label: 'Tema aprobado',
-    tone: 'info',
-    icon: 'check-circle',
-    hint: 'Tema y asesor aprobados por coordinación',
+    etiqueta: 'Tema aprobado',
+    tono: 'info',
+    icono: 'check-circle',
+    pista: 'Tema y asesor aprobados por coordinación',
   },
   en_desarrollo: {
-    label: 'En desarrollo',
-    tone: 'accent',
-    icon: 'workflow',
-    hint: 'Ejecución del plan de tesis con seguimiento del asesor',
+    etiqueta: 'En desarrollo',
+    tono: 'accent',
+    icono: 'workflow',
+    pista: 'Ejecución del plan de tesis con seguimiento del asesor',
   },
   en_revision: {
-    label: 'En revisión',
-    tone: 'warning',
-    icon: 'eye',
-    hint: 'Informe final en revisión',
+    etiqueta: 'En revisión',
+    tono: 'warning',
+    icono: 'eye',
+    pista: 'Informe final en revisión',
   },
   jurado: {
-    label: 'Con jurado',
-    tone: 'violet',
-    icon: 'scale',
-    hint: 'Jurado designado, en evaluación del informe',
+    etiqueta: 'Con jurado',
+    tono: 'violet',
+    icono: 'scale',
+    pista: 'Jurado designado, en evaluación del informe',
   },
   sustentacion: {
-    label: 'Defensa',
-    tone: 'teal',
-    icon: 'calendar-check',
-    hint: 'Defensa programada',
+    etiqueta: 'Defensa',
+    tono: 'teal',
+    icono: 'calendar-check',
+    pista: 'Defensa programada',
   },
   aprobada: {
-    label: 'Aprobada',
-    tone: 'success',
-    icon: 'award',
-    hint: 'Defendida y aprobada por el jurado',
+    etiqueta: 'Aprobada',
+    tono: 'success',
+    icono: 'award',
+    pista: 'Defendida y aprobada por el jurado',
   },
   desaprobada: {
-    label: 'Desaprobada',
-    tone: 'danger',
-    icon: 'x-circle',
-    hint: 'Desaprobada por el jurado',
+    etiqueta: 'Desaprobada',
+    tono: 'danger',
+    icono: 'x-circle',
+    pista: 'Desaprobada por el jurado',
   },
   archivada: {
-    label: 'Archivada',
-    tone: 'outline',
-    icon: 'archive',
-    hint: 'Expediente cerrado y archivado',
+    etiqueta: 'Archivada',
+    tono: 'outline',
+    icono: 'archive',
+    pista: 'Expediente cerrado y archivado',
   },
 }
 
 /** Orden canónico del flujo, para steppers y filtros. */
-export const thesisFlow: ThesisStatus[] = [
+export const thesisFlow: EstadoTesis[] = [
   'propuesta',
   'tema_aprobado',
   'en_desarrollo',
@@ -95,15 +77,6 @@ export const thesisFlow: ThesisStatus[] = [
   'sustentacion',
   'aprobada',
 ]
-
-/** Roles del sistema. */
-export type UserRole = 'universitario' | 'docente' | 'jurado' | 'administrador'
-
-export interface RoleMeta {
-  label: string
-  tone: BadgeTone
-  icon: IconName
-}
 
 export const roleMeta: Record<UserRole, RoleMeta> = {
   universitario: { label: 'Universitario', tone: 'accent', icon: 'graduation-cap' },

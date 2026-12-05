@@ -28,7 +28,7 @@ const { tareas, pendientes, entregadas, observacionesAbiertas, proximosEventos, 
 
 /** Se puede subir el informe final en esta etapa y aún no hay ninguna versión. */
 const informePendiente = computed(
-  () => !!tesis.value && ESTADOS_SUBIDA_INFORME.includes(tesis.value.status) && !tesis.value.report,
+  () => !!tesis.value && ESTADOS_SUBIDA_INFORME.includes(tesis.value.estado) && !tesis.value.informe,
 )
 
 const firstName = computed(() => auth.user?.name.split(' ')[0] ?? '')
@@ -73,8 +73,8 @@ const timeFmt = (iso: string) =>
       icon="graduation-cap"
     >
       <template #meta>
-        <UiBadge tone="primary" icon="calendar">Periodo {{ tesis?.period ?? store.periodo }}</UiBadge>
-        <UiStatusBadge v-if="tesis" :status="tesis.status" with-icon />
+        <UiBadge v-if="tesis?.periodo" tone="primary" icon="calendar">Periodo {{ tesis.periodo }}</UiBadge>
+        <UiStatusBadge v-if="tesis" :status="tesis.estado" with-icon />
       </template>
     </UiPageHeader>
 

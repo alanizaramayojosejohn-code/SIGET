@@ -1,6 +1,6 @@
 import { Column, Entity, JoinColumn, ManyToOne, Unique, type Relation } from 'typeorm';
 import { BaseEntity } from '../database/base.entity.js';
-import { Thesis } from '../theses/thesis.entity.js';
+import { Tesis } from '../theses/thesis.entity.js';
 import { User } from '../users/user.entity.js';
 
 /** Una versión del informe final de la tesis, subida por el estudiante (aparte de las entregas). */
@@ -10,9 +10,9 @@ export class ThesisReport extends BaseEntity {
   @Column({ name: 'thesis_id', type: 'uuid' })
   thesisId: string;
 
-  @ManyToOne(() => Thesis, (t) => t.reports, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Tesis, (t) => t.informes, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'thesis_id' })
-  thesis: Relation<Thesis>;
+  thesis: Relation<Tesis>;
 
   /** 1, 2, 3… dentro de la misma tesis. */
   @Column({ type: 'int' })

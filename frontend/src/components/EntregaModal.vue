@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useEstudianteStore, type Tarea } from '@/stores/estudiante'
-import { apiErrorMessage } from '@/lib/api'
+import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { UiButton, UiFileDrop, UiModal, UiTextarea, useToast } from '@/ui'
 
 const props = defineProps<{ tarea: Tarea | null }>()

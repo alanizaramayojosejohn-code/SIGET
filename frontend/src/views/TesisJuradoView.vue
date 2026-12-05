@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { dictamenMeta, evalEstadoMeta, useJuradoStore } from '@/stores/jurado'
+import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { abrirArchivo } from '@/lib/tesis-api'
+import { dictamenMeta, evalEstadoMeta, useJuradoStore, type TesisAsignada } from '@/stores/jurado'
 import {
   UiAlert,
   UiAvatar,
@@ -40,8 +42,21 @@ const lista = computed(() => {
   })
 })
 
-function descargar() {
-  toast.info('Descarga', { description: 'Se habilitará al conectar el backend.', icon: 'info' })
+async function descargar(t: TesisAsignada) {
+  if (!t.informeId) {
+    toast.info('Informe no disponible', { description: 'La tesis aún no tiene informe cargado.', icon: 'info' })
+    return
+  }
+  try {
+    const resultado = abrirArchivo(await store.descargarInforme(t.id), t.informe.archivo)
+    if (resultado === 'descargado') {
+      toast.info('Se descargó el archivo', { description: 'Este tipo de archivo no se puede mostrar en el navegador.' })
+    } else if (resultado === 'bloqueado') {
+      toast.error('El navegador bloqueó la ventana', { description: 'Permite las ventanas emergentes.' })
+    }
+  } catch (error) {
+    toast.error('No se pudo abrir el informe', { description: apiErrorMessage(error), icon: 'x-circle' })
+  }
 }
 </script>
 
@@ -90,7 +105,7 @@ function descargar() {
               <p class="truncate text-[12.5px] font-medium text-text">{{ t.informe.archivo }}</p>
               <p class="text-[11.5px] text-text-subtle">Versión {{ t.informe.version }} · {{ formatDate(t.informe.at) }}</p>
             </div>
-            <UiButton variant="ghost" size="sm" icon="download" @click="descargar">Ver</UiButton>
+            <UiButton variant="ghost" size="sm" icon="download" @click="descargar(t)">Ver</UiButton>
           </div>
 
           <template #footer>

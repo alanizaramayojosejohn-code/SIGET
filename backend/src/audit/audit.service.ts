@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, type FindOptionsWhere } from 'typeorm';
-import { ThesesService } from '../theses/theses.service.js';
+import { TesisService } from '../theses/theses.service.js';
 import type { User } from '../users/user.entity.js';
 import type { AuditQuery, ThesisHistoryQuery } from './dto/audit.dto.js';
 import { AuditLog } from './audit-log.entity.js';
@@ -25,12 +25,12 @@ const PUBLIC_ENTITIES = [
 export class AuditService {
   constructor(
     @InjectRepository(AuditLog) private readonly log: Repository<AuditLog>,
-    private readonly theses: ThesesService,
+    private readonly theses: TesisService,
   ) {}
 
   /** Historial de una tesis (y de lo que cuelga de ella), más reciente primero. */
   async forThesis(user: User, thesisId: string, query: ThesisHistoryQuery) {
-    await this.theses.access(user, thesisId);
+    await this.theses.acceder(user, thesisId);
 
     const where: FindOptionsWhere<AuditLog> = { thesisId };
     if (user.role === 'administrador') {

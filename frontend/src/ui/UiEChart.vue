@@ -8,27 +8,13 @@ import { AriaComponent, GridComponent, LegendComponent, MarkLineComponent, Toolt
 import type { EChartsOption } from 'echarts'
 import UiIcon from './UiIcon.vue'
 import { useTheme } from './useTheme'
+import type { ChartTokens } from '@/models/ui.model'
 
 // Solo los módulos que usamos: la librería completa pesa varias veces más.
 use([SVGRenderer, BarChart, LineChart, GridComponent, TooltipComponent, LegendComponent, MarkLineComponent, AriaComponent])
 
 /** Colores de la paleta del sistema (`--chart-*` y tokens de texto), resueltos para el tema activo. */
-export interface ChartTokens {
-  series: string
-  pending: string
-  progress: string
-  good: string
-  warning: string
-  critical: string
-  grid: string
-  axis: string
-  surface: string
-  border: string
-  text: string
-  muted: string
-  subtle: string
-  font: string
-}
+export type { ChartTokens } from '@/models/ui.model'
 
 /**
  * Gráfica de ECharts con la identidad de SIGET. La opción se construye con los tokens del tema
