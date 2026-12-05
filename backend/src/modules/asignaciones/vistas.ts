@@ -1,9 +1,9 @@
 import type { Observation as Observacion } from '../../reviews/observation.entity.js';
 import type { Review as Revision } from '../../reviews/review.entity.js';
-import type { Asignacion } from './entities/asignacion.entity.js';
-import type { Envio } from './entities/envio.entity.js';
-import type { MaterialAsignacion } from './entities/material-asignacion.entity.js';
-import type { Tarea } from './entities/tarea.entity.js';
+import type { Assignment } from '../../assignments/assignment.entity.js';
+import type { Envio } from '../../assignments/envio.entity.js';
+import type { AssignmentMaterial } from '../../assignments/assignment-material.entity.js';
+import type { Task } from '../../assignments/task.entity.js';
 
 export const vistaEnvio = (envio: Envio) => ({
   id: envio.id,
@@ -16,7 +16,7 @@ export const vistaEnvio = (envio: Envio) => ({
   submittedAt: envio.createdAt,
 });
 
-export const vistaMaterial = (material: MaterialAsignacion) => ({
+export const vistaMaterial = (material: AssignmentMaterial) => ({
   id: material.id,
   originalName: material.originalName,
   mimeType: material.mimeType,
@@ -55,7 +55,7 @@ export const vistaObservacion = (observacion: Observacion, tituloTarea: string) 
  * Si además vienen cargadas `reviews` y `observations` (detalle) se incluyen completas; en los
  * listados solo se informa cuántas observaciones siguen pendientes (`openObservations`).
  */
-export function vistaTarea(tarea: Tarea & { observacionesAbiertas?: number }) {
+export function vistaTarea(tarea: Task & { observacionesAbiertas?: number }) {
   const envios = [...tarea.submissions].sort(porVersion).map(vistaEnvio);
   const fechaLimite = tarea.assignment.dueAt;
   return {
@@ -93,7 +93,7 @@ export function vistaTarea(tarea: Tarea & { observacionesAbiertas?: number }) {
 }
 
 /** Resumen de una entrega maestra con avance de sus tareas. */
-export function vistaAsignacion(asignacion: Asignacion) {
+export function vistaAsignacion(asignacion: Assignment) {
   const tareas = asignacion.tasks ?? [];
   return {
     id: asignacion.id,

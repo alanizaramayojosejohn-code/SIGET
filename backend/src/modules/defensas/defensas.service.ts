@@ -12,8 +12,8 @@ import type {
   ListarDefensasDto,
   NotaDefensaDto,
 } from './dto/defensa.dto.js';
-import { Defensa } from './entities/defensa.entity.js';
-import { NotaDefensa } from './entities/nota-defensa.entity.js';
+import { Defense } from '../../defenses/defense.entity.js';
+import { DefenseScore } from '../../defenses/defense-score.entity.js';
 import { vistaDefensa } from './vistas.js';
 
 const RELACIONES = {
@@ -202,12 +202,12 @@ export class DefensasService {
       }
       this.verificarActaAbierta(defensa);
 
-      const existente = await tx.findOneBy(NotaDefensa, { defenseId: id, jurorId: usuario.id });
+      const existente = await tx.findOneBy(DefenseScore, { defenseId: id, jurorId: usuario.id });
       if (existente) {
         existente.score = dto.score;
         await tx.save(existente);
       } else {
-        await tx.save(tx.create(NotaDefensa, { defenseId: id, jurorId: usuario.id, score: dto.score }));
+        await tx.save(tx.create(DefenseScore, { defenseId: id, jurorId: usuario.id, score: dto.score }));
       }
     });
     return this.obtener(usuario, id);
@@ -233,7 +233,7 @@ export class DefensasService {
       if (!tesis) throw new NotFoundError('Tesis no encontrada');
       if (tesis.estado !== 'sustentacion') throw new ConflictError('La tesis ya no está en defensa');
 
-      const notas = await tx.findBy(NotaDefensa, { defenseId: id });
+      const notas = await tx.findBy(DefenseScore, { defenseId: id });
       const dadas = jurado.map((miembro) => notas.find((nota) => nota.jurorId === miembro.juradoId)?.score);
       const faltantes = dadas.filter((nota) => nota === undefined).length;
       if (jurado.length !== TAMANO_JURADO || faltantes > 0) {

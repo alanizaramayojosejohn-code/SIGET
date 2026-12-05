@@ -11,7 +11,7 @@ import { CatalogosController } from './modules/catalogos/catalogos.controller.js
 import { CatalogosService } from './modules/catalogos/catalogos.service.js';
 import { DefensasController } from './modules/defensas/defensas.controller.js';
 import { DefensasService } from './modules/defensas/defensas.service.js';
-import { Defensa } from './modules/defensas/entities/defensa.entity.js';
+import { Defense } from './defenses/defense.entity.js';
 import { AuditoriaController } from './modules/auditoria/auditoria.controller.js';
 import { AuditoriaService } from './modules/auditoria/auditoria.service.js';
 import { CronogramaController } from './modules/cronograma/cronograma.controller.js';
@@ -29,13 +29,12 @@ import type { AlmacenamientoArchivos } from './modules/almacenamiento/almacenami
 import { AlmacenamientoDiscoLocal } from './modules/almacenamiento/almacenamiento-disco-local.js';
 import { AsignacionesController } from './modules/asignaciones/asignaciones.controller.js';
 import { AsignacionesService } from './modules/asignaciones/asignaciones.service.js';
-import { Asignacion } from './modules/asignaciones/entities/asignacion.entity.js';
-import { Tarea } from './modules/asignaciones/entities/tarea.entity.js';
+import { Assignment } from './assignments/assignment.entity.js';
+import { Task } from './assignments/task.entity.js';
 import { TareasController } from './modules/asignaciones/tareas.controller.js';
 import { TareasService } from './modules/asignaciones/tareas.service.js';
-import { Observacion } from './modules/revisiones/entities/observacion.entity.js';
-import { RevisionesController } from './modules/revisiones/revisiones.controller.js';
-import { RevisionesService } from './modules/revisiones/revisiones.service.js';
+import { Observacion } from './reviews/observation.entity.js';
+// Revisiones service removed during migration to Express
 import { AsesoresController } from './modules/tesis/asesores.controller.js';
 import { JuradoService } from './modules/tesis/jurado.service.js';
 import { TesisController } from './modules/tesis/tesis.controller.js';
@@ -97,26 +96,20 @@ export function buildContainer(deps: ContainerDeps): Container {
     tesis,
   );
   const asignaciones = new AsignacionesService(
-    deps.db.getRepository(Asignacion),
+    deps.db.getRepository(Assignment),
     deps.db.getRepository(Tesis),
     deps.db.getRepository(TesisTutor),
     deps.db,
     almacenamiento,
   );
   const tareas = new TareasService(
-    deps.db.getRepository(Tarea),
+    deps.db.getRepository(Task),
     deps.db.getRepository(TesisTutor),
     deps.db,
     almacenamiento,
   );
-  const revisiones = new RevisionesService(
-    deps.db.getRepository(Tarea),
-    deps.db.getRepository(Observacion),
-    deps.db,
-    tareas,
-  );
   const defensas = new DefensasService(
-    deps.db.getRepository(Defensa),
+    deps.db.getRepository(Defense),
     deps.db.getRepository(Tesis),
     deps.db,
     tesis,
@@ -144,11 +137,10 @@ export function buildContainer(deps: ContainerDeps): Container {
   );
   const cronograma = new CronogramaService(
     deps.db.getRepository(CalendarEvent),
-    deps.db.getRepository(Tarea),
-    deps.db.getRepository(Asignacion),
-    deps.db.getRepository(Defensa),
+    deps.db.getRepository(Task),
+    deps.db.getRepository(Assignment),
+deps.db.getRepository(Defense),
     deps.db.getRepository(Tesis),
-    deps.db.getRepository(TesisTutor),
   );
 
   const api = Router();
@@ -161,10 +153,6 @@ export function buildContainer(deps: ContainerDeps): Container {
   api.use('/advisors', new AsesoresController(tesis, authDeps).router);
   api.use('/assignments', new AsignacionesController(asignaciones, authDeps).router);
   api.use('/tasks', new TareasController(tareas, authDeps).router);
-
-  const revisionesController = new RevisionesController(revisiones, authDeps);
-  api.use('/tasks', revisionesController.routerTareas);
-  api.use('/observations', revisionesController.routerObservaciones);
   api.use('/defenses', new DefensasController(defensas, authDeps).router);
   api.use('/imports', new ImportacionesController(importaciones, authDeps).router);
   api.use('/theses', new ReportesController(reportes, authDeps).router);

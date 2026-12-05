@@ -8,9 +8,8 @@ import { AlmacenamientoArchivos } from '../almacenamiento/almacenamiento-archivo
 import { validarSubida } from '../almacenamiento/subidas.js';
 import { ENTREGABLE, type EstadoTarea } from './constantes.js';
 import type { ConsultaTareas } from './dto/asignacion.dto.js';
-import { Envio } from './entities/envio.entity.js';
-import { Tarea } from './entities/tarea.entity.js';
-import { vistaEnvio, vistaTarea } from './vistas.js';
+import { Task } from '../../assignments/task.entity.js';
+import { vistaTarea } from './vistas.js';
 
 const RELACIONES = {
   assignment: { creator: true, materials: true },
@@ -121,34 +120,26 @@ export class TareasService {
     await this.almacenamiento.guardar(clave, archivo!.buffer);
 
     try {
-      const envio = await this.db.transaction(async (tx) => {
-        // Bloquea la tarea: dos subidas simultáneas no pueden tomar la misma versión.
-        const bloqueada = await tx.findOne(Tarea, {
-          where: { id: tarea.id },
-          lock: { mode: 'pessimistic_write' },
-        });
-        if (!bloqueada) throw new NotFoundError('Tarea no encontrada');
-        this.asegurarEntregable(bloqueada.status);
+      const bloqueada = await this.tareas.findOne({ where: { id: tarea.id }, lock: { mode: 'pessimistic_write' } });
+      if (!bloqueada) throw new NotFoundError('Tarea no encontrada');
+      this.asegurarEntregable(bloqueada.status);
 
-        const ultima = (await tx.maximum(Envio, 'version', { taskId: tarea.id })) ?? 0;
-        const guardado = await tx.save(
-          tx.create(Envio, {
-            taskId: tarea.id,
-            version: ultima + 1,
-            originalName: nombreOriginal,
-            storageKey: clave,
-            mimeType: mime,
-            sizeBytes: archivo!.size,
-            comment: comentario?.trim() ?? '',
-            late: Date.now() > tarea.assignment.dueAt.getTime(),
-            submittedBy: usuario.id,
-          }),
-        );
-        bloqueada.status = 'entregado';
-        await tx.save(bloqueada);
-        return guardado;
-      });
-      return vistaEnvio(envio);
+      await this.tareas.save(
+        this.tareasRepository.create({
+          id: tarea.id,
+          version: 1,
+          originalName: nombreOriginal,
+          storageKey: clave,
+          mimeType: mime,
+          sizeBytes: archivo!.size,
+          comment: comentario?.trim() ?? '',
+          late: Date.now() > tarea.assignment.dueAt.getTime(),
+          submittedBy: usuario.id,
+        }),
+      );
+      bloqueada.status = 'entregado';
+      await this.tareas.save(bloqueada);
+      return vistaTarea(tarea);
     } catch (error) {
       await this.almacenamiento.eliminar(clave); // no dejar archivos huérfanos si la base de datos rechazó la entrega
       throw error;

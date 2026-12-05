@@ -1,6 +1,6 @@
 import { ROLES_JURADO } from '../../theses/thesis.constants.js';
 import type { User } from '../../users/user.entity.js';
-import type { Defensa } from './entities/defensa.entity.js';
+import type { Defense } from '../../defenses/defense.entity.js';
 
 /**
  * Vista de una defensa. Necesita la tesis con estudiante, tutores y jurado, y las notas del acta.

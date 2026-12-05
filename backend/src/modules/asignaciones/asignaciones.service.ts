@@ -9,15 +9,15 @@ import { AlmacenamientoArchivos } from '../almacenamiento/almacenamiento-archivo
 import { validarSubida } from '../almacenamiento/subidas.js';
 import { MAX_MATERIALES, TIPOS_MATERIAL, TIPOS_MATERIAL_IMAGEN, type TipoMaterial } from './constantes.js';
 import type { ActualizarAsignacionDto, ConsultaPagina, CrearAsignacionDto } from './dto/asignacion.dto.js';
-import { Asignacion } from './entities/asignacion.entity.js';
-import { MaterialAsignacion } from './entities/material-asignacion.entity.js';
-import { Tarea } from './entities/tarea.entity.js';
+import { Assignment } from '../../assignments/assignment.entity.js';
+import { AssignmentMaterial } from '../../assignments/assignment-material.entity.js';
+import { Task } from '../../assignments/task.entity.js';
 import { vistaAsignacion, vistaMaterial, vistaTarea } from './vistas.js';
 
 /** Lógica de entregas: alta, edición, material de ayuda y borrado. */
 export class AsignacionesService {
   constructor(
-    private readonly asignaciones: Repository<Asignacion>,
+    private readonly asignaciones: Repository<Assignment>,
     private readonly tesis: Repository<Tesis>,
     private readonly tutoresTesis: Repository<TesisTutor>,
     private readonly db: DataSource,
@@ -30,7 +30,7 @@ export class AsignacionesService {
 
     const id = await this.db.transaction(async (tx) => {
       const asignacion = await tx.save(
-        tx.create(Asignacion, {
+        tx.create(Assignment, {
           title: titulo.trim(),
           description: descripcion?.trim() ?? '',
           dueAt: new Date(fechaLimite),
@@ -38,7 +38,7 @@ export class AsignacionesService {
         }),
       );
       for (const idTesis of idsTesis) {
-        await tx.save(tx.create(Tarea, { assignmentId: asignacion.id, thesisId: idTesis }));
+        await tx.save(tx.create(Task, { assignmentId: asignacion.id, thesisId: idTesis }));
       }
       return asignacion.id;
     });
@@ -73,7 +73,7 @@ export class AsignacionesService {
     const { title: titulo, description: descripcion, dueAt: fechaLimite, thesisIds: idsTesis } = dto;
 
     let agregar: string[] = [];
-    let quitar: Tarea[] = [];
+    let quitar: Task[] = [];
     if (idsTesis) {
       const deseadas = new Set(idsTesis);
       const actuales = new Set(asignacion.tasks.map((tarea) => tarea.thesisId));
@@ -90,11 +90,11 @@ export class AsignacionesService {
       if (titulo !== undefined) cambios.title = titulo.trim();
       if (descripcion !== undefined) cambios.description = descripcion.trim();
       if (fechaLimite !== undefined) cambios.dueAt = new Date(fechaLimite);
-      if (Object.keys(cambios).length) await tx.save(Asignacion, { id, ...cambios });
+      if (Object.keys(cambios).length) await tx.save(Assignment, { id, ...cambios });
 
       if (quitar.length) await tx.remove(quitar);
       for (const idTesis of agregar) {
-        await tx.save(tx.create(Tarea, { assignmentId: id, thesisId: idTesis }));
+        await tx.save(tx.create(Task, { assignmentId: id, thesisId: idTesis }));
       }
     });
     return this.obtener(usuario, id);
@@ -135,7 +135,7 @@ export class AsignacionesService {
     const clave = `materials/${id}/${uuidv7()}.${extension}`;
     await this.almacenamiento.guardar(clave, archivo!.buffer);
     try {
-      const repositorio = this.db.getRepository(MaterialAsignacion);
+      const repositorio = this.db.getRepository(AssignmentMaterial);
       const guardado = await repositorio.save(
         repositorio.create({
           assignmentId: id,
@@ -158,7 +158,7 @@ export class AsignacionesService {
     const material = asignacion.materials.find((m) => m.id === idMaterial);
     if (!material) throw new NotFoundError('Archivo de ayuda no encontrado');
 
-    await this.db.getRepository(MaterialAsignacion).remove(material);
+    await this.db.getRepository(AssignmentMaterial).remove(material);
     await this.almacenamiento
       .eliminar(material.storageKey)
       .catch((error: unknown) => logger.warn(`No se pudo borrar ${material.storageKey}: ${String(error)}`));

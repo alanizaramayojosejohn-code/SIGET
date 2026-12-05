@@ -28,7 +28,6 @@ import { User } from '../users/user.entity.js';
 
 /**
  * Entidades registradas explícitamente (antes las descubría `autoLoadEntities`).
- * Al mover una entidad a `modules/<x>/entities` solo hay que actualizar esta lista.
  */
 const entities = [
   User,
