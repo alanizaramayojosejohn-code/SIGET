@@ -1,13 +1,12 @@
-import { PrimaryColumn, Column, Entity, ManyToOne, OneToMany, JoinColumn } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, type Relation } from 'typeorm';
+import { BaseEntity } from '../database/base.entity.js';
 import { User } from '../users/user.entity.js';
-import { Task } from './task.entity.js';
 import { AssignmentMaterial } from './assignment-material.entity.js';
+import { Task } from './task.entity.js';
 
+/** Entrega que un docente crea y asigna a uno o varios estudiantes. */
 @Entity('assignments')
-export class Assignment {
-  @PrimaryColumn('uuid')
-  id: string;
-
+export class Assignment extends BaseEntity {
   @Column({ type: 'varchar', length: 200 })
   title: string;
 
