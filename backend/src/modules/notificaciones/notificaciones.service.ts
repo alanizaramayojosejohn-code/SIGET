@@ -21,15 +21,15 @@ export class NotificacionesService {
   /** Mis avisos, el más reciente primero, con el total de no leídos (para el contador de la campana). */
   async listar(usuario: User, consulta: ListarNotificacionesDto) {
     const condiciones: FindOptionsWhere<Notification> = { userId: usuario.id };
-    if (consulta.unread) condiciones.readAt = IsNull();
+    if (consulta.noLeidas) condiciones.readAt = IsNull();
     const [filas, total] = await this.notificaciones.findAndCount({
       where: condiciones,
       order: { createdAt: 'DESC', id: 'DESC' },
-      skip: (consulta.page - 1) * consulta.limit,
-      take: consulta.limit,
+      skip: (consulta.pagina - 1) * consulta.limite,
+      take: consulta.limite,
     });
     const noLeidas = await this.notificaciones.countBy({ userId: usuario.id, readAt: IsNull() });
-    return { data: filas.map(vista), total, unread: noLeidas, page: consulta.page, limit: consulta.limit };
+    return { data: filas.map(vista), total, unread: noLeidas, page: consulta.pagina, limit: consulta.limite };
   }
 
   /** Marca un aviso propio como leído (idempotente). */

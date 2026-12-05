@@ -54,10 +54,10 @@ export class ConsultaCronograma {
   /** Inicio del rango (ISO 8601). Por defecto, ahora. */
   @IsOptional()
   @IsISO8601({ strict: true })
-  from?: string;
+  desde?: string;
 
-  /** Fin del rango (ISO 8601). Por defecto, 60 días después de `from`. */
+  /** Fin del rango (ISO 8601). Por defecto, 60 días después de `desde`. */
   @IsOptional()
   @IsISO8601({ strict: true })
-  to?: string;
+  hasta?: string;
 }

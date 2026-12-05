@@ -198,8 +198,8 @@ export const useAsesorStore = defineStore('asesor', () => {
     try {
       const [tesis, tareas, observaciones, agenda] = await Promise.all([
         listarTesis(),
-        listarTareas({ createdBy: docenteId }),
-        listarObservaciones({ createdBy: docenteId }),
+        listarTareas({ creadoPor: docenteId }),
+        listarObservaciones({ creadoPor: docenteId }),
         listarAgenda(),
       ])
 

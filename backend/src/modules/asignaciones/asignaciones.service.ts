@@ -46,7 +46,7 @@ export class AsignacionesService {
   }
 
   async listar(usuario: User, consulta: ConsultaPagina) {
-    const { page: pagina, limit: limite } = consulta;
+    const { pagina, limite } = consulta;
     const [filas, total] = await this.asignaciones.findAndCount({
       where: usuario.role === 'administrador' ? {} : { createdBy: usuario.id },
       relations: { creator: true, tasks: true, materials: true },

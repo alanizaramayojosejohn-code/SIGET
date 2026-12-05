@@ -52,12 +52,12 @@ export function useDesignaciones() {
     try {
       const [load, sinAsesor, sinJurado, users] = await Promise.all([
         listarCargaDocente(),
-        listarTesis({ withoutAdvisor: true }),
-        listarTesis({ withoutJury: true, status: 'en_revision' }),
-        listarUsuarios({ role: 'docente,jurado' }),
+        listarTesis({ sinAsesor: true }),
+        listarTesis({ sinJurado: true, estado: 'en_revision' }),
+        listarUsuarios({ rol: 'docente,jurado' }),
       ])
-      capacity.value = load.capacity
-      advisors.value = load.data.map((a) => ({
+      capacity.value = load.capacidad
+      advisors.value = load.datos.map((a) => ({
         id: a.id,
         name: a.nombre,
         area: a.area ?? '—',

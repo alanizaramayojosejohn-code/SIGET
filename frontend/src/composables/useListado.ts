@@ -1,4 +1,4 @@
-import { computed, ref, watch, type Ref } from 'vue'
+import { computed, onMounted, ref, watch, type Ref } from 'vue'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
 
 export interface OpcionesListado<T> {
@@ -68,6 +68,10 @@ export function useListado<T>(opciones: OpcionesListado<T>) {
       if (!silencioso) cargando.value = false
     }
   }
+
+  onMounted(() => {
+    void cargar()
+  })
 
   return { items, cargando, error, busqueda, pagina, porPagina, filtrados, ordenados, total, paginas, paginados, cargar }
 }

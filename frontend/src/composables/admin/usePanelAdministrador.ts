@@ -76,7 +76,7 @@ export function usePanelAdministrador() {
 
       thesesApi.value = theses
       defensesApi.value = defenseList
-      advisorsApi.value = load.data
+      advisorsApi.value = load.datos
       verdictCounts.value = counts
       lastUpdated.value = new Date()
     } catch (error) {

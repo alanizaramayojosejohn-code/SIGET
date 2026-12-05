@@ -16,7 +16,7 @@ const DIA = 86_400_000
 /** Rango por defecto de la agenda: un mes atrás y cuatro adelante. */
 export function rangoAgenda() {
   return {
-    from: new Date(Date.now() - 30 * DIA).toISOString(),
-    to: new Date(Date.now() + 120 * DIA).toISOString(),
+    desde: new Date(Date.now() - 30 * DIA).toISOString(),
+    hasta: new Date(Date.now() + 120 * DIA).toISOString(),
   }
 }

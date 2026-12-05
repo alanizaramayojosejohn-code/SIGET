@@ -7,5 +7,5 @@ export class ListarUsuariosDto {
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.split(',') : value))
   @IsArray()
   @IsIn(ROLES_USUARIO, { each: true })
-  role?: RolUsuario[];
+  rol?: RolUsuario[];
 }

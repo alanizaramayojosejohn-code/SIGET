@@ -71,28 +71,28 @@ export class ConsultaPagina {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  page = 1;
+  pagina = 1;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(100)
-  limit = 20;
+  limite = 20;
 }
 
 export class ConsultaTareas extends ConsultaPagina {
   @IsOptional()
   @IsIn(ESTADOS_TAREA)
-  status?: EstadoTarea;
+  estado?: EstadoTarea;
 
   @IsOptional()
   @IsUUID()
-  thesisId?: string;
+  tesisId?: string;
 
   @IsOptional()
   @IsUUID()
-  createdBy?: string;
+  creadoPor?: string;
 }
 
 export class EnviarTareaDto {

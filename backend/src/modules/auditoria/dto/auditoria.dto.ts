@@ -7,37 +7,37 @@ export class ConsultaAuditoria {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  page = 1;
+  pagina = 1;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(200)
-  limit = 50;
+  limite = 50;
 
   /** Tabla de la entidad, p. ej. theses. */
   @IsOptional()
   @IsString()
   @MaxLength(60)
-  entity?: string;
+  entidad?: string;
 
   @IsOptional()
   @IsUUID()
-  entityId?: string;
+  idEntidad?: string;
 
   /** Usuario que hizo el cambio. */
   @IsOptional()
   @IsUUID()
-  actorId?: string;
+  idActor?: string;
 
   @IsOptional()
   @IsUUID()
-  thesisId?: string;
+  tesisId?: string;
 
   @IsOptional()
   @IsIn(AUDIT_ACTIONS)
-  action?: AuditAction;
+  accion?: AuditAction;
 }
 
 /** El historial de una tesis admite los mismos filtros, salvo el de tesis (va en la ruta). */
@@ -46,18 +46,18 @@ export class ConsultaHistorialTesis {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  page = 1;
+  pagina = 1;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(200)
-  limit = 50;
+  limite = 50;
 
   /** Tabla de la entidad, p. ej. theses. */
   @IsOptional()
   @IsString()
   @MaxLength(60)
-  entity?: string;
+  entidad?: string;
 }

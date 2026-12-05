@@ -59,26 +59,26 @@ export class DefensasService {
     } else if (usuario.role === 'jurado') qb.andWhere(comoJurado, { uid: usuario.id });
     else if (usuario.role !== 'administrador') qb.andWhere('1 = 0');
 
-    if (consulta.thesisId) qb.andWhere('t.id = :thesisId', { thesisId: consulta.thesisId });
-    if (consulta.status) qb.andWhere('d.status = :status', { status: consulta.status });
-    if (consulta.from) qb.andWhere('d.startsAt >= :from', { from: new Date(consulta.from) });
-    if (consulta.to) qb.andWhere('d.startsAt <= :to', { to: new Date(consulta.to) });
-    if (consulta.closed !== undefined) {
-      qb.andWhere(consulta.closed ? 'd.closedAt IS NOT NULL' : 'd.closedAt IS NULL');
+    if (consulta.tesisId) qb.andWhere('t.id = :thesisId', { thesisId: consulta.tesisId });
+    if (consulta.estado) qb.andWhere('d.status = :status', { status: consulta.estado });
+    if (consulta.desde) qb.andWhere('d.startsAt >= :from', { from: new Date(consulta.desde) });
+    if (consulta.hasta) qb.andWhere('d.startsAt <= :to', { to: new Date(consulta.hasta) });
+    if (consulta.cerrada !== undefined) {
+      qb.andWhere(consulta.cerrada ? 'd.closedAt IS NOT NULL' : 'd.closedAt IS NULL');
     }
 
     const [filas, total] = await qb
       .orderBy('d.startsAt', 'ASC')
       .addOrderBy('d.id', 'ASC')
-      .skip((consulta.page - 1) * consulta.limit)
-      .take(consulta.limit)
+      .skip((consulta.pagina - 1) * consulta.limite)
+      .take(consulta.limite)
       .getManyAndCount();
 
     return {
       data: filas.map((defensa) => vistaDefensa(defensa, usuario)),
       total,
-      page: consulta.page,
-      limit: consulta.limit,
+      page: consulta.pagina,
+      limit: consulta.limite,
     };
   }
 

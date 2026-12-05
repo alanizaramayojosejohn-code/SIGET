@@ -44,7 +44,7 @@ async function cargar() {
     ])
     tesis.value = t
     defensas.value = d
-    asesores.value = a.data
+    asesores.value = a.datos
   } catch (error) {
     errorCarga.value = apiErrorMessage(error, 'No pudimos cargar los datos de los reportes.')
   } finally {

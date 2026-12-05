@@ -14,9 +14,9 @@ http.interceptors.request.use(async (config) => {
 /** Lee todas las páginas de un listado de la API (de 100 en 100). */
 export async function listarTodo<T>(url: string, params: Record<string, unknown> = {}): Promise<T[]> {
   const todo: T[] = []
-  for (let page = 1; ; page++) {
+  for (let pagina = 1; ; pagina++) {
     const { data } = await http.get<{ data: T[]; total: number }>(url, {
-      params: { ...params, page, limit: 100 },
+      params: { ...params, pagina, limite: 100 },
     })
     todo.push(...data.data)
     if (!data.data.length || todo.length >= data.total) return todo

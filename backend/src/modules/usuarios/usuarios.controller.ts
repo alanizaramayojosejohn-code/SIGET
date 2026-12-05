@@ -19,7 +19,7 @@ export class UsuariosController {
 
     router.get('/', validateQuery(ListarUsuariosDto), async (req, res) => {
       const consulta = req.validatedQuery as ListarUsuariosDto;
-      res.json(await this.servicio.listar(consulta.role));
+      res.json(await this.servicio.listar(consulta.rol));
     });
 
     router.post('/', validateBody(CrearUsuarioDto), async (req, res) => {

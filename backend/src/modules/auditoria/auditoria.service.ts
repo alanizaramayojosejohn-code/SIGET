@@ -32,26 +32,26 @@ export class AuditoriaService {
 
     const where: FindOptionsWhere<AuditLog> = { thesisId: idTesis };
     if (usuario.role === 'administrador') {
-      if (consulta.entity) where.entity = consulta.entity;
+      if (consulta.entidad) where.entity = consulta.entidad;
     } else {
       where.entity =
-        consulta.entity && ENTIDADES_PUBLICAS.includes(consulta.entity)
-          ? consulta.entity
+        consulta.entidad && ENTIDADES_PUBLICAS.includes(consulta.entidad)
+          ? consulta.entidad
           : In(ENTIDADES_PUBLICAS);
     }
-    return this.paginar(where, consulta.page, consulta.limit);
+    return this.paginar(where, consulta.pagina, consulta.limite);
   }
 
   /** Historial global (solo coordinación). */
   listar(consulta: ConsultaAuditoria) {
-    const { entity, entityId, actorId, thesisId, action } = consulta;
+    const { entidad, idEntidad, idActor, tesisId, accion } = consulta;
     const where: FindOptionsWhere<AuditLog> = {};
-    if (entity) where.entity = entity;
-    if (entityId) where.entityId = entityId;
-    if (actorId) where.actorId = actorId;
-    if (thesisId) where.thesisId = thesisId;
-    if (action) where.action = action;
-    return this.paginar(where, consulta.page, consulta.limit);
+    if (entidad) where.entity = entidad;
+    if (idEntidad) where.entityId = idEntidad;
+    if (idActor) where.actorId = idActor;
+    if (tesisId) where.thesisId = tesisId;
+    if (accion) where.action = accion;
+    return this.paginar(where, consulta.pagina, consulta.limite);
   }
 
   private async paginar(where: FindOptionsWhere<AuditLog>, page: number, limit: number) {

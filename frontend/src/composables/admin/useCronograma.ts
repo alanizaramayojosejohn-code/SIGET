@@ -156,8 +156,8 @@ export function useCronograma() {
         listarDefensasGestion(),
         listarTesis(),
         listarAgenda({
-          from: new Date(Date.now() - 180 * DAY).toISOString(),
-          to: new Date(Date.now() + 180 * DAY).toISOString(),
+          desde: new Date(Date.now() - 180 * DAY).toISOString(),
+          hasta: new Date(Date.now() + 180 * DAY).toISOString(),
         }),
       ])
 

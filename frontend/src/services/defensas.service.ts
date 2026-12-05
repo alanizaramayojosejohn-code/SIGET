@@ -9,7 +9,7 @@ export function listarDefensasGestion(): Promise<DefensaGestionApi[]> {
 export function listarDefensasDeTesis(tesisId: string): Promise<SustentacionTesisApi[]> {
   return http
     .get<{ data: SustentacionTesisApi[] }>('/defenses', {
-      params: { thesisId: tesisId, limit: 100 },
+      params: { tesisId, limite: 100 },
     })
     .then((r) => r.data.data)
 }

@@ -57,10 +57,10 @@ async function cargar() {
   cargando.value = true
   try {
     const data = await listarAuditoria({
-      page: pagina.value,
-      limit: POR_PAGINA,
-      ...(entidad.value ? { entity: entidad.value } : {}),
-      ...(accion.value ? { action: accion.value } : {}),
+      pagina: pagina.value,
+      limite: POR_PAGINA,
+      ...(entidad.value ? { entidad: entidad.value } : {}),
+      ...(accion.value ? { accion: accion.value } : {}),
     })
     filas.value = data.items
     total.value = data.total

@@ -170,7 +170,7 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     cargando.value = true
     errorCarga.value = ''
     try {
-      const lista = await listarTareas({ limit: 100 })
+      const lista = await listarTareas({ limite: 100 })
       tareas.value = lista.map(aTarea)
       observaciones.value = []
       tareasApi = lista

@@ -68,35 +68,35 @@ export class ListarDefensasDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  page = 1;
+  pagina = 1;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(100)
-  limit = 20;
+  limite = 20;
 
   @IsOptional()
   @IsUUID()
-  thesisId?: string;
+  tesisId?: string;
 
   @IsOptional()
   @IsIn(ESTADOS_DEFENSA)
-  status?: EstadoDefensa;
+  estado?: EstadoDefensa;
 
   @IsOptional()
   @Transform(aBooleano)
   @IsBoolean()
-  closed?: boolean;
+  cerrada?: boolean;
 
   @IsOptional()
   @IsISO8601({ strict: true })
-  from?: string;
+  desde?: string;
 
   @IsOptional()
   @IsISO8601({ strict: true })
-  to?: string;
+  hasta?: string;
 }
 
 export class NotaDefensaDto {

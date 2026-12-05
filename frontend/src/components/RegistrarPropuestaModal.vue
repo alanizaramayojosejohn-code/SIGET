@@ -50,13 +50,13 @@ async function cargar() {
   cargando.value = true
   try {
     const [usuarios, tesis, carga] = await Promise.all([
-      listarUsuarios({ role: 'universitario' }),
+      listarUsuarios({ rol: 'universitario' }),
       listarTesis(),
       listarCargaDocente(),
     ])
     const conTesis = new Set(tesis.map((t) => t.estudiante.id))
     estudiantes.value = usuarios.filter((u) => u.active !== false && !conTesis.has(u.id))
-    asesores.value = carga.data
+    asesores.value = carga.datos
   } catch (error) {
     errorCarga.value = apiErrorMessage(error, 'No pudimos cargar estudiantes y docentes.')
   } finally {

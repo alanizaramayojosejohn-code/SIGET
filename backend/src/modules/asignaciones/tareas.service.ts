@@ -38,7 +38,7 @@ export class TareasService {
   // ── Lectura ──────────────────────────────────────────────────
 
   async listar(usuario: User, consulta: ConsultaTareas) {
-    const { page: pagina, limit: limite, status: estado, thesisId: idTesis, createdBy: creadoPor } = consulta;
+    const { pagina, limite, estado, tesisId: idTesis, creadoPor } = consulta;
     const qb = this.tareas
       .createQueryBuilder('k')
       .innerJoinAndSelect('k.assignment', 'a')

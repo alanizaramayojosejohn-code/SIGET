@@ -1,4 +1,4 @@
-import { http, listarTodo } from '@/services/http'
+import { http } from '@/services/http'
 import type { AsesorCargaApi } from '@/models/tesis.model'
 import type { ImportResponse, UserApi, UserPatch } from '@/models/vistas.model'
 
@@ -7,7 +7,7 @@ export function listarUsuarios(params: Record<string, unknown> = {}): Promise<Us
 }
 
 export function listarTodosUsuarios(params: Record<string, unknown> = {}): Promise<UserApi[]> {
-  return listarTodo<UserApi>('/users', params)
+  return listarUsuarios(params)
 }
 
 export interface DatosUsuario {
@@ -29,8 +29,8 @@ export function actualizarUsuario(id: string, datos: UserPatch): Promise<UserApi
 // ── Docentes y carga ─────────────────────────────────────────
 
 export interface CargaDocente {
-  capacity: number
-  data: AsesorCargaApi[]
+  capacidad: number
+  datos: AsesorCargaApi[]
 }
 
 export function listarCargaDocente(): Promise<CargaDocente> {

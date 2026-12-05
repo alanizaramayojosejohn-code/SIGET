@@ -92,7 +92,7 @@ export function useTesisDetalle() {
         listarInformes(id),
         opcional(listarEvaluaciones(id)),
         listarDefensasDeTesis(id),
-        listarHistorialTesis(id, { limit: 100 }),
+        listarHistorialTesis(id, { limite: 100 }),
       ])
       tesis.value = t
       informes.value = inf
@@ -191,7 +191,7 @@ export function useTesisDetalle() {
     guardando.value = true
     try {
       tesis.value = await actualizarTesis(tesis.value.id, body)
-      historial.value = aLineaDeTiempo(await listarHistorialTesis(tesis.value.id, { limit: 100 }))
+      historial.value = aLineaDeTiempo(await listarHistorialTesis(tesis.value.id, { limite: 100 }))
       toast.success(ok, { description: tesis.value.codigo, icon: 'check-circle' })
       return true
     } catch (e) {

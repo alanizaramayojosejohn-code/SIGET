@@ -74,7 +74,7 @@ watch(open, async (isOpen) => {
   if (!isOpen) return
   reset()
   try {
-    advisors.value = (await listarCargaDocente()).data
+    advisors.value = (await listarCargaDocente()).datos
   } catch {
     advisors.value = []
   }

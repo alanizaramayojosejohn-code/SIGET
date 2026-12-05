@@ -56,11 +56,11 @@ export class CronogramaService {
   // ── Cronograma ───────────────────────────────────────────────
 
   async cronograma(usuario: User, consulta: ConsultaCronograma): Promise<{ from: string; to: string; data: ElementoCronograma[] }> {
-    const desde = consulta.from ? new Date(consulta.from) : new Date();
-    const hasta = consulta.to
-      ? new Date(consulta.to)
+    const desde = consulta.desde ? new Date(consulta.desde) : new Date();
+    const hasta = consulta.hasta
+      ? new Date(consulta.hasta)
       : new Date(desde.getTime() + RANGO_POR_DEFECTO_DIAS * DIA);
-    if (hasta <= desde) throw new BadRequestError('`to` debe ser posterior a `from`');
+    if (hasta <= desde) throw new BadRequestError('`hasta` debe ser posterior a `desde`');
     if (hasta.getTime() - desde.getTime() > RANGO_MAXIMO_DIAS * DIA) {
       throw new BadRequestError(`El rango no puede superar ${RANGO_MAXIMO_DIAS} días`);
     }

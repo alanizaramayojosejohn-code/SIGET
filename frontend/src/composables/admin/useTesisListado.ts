@@ -301,7 +301,7 @@ export function useTesisListado() {
     advisorChoice.value = null
     advisorModalOpen.value = true
     try {
-      advisorList.value = (await listarCargaDocente()).data
+      advisorList.value = (await listarCargaDocente()).datos
     } catch (error) {
       toast.error('No se pudo cargar a los docentes', { description: apiErrorMessage(error), icon: 'x-circle' })
     }
