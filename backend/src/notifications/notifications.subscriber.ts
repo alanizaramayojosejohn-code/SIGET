@@ -1,5 +1,3 @@
-import { Injectable } from '@nestjs/common';
-import { InjectDataSource } from '@nestjs/typeorm';
 import type {
   DataSource,
   EntityManager,
@@ -64,9 +62,8 @@ const changed = (before: Row, after: Row, field: string) =>
  * (igual que la auditoría). Así cada módulo no necesita acordarse de avisar, y quien hizo el cambio
  * no se notifica a sí mismo.
  */
-@Injectable()
 export class NotificationsSubscriber implements EntitySubscriberInterface {
-  constructor(@InjectDataSource() dataSource: DataSource) {
+  constructor( dataSource: DataSource) {
     dataSource.subscribers.push(this);
   }
 

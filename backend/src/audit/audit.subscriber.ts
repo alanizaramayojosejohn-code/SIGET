@@ -1,5 +1,3 @@
-import { Injectable } from '@nestjs/common';
-import { InjectDataSource } from '@nestjs/typeorm';
 import type {
   DataSource,
   EntitySubscriberInterface,
@@ -21,11 +19,10 @@ type AnyEvent = InsertEvent<ObjectLiteral> | UpdateEvent<ObjectLiteral> | Remove
  * entidad, dentro de la misma transacción. Las operaciones `update()` / `delete()` por criterio
  * no pasan por aquí: en servicios que cambian datos auditables se usa `save()` / `remove()`.
  */
-@Injectable()
 export class AuditSubscriber implements EntitySubscriberInterface {
-  constructor(@InjectDataSource() dataSource: DataSource) {
-    dataSource.subscribers.push(this);
-  }
+  constructor(dataSource: DataSource) {
+  dataSource.subscribers.push(this);
+}
 
   async afterInsert(event: InsertEvent<ObjectLiteral>) {
     const row = event.entity as Row;
