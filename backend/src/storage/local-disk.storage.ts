@@ -1,19 +1,16 @@
-import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { createReadStream } from 'node:fs';
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { Readable } from 'node:stream';
 import { FileStorage } from './file-storage.js';
 
-@Injectable()
 export class LocalDiskStorage extends FileStorage {
   private readonly root: string;
 
-  constructor(config: ConfigService) {
-    super();
-    this.root = resolve(config.get<string>('UPLOADS_DIR')!);
-  }
+  constructor(uploadsDir: string) {
+  super();
+  this.root = resolve(uploadsDir);
+}
 
   /** Resuelve la clave dentro de la raíz; rechaza cualquier intento de salirse de ella. */
   private pathOf(key: string): string {

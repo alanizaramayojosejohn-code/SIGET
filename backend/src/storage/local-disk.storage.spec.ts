@@ -1,7 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ConfigService } from '@nestjs/config';
 import { LocalDiskStorage } from './local-disk.storage.js';
 
 const chunks = async (stream: AsyncIterable<Buffer>) => Buffer.concat(await Array.fromAsync(stream));
@@ -12,7 +11,7 @@ describe('LocalDiskStorage', () => {
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'siget-storage-'));
-    storage = new LocalDiskStorage({ get: () => dir } as unknown as ConfigService);
+    storage = new LocalDiskStorage(dir);
   });
 
   afterEach(async () => {

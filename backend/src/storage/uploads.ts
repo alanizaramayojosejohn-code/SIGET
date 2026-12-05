@@ -1,5 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
-
+import { BadRequestError } from '../core/http/errors.js';
 /** Tipos de archivo admitidos: extensión → tipo MIME y firma inicial del contenido. */
 export const ALLOWED_FILES: Record<string, { mime: string; magic: Buffer }> = {
   pdf: { mime: 'application/pdf', magic: Buffer.from('%PDF-') },
@@ -40,16 +39,16 @@ export interface ValidatedUpload {
  * coincida con esa extensión (se mira la firma del archivo, no el tipo que declara el cliente).
  */
 export function validateUpload(file: Express.Multer.File | undefined, allowed: readonly string[]): ValidatedUpload {
-  if (!file) throw new BadRequestException('Adjunta un archivo en el campo "file"');
+  if (!file) throw new BadRequestError('Adjunta un archivo en el campo "file"');
 
   const originalName = cleanFileName(file.originalname);
   const extension = originalName.split('.').pop()?.toLowerCase() ?? '';
   const type = allowed.includes(extension) ? ALLOWED_FILES[extension] : undefined;
   if (!type) {
-    throw new BadRequestException(`Solo se admiten archivos ${allowed.map((e) => e.toUpperCase()).join(', ')}`);
+    throw new BadRequestError(`Solo se admiten archivos ${allowed.map((e) => e.toUpperCase()).join(', ')}`);
   }
   if (!file.size || !file.buffer.subarray(0, type.magic.length).equals(type.magic)) {
-    throw new BadRequestException(`El contenido no corresponde a un archivo .${extension} válido`);
+    throw new BadRequestError(`El contenido no corresponde a un archivo .${extension} válido`);
   }
   return { originalName, extension, mime: type.mime };
 }
