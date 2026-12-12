@@ -95,6 +95,13 @@ const {
           </span>
         </template>
         <template #actions>
+          <UiButton
+            variant="secondary"
+            icon="file-text"
+            :to="{ name: 'documentos-etapa', params: { id: tesis.id } }"
+          >
+            Documentos de etapa
+          </UiButton>
           <UiButton v-if="esAdmin" variant="secondary" icon="pencil" @click="abrirEdicion">Editar datos</UiButton>
           <UiButton
             v-if="esAdmin && puedeProgramar"

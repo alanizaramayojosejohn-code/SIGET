@@ -4,7 +4,7 @@ import { authorize } from '../../core/auth/authorize.js';
 import { protectedRouter } from '../../core/http/protected-router.js';
 import { uuidParam } from '../../core/http/uuid-param.js';
 import { validateQuery } from '../../core/http/validate.js';
-import type { User } from '../../users/user.entity.js';
+import type { User } from '../usuarios/usuario.entity.js';
 import type { AuditoriaService } from './auditoria.service.js';
 import { ConsultaAuditoria, ConsultaHistorialTesis } from './dto/auditoria.dto.js';
 

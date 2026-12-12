@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import type { UserRole } from '../../users/user-role.js';
+import type { UserRole } from '../../modules/usuarios/rol-usuario.js';
 import { ForbiddenError } from '../http/errors.js';
 
 /** Equivale a `RolesGuard` + `@Roles`: sin roles basta con estar autenticado. */

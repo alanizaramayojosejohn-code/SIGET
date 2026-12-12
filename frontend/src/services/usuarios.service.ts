@@ -1,12 +1,13 @@
 import { http } from '@/services/http'
 import type { AsesorCargaApi } from '@/models/tesis.model'
 import type { ImportResponse, UserApi, UserPatch } from '@/models/vistas.model'
+import type { ListarUsuariosParams } from '@/models/usuario.model'
 
-export function listarUsuarios(params: Record<string, unknown> = {}): Promise<UserApi[]> {
+export function listarUsuarios(params: ListarUsuariosParams = {}): Promise<UserApi[]> {
   return http.get<UserApi[]>('/users', { params }).then((r) => r.data)
 }
 
-export function listarTodosUsuarios(params: Record<string, unknown> = {}): Promise<UserApi[]> {
+export function listarTodosUsuarios(params: ListarUsuariosParams = {}): Promise<UserApi[]> {
   return listarUsuarios(params)
 }
 
@@ -43,6 +44,34 @@ export function asignarTutor(
   role = 'asesor',
 ): Promise<void> {
   return http.put(`/theses/${tesisId}/tutors/${tutorId}`, { role }).then(() => undefined)
+}
+
+export interface TutorReservadoApi {
+  id: string
+  nombre: string
+  correo: string
+  area: string | null
+  rol: 'asesor' | 'coasesor' | 'metodologo'
+}
+
+/** Asigna un tutor a un estudiante, tenga o no tesis registrada. */
+export function asignarTutorAEstudiante(
+  estudianteId: string,
+  tutorId: string,
+  role = 'asesor',
+): Promise<TutorReservadoApi[]> {
+  return http
+    .put<TutorReservadoApi[]>(`/users/${estudianteId}/advisors/${tutorId}`, { role })
+    .then((r) => r.data)
+}
+
+export function quitarTutorAEstudiante(estudianteId: string, tutorId: string): Promise<void> {
+  return http.delete(`/users/${estudianteId}/advisors/${tutorId}`).then(() => undefined)
+}
+
+/** Tutores reservados del estudiante autenticado (cuando aún no tiene tesis). */
+export function listarMisAsesores(): Promise<TutorReservadoApi[]> {
+  return http.get<TutorReservadoApi[]>('/users/me/advisors').then((r) => r.data)
 }
 
 export function asignarJurado(

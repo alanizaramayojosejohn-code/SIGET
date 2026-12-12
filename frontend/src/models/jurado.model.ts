@@ -71,7 +71,8 @@ export interface SustentacionApi {
   acta: {
     closed: boolean
     myScore?: number | null
-    scores?: { jurorId: string; name: string; score: number | null }[]
+    myObservations?: string
+    scores?: { jurorId: string; name: string; score: number | null; observations?: string }[]
   }
 }
 
@@ -85,7 +86,7 @@ export interface Sustentacion {
   colegas: string[]
   estado: 'programada' | 'realizada'
   /** Nota que cada miembro puso en el acta; `yo` es la mía. */
-  acta: { yo: number | null; otros: Record<string, number> }
+  acta: { yo: number | null; otros: Record<string, number>; observacion: string }
   cerrada: boolean
   /** Soy el presidente del jurado: puedo dar la defensa por realizada. */
   presidente?: boolean

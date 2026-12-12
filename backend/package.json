@@ -9,9 +9,8 @@
   "scripts": {
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "dev:express": "tsx watch src/main.express.ts",
-    "start:express": "tsx src/main.express.ts",
+    "start:express": "node dist/main.express.js",
     "build:express": "tsc -p tsconfig.build.json",
-    "start:express:prod": "node dist/main.express.js",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { accionLabel, entidadLabel, resumenCambios, type AuditoriaApi } from '@/lib/historial'
-import { listarAuditoria } from '@/services/auditoria.service'
+import { useAuditoria } from '@/composables/useAuditoria'
 import {
   UiAlert,
   UiAvatar,
@@ -24,7 +23,6 @@ import {
 } from '@/ui'
 
 const router = useRouter()
-const POR_PAGINA = 25
 
 const accionTone: Record<AuditoriaApi['action'], BadgeTone> = {
   create: 'success',
@@ -33,10 +31,6 @@ const accionTone: Record<AuditoriaApi['action'], BadgeTone> = {
 }
 
 // ── Filtros y carga paginada ─────────────────────────────────
-
-const entidad = ref<string | number | null>('')
-const accion = ref<string | number | null>('')
-const pagina = ref(1)
 
 const entidadOpciones: SelectOption[] = [
   { value: '', label: 'Todas las entidades' },
@@ -47,41 +41,7 @@ const accionOpciones: SelectOption[] = [
   ...(Object.keys(accionLabel) as AuditoriaApi['action'][]).map((value) => ({ value, label: accionLabel[value] })),
 ]
 
-const filas = ref<AuditoriaApi[]>([])
-const total = ref(0)
-const cargando = ref(false)
-const errorCarga = ref('')
-
-async function cargar() {
-  errorCarga.value = ''
-  cargando.value = true
-  try {
-    const data = await listarAuditoria({
-      pagina: pagina.value,
-      limite: POR_PAGINA,
-      ...(entidad.value ? { entidad: entidad.value } : {}),
-      ...(accion.value ? { accion: accion.value } : {}),
-    })
-    filas.value = data.items
-    total.value = data.total
-  } catch (error) {
-    errorCarga.value = apiErrorMessage(error, 'No pudimos cargar la auditoría.')
-  } finally {
-    cargando.value = false
-  }
-}
-
-watch([entidad, accion], () => {
-  if (pagina.value !== 1) pagina.value = 1
-  else cargar()
-})
-watch(pagina, cargar, { immediate: true })
-
-const hayFiltros = computed(() => Boolean(entidad.value || accion.value))
-function limpiar() {
-  entidad.value = ''
-  accion.value = ''
-}
+const { POR_PAGINA, entidad, accion, pagina, filas, total, cargando, errorCarga, hayFiltros, cargar, limpiar } = useAuditoria()
 
 const columnas: TableColumn[] = [
   { key: 'at', label: 'Fecha', width: '10rem' },

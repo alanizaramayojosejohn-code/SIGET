@@ -2,10 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { agendaTipoMeta, type AgendaItemApi, type AgendaTipo } from '@/lib/agenda'
-import type { TesisApiCompleta } from '@/lib/tesis-api'
-import { listarAgenda } from '@/services/agenda.service'
-import { actualizarEvento, crearEvento, eliminarEvento } from '@/services/eventos.service'
-import { listarTesis } from '@/services/tesis.service'
+import { useAgenda } from '@/composables/useAgenda'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiAlert,
@@ -41,6 +38,8 @@ const items = ref<AgendaItemApi[]>([])
 const cargando = ref(true)
 const errorCarga = ref('')
 
+const { cargarAgenda, crearEvento, actualizarEvento, eliminarEvento } = useAgenda()
+
 /** Tesis a las que puedo citar (docente: las que tutoro; administrador: todas). */
 const tesisOpciones = ref<SelectOption[]>([])
 
@@ -48,10 +47,7 @@ async function cargar() {
   cargando.value = true
   errorCarga.value = ''
   try {
-    const [agenda, tesis] = await Promise.all([
-      listarAgenda(),
-      puedeCitar.value ? listarTesis() : Promise.resolve([] as TesisApiCompleta[]),
-    ])
+    const { agenda, tesis } = await cargarAgenda(puedeCitar.value)
     items.value = agenda
     tesisOpciones.value = tesis
       .filter((t) => esAdmin.value || t.tutores.some((x) => x.id === auth.user?.id))

@@ -1,5 +1,4 @@
 import { vi } from 'vitest';
-import type { INestApplication } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
 
@@ -25,7 +24,7 @@ const GOOD = { c1: 16, c2: 15, c3: 16, c4: 15, c5: 14 }; // ponderado 15,4
 const POOR = { c1: 8, c2: 9, c3: 10, c4: 9, c5: 10 }; // ponderado 9,2
 
 describe('Evaluación del jurado (e2e)', () => {
-  let app: INestApplication;
+  let app: Awaited<ReturnType<typeof createTestApp>>['app'];
   let db: DataSource;
   let http: Awaited<ReturnType<typeof createTestApp>>['http'];
   const ids: Record<string, string> = {};
@@ -71,7 +70,7 @@ describe('Evaluación del jurado (e2e)', () => {
 
   const admin = () => bearer(T.admin);
   const setStatus = (id: string, status: string) =>
-    http().patch(`/api/theses/${id}`).set(admin()).send({ status }).expect(200);
+    http().patch(`/api/theses/${id}`).set(admin()).send({ estado: status }).expect(200);
 
   const uploadReport = (id: string, who = T.diego, content = 'informe') =>
     http().post(`/api/theses/${id}/report`).set(bearer(who)).attach('file', pdf(content), 'informe.pdf');
@@ -97,7 +96,7 @@ describe('Evaluación del jurado (e2e)', () => {
     http().post(`/api/theses/${id}/evaluation/observations`).set(bearer(who)).send({ detail });
   const verdict = (who: string, v: string, id = thesis.diego) =>
     http().post(`/api/theses/${id}/evaluation/verdict`).set(bearer(who)).send({ verdict: v });
-  const status = async (id = thesis.diego) => (await http().get(`/api/theses/${id}`).set(admin())).body.status as string;
+  const status = async (id = thesis.diego) => (await http().get(`/api/theses/${id}`).set(admin())).body.estado as string;
 
   /** Cada miembro califica por completo y dictamina. */
   async function everyoneVotes(votes: [string, string, string], marks: Record<string, number>[] = [GOOD, GOOD, GOOD]) {
@@ -300,7 +299,7 @@ describe('Evaluación del jurado (e2e)', () => {
       expect(await status()).toBe('observada');
 
       await uploadReport(thesis.diego, T.diego, 'corregido').expect(201); // v2, permitido en «observada»
-      await http().patch(`/api/theses/${thesis.diego}`).set(bearer(T.carla)).send({ status: 'en_revision' }).expect(200);
+      await http().patch(`/api/theses/${thesis.diego}`).set(bearer(T.carla)).send({ estado: 'en_revision' }).expect(200);
       await designate(thesis.diego).expect(200);
       expect(await status()).toBe('jurado');
 

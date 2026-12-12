@@ -1,7 +1,7 @@
 import { http, listarTodo } from '@/services/http'
-import type { ObservacionApi } from '@/models/tarea.model'
+import type { ListarObservacionesParams, ObservacionApi } from '@/models/tarea.model'
 
-export function listarObservaciones(params: Record<string, unknown> = {}): Promise<ObservacionApi[]> {
+export function listarObservaciones(params: ListarObservacionesParams = {}): Promise<ObservacionApi[]> {
   return listarTodo<ObservacionApi>('/observations', params)
 }
 

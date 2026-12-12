@@ -1,9 +1,9 @@
 import { http } from '@/services/http'
-import type { LineaApi, PeriodoApi } from '@/models/catalogo.model'
+import type { LineaApi, PeriodoApi, ListarLineasParams } from '@/models/catalogo.model'
 
 // ── Líneas de investigación ──────────────────────────────────
 
-export function listarLineas(params: Record<string, unknown> = {}): Promise<LineaApi[]> {
+export function listarLineas(params: ListarLineasParams = {}): Promise<LineaApi[]> {
   return http.get<LineaApi[]>('/catalogs/lines', { params }).then((r) => r.data)
 }
 

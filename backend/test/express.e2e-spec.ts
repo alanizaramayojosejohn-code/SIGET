@@ -72,9 +72,16 @@ const repository = {
   countBy: async () => 0,
   createQueryBuilder: () => queryBuilder,
 };
+// `manager` imita el EntityManager de TypeORM: los repositorios del backend lo usan con la entidad como primer argumento.
+const manager = {
+  ...repository,
+  query: async () => [{ ok: 1 }],
+  getRepository: () => repository,
+};
 const fakeDb = {
   query: async () => [{ ok: 1 }],
   getRepository: () => repository,
+  manager,
 } as unknown as DataSource;
 
 describe('Express (fases 1 y 2)', () => {

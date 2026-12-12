@@ -2,14 +2,15 @@ import type { Readable } from 'node:stream';
 import { DataSource, Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../core/http/errors.js';
-import type { TesisTutor } from '../../theses/thesis-tutor.entity.js';
-import type { User } from '../../users/user.entity.js';
+import type { TesisTutor } from '../tesis/tesis-tutor.entity.js';
+import type { User } from '../usuarios/usuario.entity.js';
 import { AlmacenamientoArchivos } from '../almacenamiento/almacenamiento-archivos.js';
 import { validarSubida } from '../almacenamiento/subidas.js';
 import { ENTREGABLE, type EstadoTarea } from './constantes.js';
 import type { ConsultaTareas } from './dto/asignacion.dto.js';
-import { Task } from '../../assignments/task.entity.js';
-import { vistaTarea } from './vistas.js';
+import { Submission } from './entrega.entity.js';
+import { Task } from './tarea.entity.js';
+import { vistaEnvio, vistaTarea } from './vistas.js';
 
 const RELACIONES = {
   assignment: { creator: true, materials: true },
@@ -29,7 +30,7 @@ export interface ArchivoDescarga {
 /** Lógica de tareas: listado por rol, envío de versiones y descargas. */
 export class TareasService {
   constructor(
-    private readonly tareas: Repository<Tarea>,
+    private readonly tareas: Repository<Task>,
     private readonly tutoresTesis: Repository<TesisTutor>,
     private readonly db: DataSource,
     private readonly almacenamiento: AlmacenamientoArchivos,
@@ -97,7 +98,7 @@ export class TareasService {
   }
 
   /** Estudiante dueño, docente tutor de la tesis (o creador de la entrega) o administrador. */
-  private async asegurarPuedeVer(usuario: User, tarea: Tarea) {
+  private async asegurarPuedeVer(usuario: User, tarea: Task) {
     if (usuario.role === 'administrador') return;
     if (usuario.role === 'universitario' && tarea.thesis.estudianteId === usuario.id) return;
     if (usuario.role === 'docente') {
@@ -120,26 +121,31 @@ export class TareasService {
     await this.almacenamiento.guardar(clave, archivo!.buffer);
 
     try {
-      const bloqueada = await this.tareas.findOne({ where: { id: tarea.id }, lock: { mode: 'pessimistic_write' } });
-      if (!bloqueada) throw new NotFoundError('Tarea no encontrada');
-      this.asegurarEntregable(bloqueada.status);
+      const envio = await this.db.transaction(async (tx) => {
+        // Bloquea la tarea: dos subidas simultáneas no pueden tomar la misma versión.
+        const bloqueada = await tx.findOne(Task, { where: { id: tarea.id }, lock: { mode: 'pessimistic_write' } });
+        if (!bloqueada) throw new NotFoundError('Tarea no encontrada');
+        this.asegurarEntregable(bloqueada.status);
 
-      await this.tareas.save(
-        this.tareasRepository.create({
-          id: tarea.id,
-          version: 1,
-          originalName: nombreOriginal,
-          storageKey: clave,
-          mimeType: mime,
-          sizeBytes: archivo!.size,
-          comment: comentario?.trim() ?? '',
-          late: Date.now() > tarea.assignment.dueAt.getTime(),
-          submittedBy: usuario.id,
-        }),
-      );
-      bloqueada.status = 'entregado';
-      await this.tareas.save(bloqueada);
-      return vistaTarea(tarea);
+        const ultima = (await tx.maximum(Submission, 'version', { taskId: tarea.id })) ?? 0;
+        const guardado = await tx.save(
+          tx.create(Submission, {
+            taskId: tarea.id,
+            version: ultima + 1,
+            originalName: nombreOriginal,
+            storageKey: clave,
+            mimeType: mime,
+            sizeBytes: archivo!.size,
+            comment: comentario?.trim() ?? '',
+            late: Date.now() > tarea.assignment.dueAt.getTime(),
+            submittedBy: usuario.id,
+          }),
+        );
+        bloqueada.status = 'entregado';
+        await tx.save(bloqueada);
+        return guardado;
+      });
+      return vistaEnvio(envio);
     } catch (error) {
       await this.almacenamiento.eliminar(clave); // no dejar archivos huérfanos si la base de datos rechazó la entrega
       throw error;

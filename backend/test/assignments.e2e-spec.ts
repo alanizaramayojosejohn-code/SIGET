@@ -1,7 +1,6 @@
 import { vi } from 'vitest';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { INestApplication } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
 
@@ -34,7 +33,7 @@ async function filesOnDisk(): Promise<number> {
 }
 
 describe('Entregas, tareas y archivos (e2e)', () => {
-  let app: INestApplication;
+  let app: Awaited<ReturnType<typeof createTestApp>>['app'];
   let db: DataSource;
   let http: Awaited<ReturnType<typeof createTestApp>>['http'];
   const ids: Record<string, string> = {};
@@ -215,17 +214,17 @@ describe('Entregas, tareas y archivos (e2e)', () => {
       await diegoTask({ title: 'Resumen ejecutivo' });
       const q = (qs: string) => http().get(`/api/tasks?${qs}`).set(bearer(T.admin));
 
-      expect((await q('status=pendiente')).body.total).toBe(2);
-      expect((await q('status=aprobado')).body.total).toBe(0);
-      expect((await q(`thesisId=${thesis.mariana}`)).body.total).toBe(0);
-      expect((await q(`createdBy=${ids.carla}`)).body.total).toBe(2);
-      expect((await q(`createdBy=${ids.hernan}`)).body.total).toBe(0);
+      expect((await q('estado=pendiente')).body.total).toBe(2);
+      expect((await q('estado=aprobado')).body.total).toBe(0);
+      expect((await q(`tesisId=${thesis.mariana}`)).body.total).toBe(0);
+      expect((await q(`creadoPor=${ids.carla}`)).body.total).toBe(2);
+      expect((await q(`creadoPor=${ids.hernan}`)).body.total).toBe(0);
 
-      const page = await q('limit=1&page=2');
+      const page = await q('limite=1&pagina=2');
       expect(page.body).toMatchObject({ total: 2, page: 2, limit: 1 });
       expect(page.body.data).toHaveLength(1);
-      await q('limit=1000').then((r) => expect(r.status).toBe(400));
-      await q('createdBy=no-uuid').then((r) => expect(r.status).toBe(400));
+      await q('limite=1000').then((r) => expect(r.status).toBe(400));
+      await q('creadoPor=no-uuid').then((r) => expect(r.status).toBe(400));
     });
 
     it('marca vencidas las pendientes con fecha pasada', async () => {

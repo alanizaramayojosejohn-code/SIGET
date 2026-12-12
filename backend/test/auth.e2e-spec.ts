@@ -1,17 +1,16 @@
 import { vi } from 'vitest';
-import type { INestApplication } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
 
-// El entorno se lee al importar AppModule, así que debe fijarse antes de los imports.
+// El entorno se lee al crear la app, así que debe fijarse antes de los imports.
 vi.hoisted(() => {
   process.env.BOOTSTRAP_ADMIN_EMAIL = 'admin@sistemas.edu.bo';
 });
 
 describe('Autenticación y usuarios (e2e)', () => {
-  let app: INestApplication;
+  let app: Awaited<ReturnType<typeof createTestApp>>['app'];
   let db: DataSource;
-  let http: ReturnType<typeof createTestApp> extends Promise<infer T> ? T['http'] : never;
+  let http: Awaited<ReturnType<typeof createTestApp>>['http'];
 
   beforeAll(async () => {
     ({ app, db, http } = await createTestApp());

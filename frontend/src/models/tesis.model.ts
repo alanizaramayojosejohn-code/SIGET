@@ -80,3 +80,28 @@ export interface TesisApi {
   estudiante: { id: string; nombre: string; codigoEstudiante: string | null }
   tutores: { id: string }[]
 }
+
+/** Parámetros de listado de tesis (`GET /theses`). */
+export type ListarTesisParams = {
+  pagina?: number
+  limite?: number
+  estado?: EstadoTesis
+  q?: string
+  sinAsesor?: boolean
+  sinJurado?: boolean
+}
+
+/** Tesis a crear en `POST /theses` (contrato de entrada del backend). */
+export interface CrearTesisRequest {
+  studentId: string
+  title: string
+  line: string
+  modality: ModalidadApi
+  period: string
+  tutors?: { tutorId: string; role: string }[]
+}
+
+/** Campos de tesis editables en `PATCH /theses/:id` (contrato de entrada del backend). */
+export type ActualizarTesisRequest = Partial<
+  Pick<TesisApiCompleta, 'estado' | 'titulo' | 'linea' | 'modalidad'>
+>

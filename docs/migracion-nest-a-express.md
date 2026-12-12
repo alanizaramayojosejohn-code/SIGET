@@ -3,7 +3,7 @@
 Documento vivo del plan de migración. **Actualízalo al cerrar cada fase** para que
 la siguiente sesión sepa dónde retomar sin releer todo el código.
 
-Última actualización: fases 3 y 4 cerradas (todos los módulos del `AppModule` portados a Express).
+Última actualización: fases 3 y 4 cerradas. Se eliminaron `app.module.ts` y `setup.ts` (bootstrap Nest) y el harness e2e (`test/helpers.ts`) ya monta la app Express real.
 
 ## Objetivo
 
@@ -25,9 +25,10 @@ backend/src/
   modules/<feature>/      # un módulo por caso de uso
     <feature>.controller.ts   # HTTP: rutas, validación, códigos de estado
     <feature>.service.ts      # lógica de negocio (sin Express)
-    <feature>.repository.ts   # opcional, si hace falta aislar TypeORM
+    <feature>.repository.ts   # acceso a datos (único que importa typeorm); `transaccion()` da un repo ligado a la tx
+    <feature>.mapper.ts       # entidad → vista de la API
     dto/                      # DTOs del módulo (class-validator)
-    entities/                 # entidades del módulo (fase de limpieza)
+    <entidad>.entity.ts       # entidades TypeORM del módulo (compartidas: se importan entre módulos)
 ```
 
 Regla: **los controladores no contienen lógica**; los servicios no conocen `req`/`res`.
@@ -41,8 +42,7 @@ Regla: **los controladores no contienen lógica**; los servicios no conocen `req
 3. **Contrato congelado.** Rutas, códigos de estado y forma de los errores no cambian.
 4. **DTOs propios del módulo.** Los DTOs de Express viven en `modules/<x>/dto` y no
    importan `@nestjs/swagger` (así el runtime Express no arrastra Nest).
-5. **Entidades diferidas.** Las entidades siguen en sus carpetas originales hasta la
-   fase de limpieza, porque `User` la usan auth, auditoría y casi todos los módulos.
+5. **Entidades en su módulo.** Cada entidad vive junto a su módulo (`modules/<feature>/<x>.entity.ts`). Los módulos pueden importar entidades de otros (p. ej. `usuario.entity`), pero solo el repository de cada módulo debería consultarlas.
 
 ## Contrato HTTP que no debe romperse
 
@@ -167,16 +167,37 @@ Rutas portadas en esta fase:
 | evaluations | `GET /api/rubric`, `GET /api/evaluations/mine`, `GET /api/theses/:id/evaluation`, `PUT /api/theses/:id/evaluation/scores`, `POST/DELETE /api/theses/:id/evaluation/observations[/:observationId]`, `POST /api/theses/:id/evaluation/verdict`, `GET /api/theses/:id/evaluations` |
 | schedule | `GET /api/schedule`, `POST /api/events`, `PATCH/DELETE /api/events/:id` |
 
-### Fase 5 — Limpieza (pendiente)
-- Mover entidades a `modules/<x>/entities`.
-- Borrar decoradores/controladores/módulos Nest.
-- Quitar dependencias `@nestjs/*`.
-- Unificar DTOs duplicados.
+### Fase 5 — Limpieza (hecha)
+- [x] Borrar el bootstrap Nest (`src/app.module.ts`, `src/setup.ts`).
+- [x] Migrar el harness e2e a Express (`test/helpers.ts` usa `createApp`); eliminado `test/app.e2e-spec.ts`.
+- [x] Borrar decoradores/controladores/módulos/servicios/DTOs Nest restantes en `src/*` (66 archivos que importaban `@nestjs`).
+- [x] Eliminar duplicados muertos sin Nest (`src/main.ts`, `src/auth/*`, `views.ts` ingleses y entidades de `modules/*/entities`).
+- [x] Quitar dependencias `@nestjs/*`: `package.json` ya no las declara y `node_modules/@nestjs` está vacío.
+- [x] Unificar DTOs: los antiguos (con `@nestjs/swagger`) se borraron; solo quedan los de `modules/<x>/dto`.
+- Entidades: no se mueven. Siguen en `src/<dominio>` (modelo real de TypeORM) y no dependen de Nest.
+- Nota: se corrigió `POST /api/tasks/:id/submissions` en Express (creaba la entrega en el repositorio equivocado); ahora guarda `Submission` en transacción con versión incremental y devuelve la vista de envío, como en Nest.
 
-### Fase 6 — Cierre (pendiente)
-- `npm run start:express` como arranque oficial.
-- Eliminar scripts y configuración Nest.
-- Actualizar README y CI.
+### Documentos de etapa (flujo nuevo)
+
+- [x] `modules/documentos` (`DocumentosController`, `DocumentosService`, DTO) para las etapas
+  `perfil` y `proyecto`, sus avances versionados, observaciones y dictámenes.
+- [x] Modelo `src/documents/*` (`DocumentoTesis`, `AvanceDocumento`, `ObservacionAvance`,
+  `DictamenDocumento`) y migración `1730000020000-create-thesis-documents`.
+- [x] El asesor principal puede aprobar el tema (`propuesta`/`observada` → `tema_aprobado`).
+- [x] `POST /api/defenses` exige que el documento `proyecto` esté `aprobado_jurado`.
+- [x] Cobertura e2e en `test/documents.e2e-spec.ts` (tema → perfil → jurado → proyecto → defensa).
+
+Rutas nuevas:
+
+| Módulo | Rutas |
+| --- | --- |
+| documents | `GET /api/theses/:id/documents`, `GET/POST /api/theses/:id/documents/:type/advances`, `POST /api/theses/:id/documents/:type/submit`, `POST /api/theses/:id/documents/:type/tutor-decision`, `POST /api/theses/:id/documents/:type/send-to-jury`, `POST /api/theses/:id/documents/:type/jury-decision`, `GET /api/theses/:id/documents/:type/jury-result` |
+| advances | `GET /api/theses/advances/:advanceId/file`, `GET /api/theses/advances/:advanceId/observations`, `POST /api/theses/advances/:advanceId/observations`, `PATCH /api/theses/advance-observations/:observationId` |
+
+### Fase 6 — Cierre (hecha)
+- [x] `npm run start:express` como arranque oficial (build previo: `npm run build:express` → `node dist/main.express.js`).
+- [x] Eliminar scripts y configuración Nest (`package.json` ya no declara `@nestjs/*`; no quedan scripts `start:nest`/`build:nest`).
+- [x] Actualizar README y CI (`.github/workflows/backend-ci.yml`).
 
 ## Cómo ejecutar y verificar
 
@@ -188,7 +209,7 @@ npm run dev:express
 
 # Producción local
 npm run build:express
-npm run start:express:prod
+npm run start:express
 
 # Verificación sin base de datos
 npx tsc --noEmit -p tsconfig.build.json
@@ -201,21 +222,38 @@ Docker solo corre el smoke test.
 
 ## Decisiones y deuda técnica
 
-- **DTOs**: los de `usuarios`, `catalogos`, `notificaciones`, `tesis` y
-  `asignaciones` ya viven en `modules/<x>/dto` y no importan `@nestjs/swagger`.
-  Los DTOs antiguos siguen en sus carpetas para que la app Nest compile; se borran
-  en la fase 5.
-- **Entidades**: siguen en `src/users`, `src/catalogs`, `src/notifications`, etc.
-  Se moverán cuando Nest deje de compilar contra ellas. `User` es la más compartida.
-- **Doble servicio de usuarios**: existe `src/users/users.service.ts` (Nest) y
-  `src/modules/usuarios/usuarios.service.ts` (Express). El de Express implementa
-  `DirectorioUsuarios`; el de Nest se elimina en la fase 5.
+- **DTOs**: viven en `modules/<x>/dto` y no importan `@nestjs/swagger`. Los
+  duplicados antiguos se borraron en la fase 5.
+- **Entidades**: siguen en `src/<dominio>` (p. ej. `src/users/user.entity.ts`,
+  `src/theses/thesis.entity.ts`). Son el modelo real de TypeORM y no dependen de
+  Nest, así que no se mueven; los duplicados de `modules/*/entities` se eliminaron.
+- **Doble servicio de usuarios**: resuelto en la fase 5; solo queda
+  `src/modules/usuarios/usuarios.service.ts` (implementa `DirectorioUsuarios`).
+- **Almacenamiento duplicado**: el runtime usa `src/modules/almacenamiento/*`; la
+  versión inglesa `src/storage/*` sobrevive solo por sus specs. Pendiente unificar
+  y retirar `src/storage`.
+- **Spec y lib**: `src/storage/local-disk.storage.spec.ts` usa `Array.fromAsync`,
+  que exige `lib` ES2024. El gate `tsconfig.build.json` excluye specs, así que no
+  afecta al build; un `tsc -p tsconfig.json` completo sí lo marca.
 - **Nombres**: el dominio va en español (carpetas `usuarios`, `catalogos`,
   `notificaciones`, `tesis`, `salud`, `asignaciones`, `revisiones`, `defensas`,
   `almacenamiento`; clases, métodos y variables). Quedan en inglés solo las convenciones de infraestructura
   (`modules`, `service`, `controller`, `dto`, `entities`, `repository`,
   `middleware`, `main`) y el contrato HTTP (rutas y campos JSON que consume el
   frontend).
+- **Contrato HTTP de tesis (mixto, tal como lo consume el frontend)**: las
+  *peticiones* de creación/tutores/jurado van en inglés (`studentId`, `title`,
+  `line`, `modality`, `period`, `tutors: [{ tutorId, role }]`, `{ role }`,
+  `{ presidentId, secretaryId, vocalId }`). Las *respuestas*, el `PATCH` y la
+  *query* van en español (`codigo`, `titulo`, `estado`, `tutores`, `jurado`,
+  `pagina`, `limite`, `estado`, `sinAsesor`, `sinJurado`; `PATCH`
+  `titulo/linea/modalidad/estado`). El filtro de usuarios es `?rol=` y
+  `GET /advisors/load` responde `{ capacidad, datos: [{ nombre, carga, lleno }] }`.
+  Toda la suite e2e (15 archivos, 277 pruebas) está alineada a este contrato
+  mixto. Otros módulos conservan su propio contrato: peticiones y respuestas en
+  inglés con query en español (defensas, evaluaciones, notificaciones,
+  cronograma) o todo en español (catálogos), siempre según lo que consume el
+  frontend.
 - **Subscribers**: se registran a mano tras `dataSource.initialize()` con
   `new AuditSubscriber(dataSource)` / `new NotificationsSubscriber(dataSource)`.
   TypeORM lee `dataSource.subscribers` en vivo.

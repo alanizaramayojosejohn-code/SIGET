@@ -6,8 +6,10 @@ export function listarDefensas(): Promise<SustentacionApi[]> {
   return listarTodo<SustentacionApi>('/defenses')
 }
 
-export function guardarNotaActa(id: string, nota: number): Promise<void> {
-  return http.put(`/defenses/${id}/score`, { score: nota }).then(() => undefined)
+export function guardarNotaActa(id: string, nota: number, observations?: string): Promise<void> {
+  const body: { score: number; observations?: string } = { score: nota }
+  if (observations !== undefined) body.observations = observations
+  return http.put(`/defenses/${id}/score`, body).then(() => undefined)
 }
 
 export function cerrarActa(id: string): Promise<SustentacionApi> {

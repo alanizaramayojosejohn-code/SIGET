@@ -1,8 +1,8 @@
 import { http, listarTodo } from '@/services/http'
-import type { InformeApi, TesisApiCompleta } from '@/models/tesis.model'
+import type { ActualizarTesisRequest, CrearTesisRequest, InformeApi, ListarTesisParams, TesisApiCompleta } from '@/models/tesis.model'
 import type { RondaApi } from '@/models/vistas.model'
 
-export function listarTesis(params: Record<string, unknown> = {}): Promise<TesisApiCompleta[]> {
+export function listarTesis(params: ListarTesisParams = {}): Promise<TesisApiCompleta[]> {
   return listarTodo<TesisApiCompleta>('/theses', params)
 }
 
@@ -10,14 +10,11 @@ export function obtenerTesis(id: string): Promise<TesisApiCompleta> {
   return http.get<TesisApiCompleta>(`/theses/${id}`).then((r) => r.data)
 }
 
-export function crearTesis(datos: Record<string, unknown>): Promise<TesisApiCompleta> {
+export function crearTesis(datos: CrearTesisRequest): Promise<TesisApiCompleta> {
   return http.post<TesisApiCompleta>('/theses', datos).then((r) => r.data)
 }
 
-export function actualizarTesis(
-  id: string,
-  datos: Record<string, unknown>,
-): Promise<TesisApiCompleta> {
+export function actualizarTesis(id: string, datos: ActualizarTesisRequest): Promise<TesisApiCompleta> {
   return http.patch<TesisApiCompleta>(`/theses/${id}`, datos).then((r) => r.data)
 }
 

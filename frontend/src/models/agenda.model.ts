@@ -13,3 +13,9 @@ export interface AgendaItemApi {
   /** Solo en los eventos guardados (reuniones e hitos). */
   createdBy?: { id: string; name: string } | null
 }
+
+/** Parámetros de rango del cronograma personal (`GET /schedule`). */
+export type ListarAgendaParams = {
+  desde?: string
+  hasta?: string
+}

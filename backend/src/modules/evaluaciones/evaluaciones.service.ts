@@ -1,7 +1,7 @@
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../core/http/errors.js';
-import { Evaluation } from '../../evaluations/evaluation.entity.js';
-import { EvaluationObservation } from '../../evaluations/evaluation-observation.entity.js';
+import { Evaluation } from './evaluacion.entity.js';
+import { EvaluationObservation } from './observacion-evaluacion.entity.js';
 import {
   isComplete,
   MAX_SCORE,
@@ -10,11 +10,11 @@ import {
   PASSING_SCORE,
   RUBRIC,
   type Verdict,
-} from '../../evaluations/rubric.js';
-import { ThesisReport } from '../../reports/thesis-report.entity.js';
-import { MiembroJurado } from '../../theses/jury-member.entity.js';
-import { Tesis } from '../../theses/thesis.entity.js';
-import type { User } from '../../users/user.entity.js';
+} from './rubric.js';
+import { ThesisReport } from '../reportes/informe-tesis.entity.js';
+import { MiembroJurado } from '../tesis/miembro-jurado.entity.js';
+import { Tesis } from '../tesis/tesis.entity.js';
+import type { User } from '../usuarios/usuario.entity.js';
 import type { AgregarObservacionDto, DictamenDto, PuntuarDto } from './dto/evaluacion.dto.js';
 import type { TesisService } from '../tesis/tesis.service.js';
 

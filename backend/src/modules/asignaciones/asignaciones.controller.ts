@@ -5,7 +5,7 @@ import { protectedRouter } from '../../core/http/protected-router.js';
 import { uuidParam } from '../../core/http/uuid-param.js';
 import { validateBody, validateQuery } from '../../core/http/validate.js';
 import { uploadSingle } from '../../core/uploads/multer.js';
-import type { User } from '../../users/user.entity.js';
+import type { User } from '../usuarios/usuario.entity.js';
 import type { AsignacionesService } from './asignaciones.service.js';
 import { ActualizarAsignacionDto, ConsultaPagina, CrearAsignacionDto } from './dto/asignacion.dto.js';
 

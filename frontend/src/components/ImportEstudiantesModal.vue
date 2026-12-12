@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
-import { importarEstudiantes, listarCargaDocente } from '@/services/usuarios.service'
+import { useImportarEstudiantes } from '@/composables/useImportarEstudiantes'
 import type { AsesorCargaApi } from '@/lib/tesis-api'
 import {
   PASSWORD_SUFFIX,
@@ -69,6 +69,8 @@ function reset() {
   period.value = currentPeriod()
   advisorId.value = ''
 }
+
+const { importarEstudiantes, listarCargaDocente } = useImportarEstudiantes()
 
 watch(open, async (isOpen) => {
   if (!isOpen) return

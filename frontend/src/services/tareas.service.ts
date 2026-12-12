@@ -1,7 +1,7 @@
 import { http, listarTodo } from '@/services/http'
-import type { TareaApi } from '@/models/tarea.model'
+import type { ListarTareasParams, TareaApi } from '@/models/tarea.model'
 
-export function listarTareas(params: Record<string, unknown> = {}): Promise<TareaApi[]> {
+export function listarTareas(params: ListarTareasParams = {}): Promise<TareaApi[]> {
   return listarTodo<TareaApi>('/tasks', params)
 }
 

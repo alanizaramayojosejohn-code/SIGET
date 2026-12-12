@@ -35,3 +35,22 @@ export interface ObservacionApi {
   author: { id: string; name: string }
   task: { id: string; title: string }
 }
+
+/** Parámetros de listado de tareas (`GET /tasks`). */
+export type ListarTareasParams = {
+  pagina?: number
+  limite?: number
+  estado?: TareaEstado
+  tesisId?: string
+  creadoPor?: string
+}
+
+/** Parámetros de listado de observaciones (`GET /observations`). */
+export type ListarObservacionesParams = {
+  page?: number
+  limit?: number
+  resolved?: boolean
+  thesisId?: string
+  taskId?: string
+  createdBy?: string
+}

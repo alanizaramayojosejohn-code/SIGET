@@ -1,6 +1,6 @@
 import { In, Repository, type FindOptionsWhere } from 'typeorm';
-import type { User } from '../../users/user.entity.js';
-import { AuditLog } from '../../audit/audit-log.entity.js';
+import type { User } from '../usuarios/usuario.entity.js';
+import { AuditLog } from './registro-auditoria.entity.js';
 import type { TesisService } from '../tesis/tesis.service.js';
 import type { ConsultaAuditoria, ConsultaHistorialTesis } from './dto/auditoria.dto.js';
 

@@ -1,5 +1,4 @@
 import { vi } from 'vitest';
-import type { INestApplication } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
 
@@ -27,7 +26,7 @@ interface Aviso {
 }
 
 describe('Notificaciones (e2e)', () => {
-  let app: INestApplication;
+  let app: Awaited<ReturnType<typeof createTestApp>>['app'];
   let db: DataSource;
   let http: Awaited<ReturnType<typeof createTestApp>>['http'];
   const ids: Record<string, string> = {};
@@ -104,7 +103,7 @@ describe('Notificaciones (e2e)', () => {
   });
 
   it('avisa al estudiante de los cambios de estado y de las reuniones', async () => {
-    await http().patch(`/api/theses/${thesisId}`).set(bearer(T.carla)).send({ status: 'en_desarrollo' }).expect(200);
+    await http().patch(`/api/theses/${thesisId}`).set(bearer(T.carla)).send({ estado: 'en_desarrollo' }).expect(200);
     await http()
       .post('/api/events')
       .set(bearer(T.carla))
@@ -119,8 +118,8 @@ describe('Notificaciones (e2e)', () => {
   });
 
   it('marca como leídas una o todas, solo las propias', async () => {
-    await http().patch(`/api/theses/${thesisId}`).set(bearer(T.carla)).send({ status: 'en_desarrollo' }).expect(200);
-    await http().patch(`/api/theses/${thesisId}`).set(bearer(T.carla)).send({ status: 'en_revision' }).expect(200);
+    await http().patch(`/api/theses/${thesisId}`).set(bearer(T.carla)).send({ estado: 'en_desarrollo' }).expect(200);
+    await http().patch(`/api/theses/${thesisId}`).set(bearer(T.carla)).send({ estado: 'en_revision' }).expect(200);
 
     let box = await inbox(T.diego);
     expect(box.unread).toBe(2);
@@ -131,7 +130,7 @@ describe('Notificaciones (e2e)', () => {
     expect(read.body.readAt).not.toBeNull();
     await http().post(`/api/notifications/${first.id}/read`).set(bearer(T.diego)).expect(200); // idempotente
 
-    box = await inbox(T.diego, '?unread=true');
+    box = await inbox(T.diego, '?noLeidas=true');
     expect(box).toMatchObject({ unread: 1, total: 1 });
 
     expect((await http().post('/api/notifications/read-all').set(bearer(T.diego)).expect(200)).body).toEqual({ updated: 1 });

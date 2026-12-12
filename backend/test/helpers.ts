@@ -1,18 +1,18 @@
+import 'dotenv/config';
+import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
-import { Test } from '@nestjs/testing';
-import { UnauthorizedException, type INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module.js';
-import { AccountExistsError, AccountProvisioner } from '../src/auth/account-provisioner.js';
-import { TokenVerifier, type VerifiedToken } from '../src/auth/token-verifier.js';
-import { configureApp } from '../src/setup.js';
+import type { DataSource } from 'typeorm';
+import { createApp } from '../src/app.js';
+import { AccountExistsError, AccountProvisioner } from '../src/core/auth/account-provisioner.js';
+import { TokenVerifier, type VerifiedToken } from '../src/core/auth/token-verifier.js';
+import { UnauthorizedError } from '../src/core/http/errors.js';
 
 /** Token simulado: `uid|correo|verificado|nombre` (cualquier otro texto es inválido). */
 class FakeVerifier extends TokenVerifier {
   async verify(token: string): Promise<VerifiedToken> {
     const [uid, email, verified, name] = token.split('|');
-    if (!uid || !email) throw new UnauthorizedException('Token inválido o vencido');
+    if (!uid || !email) throw new UnauthorizedError('Token inválido o vencido');
     return { uid, email, emailVerified: verified === 'true', name: name ? decodeURIComponent(name) : undefined };
   }
 }
@@ -44,17 +44,41 @@ export const token = (uid: string, email: string, verified = true, name = '') =>
 
 export const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
 
+/**
+ * Arranca la app Express real (con PostgreSQL) y expone el `DataSource`, un
+ * cliente supertest y las cuentas simuladas. `app.get` sustituye al localizador
+ * de providers de Nest para los tests que necesitan la instancia falsa.
+ */
 export async function createTestApp() {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(TokenVerifier)
-    .useClass(FakeVerifier)
-    .overrideProvider(AccountProvisioner)
-    .useClass(FakeProvisioner)
-    .compile();
-  const app: INestApplication = moduleRef.createNestApplication();
-  configureApp(app);
-  await app.init();
-  return { app, db: app.get(DataSource), http: () => request(app.getHttpServer()) };
+  const accounts = new FakeProvisioner();
+  const { app: expressApp, db } = await createApp({
+    verifier: new FakeVerifier(),
+    accounts,
+  });
+
+  const app = {
+    close: async () => {
+      await db.destroy();
+    },
+    get: (tokenRef: unknown): unknown => {
+      if (tokenRef === AccountProvisioner) return accounts;
+      throw new Error('Servicio no disponible en el harness de pruebas');
+    },
+  };
+
+  return { app, db, accounts, http: () => request(expressApp) };
+}
+
+/**
+ * Deja el proyecto de la tesis como aprobado por el jurado sin recorrer todo el flujo
+ * de documentos. Útil en los tests de defensas, que no prueban esa etapa.
+ */
+export async function aprobarProyecto(db: DataSource, thesisId: string) {
+  await db.query(
+    `INSERT INTO "thesis_documents" ("id", "thesis_id", "type", "status", "current_version")
+     VALUES ($1, $2, 'proyecto', 'aprobado_jurado', 1)`,
+    [randomUUID(), thesisId],
+  );
 }
 
 /** Vacía las tablas de negocio, los archivos subidos y el contador de códigos de expediente. */

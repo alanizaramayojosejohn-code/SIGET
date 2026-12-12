@@ -1,7 +1,6 @@
 import { vi } from 'vitest';
-import type { INestApplication } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
-import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
+import { aprobarProyecto, bearer, createTestApp, resetDatabase, token } from './helpers.js';
 
 vi.hoisted(() => {
   process.env.BOOTSTRAP_ADMIN_EMAIL = 'admin@sistemas.edu.bo';
@@ -26,7 +25,7 @@ const T = {
 const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
 
 describe('Defensas (e2e)', () => {
-  let app: INestApplication;
+  let app: Awaited<ReturnType<typeof createTestApp>>['app'];
   let db: DataSource;
   let http: Awaited<ReturnType<typeof createTestApp>>['http'];
   const ids: Record<string, string> = {};
@@ -62,13 +61,14 @@ describe('Defensas (e2e)', () => {
           })
           .expect(201)
       ).body.id as string;
-      await http().patch(`/api/theses/${id}`).set(bearer(T.admin)).send({ status: 'en_revision' }).expect(200);
+      await http().patch(`/api/theses/${id}`).set(bearer(T.admin)).send({ estado: 'en_revision' }).expect(200);
       await http()
         .put(`/api/theses/${id}/jury`)
         .set(bearer(T.admin))
         .send({ presidentId: ids[jury[0]], secretaryId: ids[jury[1]], vocalId: ids[jury[2]] })
         .expect(200);
-      await http().patch(`/api/theses/${id}`).set(bearer(T.admin)).send({ status: 'sustentacion' }).expect(200);
+      await aprobarProyecto(db, id);
+      await http().patch(`/api/theses/${id}`).set(bearer(T.admin)).send({ estado: 'sustentacion' }).expect(200);
       return id;
     };
     thesis.diego = await ready('diego', 'carla', ['raul', 'sofia', 'hernan']);
@@ -126,10 +126,10 @@ describe('Defensas (e2e)', () => {
     });
 
     it('exige tesis en «sustentacion» con jurado completo', async () => {
-      await http().patch(`/api/theses/${thesis.diego}`).set(admin()).send({ status: 'jurado' }).expect(200);
+      await http().patch(`/api/theses/${thesis.diego}`).set(admin()).send({ estado: 'jurado' }).expect(200);
       await schedule(thesis.diego).expect(409);
 
-      await http().patch(`/api/theses/${thesis.diego}`).set(admin()).send({ status: 'sustentacion' }).expect(200);
+      await http().patch(`/api/theses/${thesis.diego}`).set(admin()).send({ estado: 'sustentacion' }).expect(200);
       await db.query(`DELETE FROM jury_members WHERE thesis_id = $1 AND role = 'vocal'`, [thesis.diego]);
       await schedule(thesis.diego).expect(409);
     });
@@ -166,6 +166,20 @@ describe('Defensas (e2e)', () => {
     });
 
     const patch = (body: object, who = T.admin) => http().patch(`/api/defenses/${id}`).set(bearer(who)).send(body);
+
+    it('admite como máximo dos reprogramaciones de fecha', async () => {
+      const first = await patch({ startsAt: inHours(96) }).expect(200);
+      expect(first.body.rescheduleCount).toBe(1);
+      const second = await patch({ startsAt: inHours(120) }).expect(200);
+      expect(second.body.rescheduleCount).toBe(2);
+
+      const third = await patch({ startsAt: inHours(144) }).expect(409);
+      expect(third.body.message).toContain('reprogramada 2 veces');
+
+      // Cambiar solo el lugar o la modalidad no consume una reprogramación.
+      const lugar = await patch({ place: 'Otro auditorio' }).expect(200);
+      expect(lugar.body).toMatchObject({ place: 'Otro auditorio', rescheduleCount: 2 });
+    });
 
     it('cambia fecha, lugar, modalidad y nota', async () => {
       const res = await patch({ startsAt: inHours(96), mode: 'virtual', place: 'https://meet.example/sala', note: 'Cambio de sala' }).expect(200);
@@ -277,23 +291,30 @@ describe('Defensas (e2e)', () => {
       await pastDate(jorgeDefense);
       await http().post(`/api/defenses/${jorgeDefense}/hold`).set(admin()).expect(200);
 
-      expect(idsOf(await list(T.admin, '?status=realizada'))).toEqual([jorgeDefense]);
-      expect(idsOf(await list(T.admin, '?status=programada'))).toEqual([diegoDefense]);
-      expect(idsOf(await list(T.admin, `?from=${encodeURIComponent(inHours(10))}`))).toEqual([diegoDefense]);
-      expect(idsOf(await list(T.admin, `?to=${encodeURIComponent(inHours(10))}`))).toEqual([jorgeDefense]);
+      expect(idsOf(await list(T.admin, '?estado=realizada'))).toEqual([jorgeDefense]);
+      expect(idsOf(await list(T.admin, '?estado=programada'))).toEqual([diegoDefense]);
+      expect(idsOf(await list(T.admin, `?desde=${encodeURIComponent(inHours(10))}`))).toEqual([diegoDefense]);
+      expect(idsOf(await list(T.admin, `?hasta=${encodeURIComponent(inHours(10))}`))).toEqual([jorgeDefense]);
 
-      const page = await list(T.admin, '?limit=1&page=2').expect(200);
+      const page = await list(T.admin, '?limite=1&pagina=2').expect(200);
       expect(page.body).toMatchObject({ total: 2, page: 2, limit: 1 });
-      await list(T.admin, '?status=rara').expect(400);
-      await list(T.admin, '?limit=500').expect(400);
-      await list(T.admin, '?from=ayer').expect(400);
+      await list(T.admin, '?estado=rara').expect(400);
+      await list(T.admin, '?limite=500').expect(400);
+      await list(T.admin, '?desde=ayer').expect(400);
     });
 
     it('filtra por tesis sin saltarse el acceso', async () => {
-      expect(idsOf(await list(T.admin, `?thesisId=${thesis.jorge}`).expect(200))).toEqual([jorgeDefense]);
-      expect(idsOf(await list(T.carla, `?thesisId=${thesis.diego}`).expect(200))).toEqual([diegoDefense]);
-      expect((await list(T.carla, `?thesisId=${thesis.jorge}`).expect(200)).body.total).toBe(0);
-      await list(T.admin, '?thesisId=xyz').expect(400);
+      expect(idsOf(await list(T.admin, `?tesisId=${thesis.jorge}`).expect(200))).toEqual([jorgeDefense]);
+      expect(idsOf(await list(T.carla, `?tesisId=${thesis.diego}`).expect(200))).toEqual([diegoDefense]);
+      expect((await list(T.carla, `?tesisId=${thesis.jorge}`).expect(200)).body.total).toBe(0);
+      await list(T.admin, '?tesisId=xyz').expect(400);
+    });
+
+    it('filtra por miembro del jurado sin saltarse el acceso', async () => {
+      expect(idsOf(await list(T.admin, `?juryMember=${ids.raul}`).expect(200))).toEqual([diegoDefense]);
+      expect(idsOf(await list(T.admin, `?juryMember=${ids.cesar}`).expect(200))).toEqual([jorgeDefense]);
+      expect((await list(T.carla, `?juryMember=${ids.cesar}`).expect(200)).body.total).toBe(0);
+      await list(T.admin, '?juryMember=xyz').expect(400);
     });
   });
 

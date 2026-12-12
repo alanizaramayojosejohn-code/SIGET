@@ -81,6 +81,11 @@ export class ListarDefensasDto {
   @IsUUID()
   tesisId?: string;
 
+  /** Filtra las defensas en las que participa un miembro del jurado concreto. */
+  @IsOptional()
+  @IsUUID()
+  juryMember?: string;
+
   @IsOptional()
   @IsIn(ESTADOS_DEFENSA)
   estado?: EstadoDefensa;
@@ -104,4 +109,9 @@ export class NotaDefensaDto {
   @Min(0)
   @Max(20)
   score: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  observations?: string;
 }

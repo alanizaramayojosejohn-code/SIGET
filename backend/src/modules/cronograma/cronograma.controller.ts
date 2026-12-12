@@ -4,7 +4,7 @@ import { authorize } from '../../core/auth/authorize.js';
 import { protectedRouter } from '../../core/http/protected-router.js';
 import { uuidParam } from '../../core/http/uuid-param.js';
 import { validateBody, validateQuery } from '../../core/http/validate.js';
-import type { User } from '../../users/user.entity.js';
+import type { User } from '../usuarios/usuario.entity.js';
 import { ActualizarEventoDto, ConsultaCronograma, CrearEventoDto } from './dto/evento.dto.js';
 import type { CronogramaService } from './cronograma.service.js';
 

@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
-import { listarCargaDocente, listarUsuarios } from '@/services/usuarios.service'
-import { crearTesis, listarTesis } from '@/services/tesis.service'
-import { cargarLineas, cargarPeriodos, type LineaApi, type PeriodoApi } from '@/lib/catalogos'
+import { useRegistrarPropuesta } from '@/composables/useRegistrarPropuesta'
+import type { LineaApi, PeriodoApi } from '@/models/catalogo.model'
 import { modalidadLabel, type AsesorCargaApi, type ModalidadApi } from '@/lib/tesis-api'
 import { UiAlert, UiButton, UiInput, UiModal, UiSelect, useToast, type SelectOption } from '@/ui'
 import type { UsuarioApi } from '@/models/vistas.model'
@@ -31,6 +30,7 @@ const periodos = ref<PeriodoApi[]>([])
 const estudiantes = ref<UsuarioApi[]>([])
 const asesores = ref<AsesorCargaApi[]>([])
 const cargando = ref(false)
+const { cargarLineas, cargarPeriodos, cargarCandidatos, crearTesis } = useRegistrarPropuesta()
 const errorCarga = ref('')
 const guardando = ref(false)
 const intentado = ref(false)
@@ -49,11 +49,7 @@ async function cargar() {
     .catch(() => undefined)
   cargando.value = true
   try {
-    const [usuarios, tesis, carga] = await Promise.all([
-      listarUsuarios({ rol: 'universitario' }),
-      listarTesis(),
-      listarCargaDocente(),
-    ])
+    const { usuarios, tesis, carga } = await cargarCandidatos()
     const conTesis = new Set(tesis.map((t) => t.estudiante.id))
     estudiantes.value = usuarios.filter((u) => u.active !== false && !conTesis.has(u.id))
     asesores.value = carga.datos

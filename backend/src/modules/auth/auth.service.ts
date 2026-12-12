@@ -1,6 +1,6 @@
 import type { AccountProvisioner } from '../../core/auth/account-provisioner.js';
 import { BadRequestError } from '../../core/http/errors.js';
-import type { User } from '../../users/user.entity.js';
+import type { User } from '../usuarios/usuario.entity.js';
 import type { UsuariosService } from '../usuarios/usuarios.service.js';
 
 export class AuthService {

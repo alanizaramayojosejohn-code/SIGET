@@ -21,7 +21,7 @@ import {
   type EstadoTesis,
   type ModalidadTesis,
   type RolTutor,
-} from '../../../theses/thesis.constants.js';
+} from '../constantes.js';
 
 const toBoolean = ({ value }: { value: unknown }) =>
   value === 'true' ? true : value === 'false' ? false : value;
@@ -31,38 +31,38 @@ export class AsignacionTutorDto {
   tutorId: string;
 
   @IsIn(ROLES_TUTOR)
-  rol: RolTutor;
+  role: RolTutor;
 }
 
 export class FijarRolTutorDto {
   @IsIn(ROLES_TUTOR)
-  rol: RolTutor;
+  role: RolTutor;
 }
 
 export class CrearTesisDto {
   @IsUUID()
-  estudianteId: string;
+  studentId: string;
 
   @IsString()
   @Length(5, 500)
-  titulo: string;
+  title: string;
 
   @IsString()
   @Length(2, 120)
-  linea: string;
+  line: string;
 
   @IsIn(MODALIDADES_TESIS)
-  modalidad: ModalidadTesis;
+  modality: ModalidadTesis;
 
   @Matches(/^\d{4}-(I|II)$/, { message: 'periodo debe tener el formato AAAA-I o AAAA-II' })
-  periodo: string;
+  period: string;
 
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(5)
   @ValidateNested({ each: true })
   @Type(() => AsignacionTutorDto)
-  tutores?: AsignacionTutorDto[];
+  tutors?: AsignacionTutorDto[];
 }
 
 export class ActualizarTesisDto {
@@ -121,10 +121,10 @@ export class ConsultaTesis {
 
 export class DesignarJuradoDto {
   @IsUUID()
-  presidenteId: string;
+  presidentId: string;
 
   @IsUUID()
-  secretarioId: string;
+  secretaryId: string;
 
   @IsUUID()
   vocalId: string;

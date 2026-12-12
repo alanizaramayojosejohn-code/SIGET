@@ -242,7 +242,20 @@ export const useJuradoStore = defineStore('jurado', () => {
     s.acta.yo = valor === null ? null : Math.min(20, Math.max(0, valor))
     const nota = s.acta.yo
     if (nota !== null) {
-      guardarLuego(`acta:${id}`, () => guardarNotaActa(id, aMedios(nota)))
+      guardarLuego(`acta:${id}`, () =>
+        guardarNotaActa(id, aMedios(nota), s.acta.observacion),
+      )
+    }
+  }
+
+  /** Observaciones del jurado sobre la defensa; se guardan junto con la nota. */
+  function ponerObservacionActa(id: string, texto: string) {
+    const s = sustentaciones.value.find((x) => x.id === id)
+    if (!s || s.cerrada) return
+    s.acta.observacion = texto.slice(0, 500)
+    const nota = s.acta.yo
+    if (nota !== null) {
+      guardarLuego(`acta:${id}`, () => guardarNotaActa(id, aMedios(nota), s.acta.observacion))
     }
   }
 
@@ -250,7 +263,7 @@ export const useJuradoStore = defineStore('jurado', () => {
     const s = sustentaciones.value.find((x) => x.id === id)
     if (!s || s.cerrada || notaActa(s) === null) return
     cancelarPendientes(`acta:${id}`)
-    await guardarNotaActa(id, aMedios(s.acta.yo as number))
+    await guardarNotaActa(id, aMedios(s.acta.yo as number), s.acta.observacion)
     const data = await cerrarActaApi(id)
     Object.assign(s, aSustentacion(data, yoId.value))
   }
@@ -296,6 +309,7 @@ export const useJuradoStore = defineStore('jurado', () => {
     dictaminar,
     notaActa,
     ponerNotaActa,
+    ponerObservacionActa,
     cerrarActa,
     actas,
   }

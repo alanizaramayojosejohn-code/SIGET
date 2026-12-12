@@ -1,9 +1,9 @@
-import type { Observation as Observacion } from '../../reviews/observation.entity.js';
-import type { Review as Revision } from '../../reviews/review.entity.js';
-import type { Assignment } from '../../assignments/assignment.entity.js';
-import type { Envio } from '../../assignments/envio.entity.js';
-import type { AssignmentMaterial } from '../../assignments/assignment-material.entity.js';
-import type { Task } from '../../assignments/task.entity.js';
+import type { Observation as Observacion } from '../revisiones/observacion.entity.js';
+import type { Review as Revision } from '../revisiones/revision.entity.js';
+import type { Assignment } from './asignacion.entity.js';
+import type { Submission as Envio } from './entrega.entity.js';
+import type { AssignmentMaterial } from './material-asignacion.entity.js';
+import type { Task } from './tarea.entity.js';
 
 export const vistaEnvio = (envio: Envio) => ({
   id: envio.id,

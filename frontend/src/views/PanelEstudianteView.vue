@@ -76,6 +76,16 @@ const timeFmt = (iso: string) =>
         <UiBadge v-if="tesis?.periodo" tone="primary" icon="calendar">Periodo {{ tesis.periodo }}</UiBadge>
         <UiStatusBadge v-if="tesis" :status="tesis.estado" with-icon />
       </template>
+      <template #actions>
+        <UiButton
+          v-if="tesis"
+          variant="secondary"
+          icon="file-text"
+          :to="{ name: 'documentos-etapa', params: { id: tesis.id } }"
+        >
+          Documentos de etapa
+        </UiButton>
+      </template>
     </UiPageHeader>
 
     <UiAlert

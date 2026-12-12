@@ -17,6 +17,7 @@ import {
   obtenerMiTesis,
   subirInforme as subirInformeApi,
 } from '@/services/tesis.service'
+import { listarMisAsesores } from '@/services/usuarios.service'
 import type { BadgeTone, IconName } from '@/ui'
 import type {
   Evento,
@@ -55,6 +56,8 @@ export const eventoTipoMeta: Record<EventoTipo, { label: string; tone: BadgeTone
 
 export const useEstudianteStore = defineStore('estudiante', () => {
   const tutores = ref<Tutor[]>([])
+  /** Tutores asignados antes de registrar la tesis (aún no hay tesis a la que pertenecer). */
+  const tutoresReservados = ref<Tutor[]>([])
   const tareas = ref<Tarea[]>([])
   const observaciones = ref<Observacion[]>([])
   const eventos = ref<Evento[]>([])
@@ -115,6 +118,7 @@ export const useEstudianteStore = defineStore('estudiante', () => {
    */
   function armarTutores(origen: TareaApi[]) {
     const vistos = new Map<string, Tutor>()
+    for (const t of tutoresReservados.value) vistos.set(t.id, t)
     for (const t of tesis.value?.tutores ?? []) {
       vistos.set(t.id, { id: t.id, nombre: t.nombre, cargo: cargoTutor[t.rol] ?? 'Tutor', area: t.area ?? '', email: t.correo })
     }
@@ -196,13 +200,27 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     try {
       const data = await obtenerMiTesis()
       tesis.value = data
+      tutoresReservados.value = []
       armarTutores(tareasApi)
       informes.value = await listarInformes(data.id)
     } catch (error) {
       tesis.value = null
       informes.value = []
       // 404: el estudiante aún no tiene tesis registrada; no es un error de carga.
-      if (errorStatus(error) !== 404) {
+      if (errorStatus(error) === 404) {
+        try {
+          tutoresReservados.value = (await listarMisAsesores()).map((t) => ({
+            id: t.id,
+            nombre: t.nombre,
+            cargo: cargoTutor[t.rol] ?? 'Tutor',
+            area: t.area ?? '',
+            email: t.correo,
+          }))
+        } catch {
+          tutoresReservados.value = []
+        }
+        armarTutores(tareasApi)
+      } else {
         errorTesis.value = 'No pudimos cargar tu tesis. Inténtalo de nuevo.'
       }
     } finally {
@@ -225,6 +243,7 @@ export const useEstudianteStore = defineStore('estudiante', () => {
   /** Vacía lo cargado (al cerrar sesión, para que no lo vea la siguiente persona). */
   function reiniciar() {
     tutores.value = []
+    tutoresReservados.value = []
     tareas.value = []
     observaciones.value = []
     eventos.value = []

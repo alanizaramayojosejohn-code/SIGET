@@ -1,5 +1,4 @@
 import { vi } from 'vitest';
-import type { INestApplication } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
 
@@ -20,7 +19,7 @@ const pdf = (extra = 'contenido') => Buffer.from(`%PDF-1.4\n${extra}\n%%EOF`);
 const days = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
 
 describe('Revisión y observaciones (e2e)', () => {
-  let app: INestApplication;
+  let app: Awaited<ReturnType<typeof createTestApp>>['app'];
   let db: DataSource;
   let http: Awaited<ReturnType<typeof createTestApp>>['http'];
   const ids: Record<string, string> = {};

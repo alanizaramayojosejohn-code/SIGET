@@ -22,3 +22,9 @@ export interface AuthUser {
   lastAccessAt?: string | null
   createdAt?: string
 }
+
+/** Parámetros de listado de usuarios (`GET /users`). */
+export type ListarUsuariosParams = {
+  /** Roles por los que se filtran; el backend admite varios. */
+  rol?: UserRole[]
+}

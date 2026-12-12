@@ -1,12 +1,12 @@
 import { Brackets, Repository } from 'typeorm';
-import { Assignment } from '../../assignments/assignment.entity.js';
-import { Task } from '../../assignments/task.entity.js';
+import { Assignment } from '../asignaciones/asignacion.entity.js';
+import { Task } from '../asignaciones/tarea.entity.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../core/http/errors.js';
-import { Defense } from '../../defenses/defense.entity.js';
-import { CalendarEvent } from '../../schedule/event.entity.js';
-import { TesisTutor } from '../../theses/thesis-tutor.entity.js';
-import { Tesis } from '../../theses/thesis.entity.js';
-import type { User } from '../../users/user.entity.js';
+import { Defense } from '../defensas/defensa.entity.js';
+import { CalendarEvent } from './evento.entity.js';
+import { TesisTutor } from '../tesis/tesis-tutor.entity.js';
+import { Tesis } from '../tesis/tesis.entity.js';
+import type { User } from '../usuarios/usuario.entity.js';
 import type { ActualizarEventoDto, ConsultaCronograma, CrearEventoDto } from './dto/evento.dto.js';
 
 const DIA = 86_400_000;

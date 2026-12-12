@@ -1,7 +1,6 @@
 import { vi } from 'vitest';
-import type { INestApplication } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
-import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
+import { aprobarProyecto, bearer, createTestApp, resetDatabase, token } from './helpers.js';
 
 vi.hoisted(() => {
   process.env.BOOTSTRAP_ADMIN_EMAIL = 'admin@sistemas.edu.bo';
@@ -25,7 +24,7 @@ const pdf = () => Buffer.from('%PDF-1.4\ninforme\n%%EOF');
 const GOOD = { c1: 16, c2: 15, c3: 16, c4: 15, c5: 14 };
 
 describe('Actas de defensa (e2e)', () => {
-  let app: INestApplication;
+  let app: Awaited<ReturnType<typeof createTestApp>>['app'];
   let db: DataSource;
   let http: Awaited<ReturnType<typeof createTestApp>>['http'];
   const ids: Record<string, string> = {};
@@ -68,7 +67,7 @@ describe('Actas de defensa (e2e)', () => {
 
   const admin = () => bearer(T.admin);
   const patchThesis = (status: string) =>
-    http().patch(`/api/theses/${thesisId}`).set(admin()).send({ status }).expect(200);
+    http().patch(`/api/theses/${thesisId}`).set(admin()).send({ estado: status }).expect(200);
 
   /** Deja la tesis en `sustentacion` con jurado y una defensa programada. */
   async function scheduled() {
@@ -78,6 +77,7 @@ describe('Actas de defensa (e2e)', () => {
       .set(admin())
       .send({ presidentId: ids.raul, secretaryId: ids.sofia, vocalId: ids.hernan })
       .expect(200);
+    await aprobarProyecto(db, thesisId);
     await patchThesis('sustentacion');
     return (
       await http()
@@ -96,11 +96,14 @@ describe('Actas de defensa (e2e)', () => {
     return id;
   }
 
-  const score = (id: string, who: string, value: unknown) =>
-    http().put(`/api/defenses/${id}/score`).set(bearer(who)).send({ score: value });
+  const score = (id: string, who: string, value: unknown, observations?: string) =>
+    http()
+      .put(`/api/defenses/${id}/score`)
+      .set(bearer(who))
+      .send(observations === undefined ? { score: value } : { score: value, observations });
   const close = (id: string, who = T.raul) => http().post(`/api/defenses/${id}/close`).set(bearer(who));
   const view = async (id: string, who: string) => (await http().get(`/api/defenses/${id}`).set(bearer(who)).expect(200)).body;
-  const thesisStatus = async () => (await http().get(`/api/theses/${thesisId}`).set(admin())).body.status as string;
+  const thesisStatus = async () => (await http().get(`/api/theses/${thesisId}`).set(admin())).body.estado as string;
   const everyoneScores = async (id: string, values: [number, number, number]) => {
     for (const [i, who] of JURY.entries()) await score(id, who, values[i]).expect(200);
   };
@@ -128,6 +131,25 @@ describe('Actas de defensa (e2e)', () => {
         ['vocal', 16],
       ]);
       expect(await db.query('SELECT count(*)::int AS n FROM "defense_scores"')).toEqual([{ n: 3 }]);
+    });
+
+    it('guarda, corrige y conserva las observaciones de cada miembro', async () => {
+      const id = await held();
+      const first = await score(id, T.raul, 16, '  Buena exposición  ').expect(200);
+      expect(first.body.acta.myObservations).toBe('Buena exposición');
+
+      const comoAdmin = await view(id, T.admin);
+      const notaRaul = comoAdmin.acta.scores.find((s: { jurorId: string }) => s.jurorId === ids.raul);
+      expect(notaRaul).toMatchObject({ score: 16, observations: 'Buena exposición' });
+
+      await score(id, T.raul, 17, 'Con corrección').expect(200);
+      expect((await view(id, T.raul)).acta.myObservations).toBe('Con corrección');
+
+      // Corregir solo la nota no borra la observación ya guardada.
+      await score(id, T.raul, 18).expect(200);
+      expect((await view(id, T.raul)).acta.myObservations).toBe('Con corrección');
+
+      await score(id, T.raul, 15, 'x'.repeat(501)).expect(400);
     });
 
     it('valida la nota', async () => {
@@ -165,15 +187,15 @@ describe('Actas de defensa (e2e)', () => {
 
     it('la lista filtra las actas abiertas y cerradas', async () => {
       const id = await held();
-      const open = await http().get('/api/defenses?status=realizada&closed=false').set(bearer(T.raul)).expect(200);
+      const open = await http().get('/api/defenses?estado=realizada&cerrada=false').set(bearer(T.raul)).expect(200);
       expect(open.body.data.map((d: { id: string }) => d.id)).toEqual([id]);
-      expect((await http().get('/api/defenses?closed=true').set(admin()).expect(200)).body.total).toBe(0);
+      expect((await http().get('/api/defenses?cerrada=true').set(admin()).expect(200)).body.total).toBe(0);
 
       await everyoneScores(id, [16, 15, 17]);
       await close(id).expect(200);
-      expect((await http().get('/api/defenses?closed=true').set(admin())).body.total).toBe(1);
-      expect((await http().get('/api/defenses?closed=false').set(admin())).body.total).toBe(0);
-      await http().get('/api/defenses?closed=quizas').set(admin()).expect(400);
+      expect((await http().get('/api/defenses?cerrada=true').set(admin())).body.total).toBe(1);
+      expect((await http().get('/api/defenses?cerrada=false').set(admin())).body.total).toBe(0);
+      await http().get('/api/defenses?cerrada=quizas').set(admin()).expect(400);
     });
   });
 
@@ -274,7 +296,7 @@ describe('Actas de defensa (e2e)', () => {
       // Desarrollo y entrega del informe final
       await patchThesis('en_desarrollo');
       await http().post(`/api/theses/${thesisId}/report`).set(bearer(T.diego)).attach('file', pdf(), 'informe.pdf').expect(201);
-      await http().patch(`/api/theses/${thesisId}`).set(bearer(T.carla)).send({ status: 'en_revision' }).expect(200);
+      await http().patch(`/api/theses/${thesisId}`).set(bearer(T.carla)).send({ estado: 'en_revision' }).expect(200);
 
       // Coordinación designa el jurado y cada miembro evalúa
       await http()
@@ -287,6 +309,9 @@ describe('Actas de defensa (e2e)', () => {
         await http().post(`/api/theses/${thesisId}/evaluation/verdict`).set(bearer(who)).send({ verdict: 'aprobado' }).expect(200);
       }
       expect(await thesisStatus()).toBe('sustentacion');
+
+      // El proyecto quedó aprobado por el jurado antes de programar.
+      await aprobarProyecto(db, thesisId);
 
       // Programar, realizar, calificar y cerrar el acta
       const defenseId = (

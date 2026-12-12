@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
-import { AUDIT_ACTIONS, type AuditAction } from '../../../audit/audit-log.entity.js';
+import { AUDIT_ACTIONS, type AuditAction } from '../registro-auditoria.entity.js';
 
 export class ConsultaAuditoria {
   @IsOptional()

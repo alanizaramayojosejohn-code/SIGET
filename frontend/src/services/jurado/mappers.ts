@@ -31,6 +31,7 @@ export function aSustentacion(d: SustentacionApi, yoId: string): Sustentacion {
     acta: {
       yo: d.acta.myScore ?? null,
       otros: Object.fromEntries(otros.map((x) => [x.name, x.score as number])),
+      observacion: d.acta.myObservations ?? '',
     },
     cerrada: d.acta.closed,
     presidente: d.jury.some((j) => j.id === yoId && j.role === 'presidente'),

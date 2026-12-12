@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { AuthenticateDeps } from '../../core/auth/authenticate.js';
 import { protectedRouter } from '../../core/http/protected-router.js';
 import { validateBody } from '../../core/http/validate.js';
-import type { User } from '../../users/user.entity.js';
+import type { User } from '../usuarios/usuario.entity.js';
 import { AuthService } from './auth.service.js';
 import { CambiarPasswordDto } from './dto/cambiar-password.dto.js';
 

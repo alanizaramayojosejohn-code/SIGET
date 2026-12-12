@@ -1,6 +1,6 @@
 import { Transform } from 'class-transformer';
 import { IsEmail, IsIn, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
-import { USER_ROLES as ROLES_USUARIO, type UserRole as RolUsuario } from '../../../users/user-role.js';
+import { USER_ROLES as ROLES_USUARIO, type UserRole as RolUsuario } from '../rol-usuario.js';
 
 /** Pre-registro de un usuario: la cuenta de Firebase se enlaza sola en su primer ingreso. */
 export class CrearUsuarioDto {

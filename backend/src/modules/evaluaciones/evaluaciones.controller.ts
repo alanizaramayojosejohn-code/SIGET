@@ -4,8 +4,8 @@ import { authorize } from '../../core/auth/authorize.js';
 import { protectedRouter } from '../../core/http/protected-router.js';
 import { uuidParam } from '../../core/http/uuid-param.js';
 import { validateBody } from '../../core/http/validate.js';
-import { MAX_SCORE, PASSING_SCORE, RUBRIC } from '../../evaluations/rubric.js';
-import type { User } from '../../users/user.entity.js';
+import { MAX_SCORE, PASSING_SCORE, RUBRIC } from './rubric.js';
+import type { User } from '../usuarios/usuario.entity.js';
 import { AgregarObservacionDto, DictamenDto, PuntuarDto } from './dto/evaluacion.dto.js';
 import type { EvaluacionesService } from './evaluaciones.service.js';
 

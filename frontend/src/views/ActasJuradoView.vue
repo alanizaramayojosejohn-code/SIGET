@@ -9,6 +9,7 @@ import {
   UiEmptyState,
   UiInput,
   UiPageHeader,
+  UiTextarea,
   formatDate,
   useToast,
 } from '@/ui'
@@ -19,6 +20,10 @@ const toast = useToast()
 function onNota(s: Sustentacion, raw: string | number | null) {
   const texto = String(raw ?? '').trim()
   store.ponerNotaActa(s.id, texto === '' || Number.isNaN(Number(texto)) ? null : Number(texto))
+}
+
+function onObservacion(s: Sustentacion, raw: string | number | null) {
+  store.ponerObservacionActa(s.id, String(raw ?? ''))
 }
 
 async function cerrar(s: Sustentacion) {
@@ -61,21 +66,31 @@ function resultado(nota: number) {
           </div>
 
           <ul class="mt-4 flex flex-col gap-2">
-            <li class="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary-soft/40 p-2.5">
-              <span class="flex min-w-0 items-center gap-2.5">
-                <UiAvatar :name="store.yoNombre" size="xs" />
-                <span class="truncate text-[12.5px] font-medium text-text">Tu nota</span>
-              </span>
-              <UiInput
-                :model-value="s.acta.yo ?? ''"
-                type="number"
-                :min="0"
-                :max="20"
-                :step="0.5"
-                placeholder="0–20"
+            <li class="flex flex-col gap-2 rounded-xl border border-primary/30 bg-primary-soft/40 p-2.5">
+              <div class="flex items-center justify-between gap-3">
+                <span class="flex min-w-0 items-center gap-2.5">
+                  <UiAvatar :name="store.yoNombre" size="xs" />
+                  <span class="truncate text-[12.5px] font-medium text-text">Tu nota</span>
+                </span>
+                <UiInput
+                  :model-value="s.acta.yo ?? ''"
+                  type="number"
+                  :min="0"
+                  :max="20"
+                  :step="0.5"
+                  placeholder="0–20"
+                  :disabled="s.cerrada"
+                  class="w-24 shrink-0"
+                  @update:model-value="onNota(s, $event)"
+                />
+              </div>
+              <UiTextarea
+                :model-value="s.acta.observacion"
+                :rows="2"
+                :maxlength="500"
+                placeholder="Observaciones de la defensa (opcional)"
                 :disabled="s.cerrada"
-                class="w-24 shrink-0"
-                @update:model-value="onNota(s, $event)"
+                @update:model-value="onObservacion(s, $event)"
               />
             </li>
             <li

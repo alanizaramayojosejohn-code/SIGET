@@ -6,7 +6,7 @@ import { protectedRouter } from '../../core/http/protected-router.js';
 import { uuidParam } from '../../core/http/uuid-param.js';
 import { validateBody } from '../../core/http/validate.js';
 import { uploadSingle } from '../../core/uploads/multer.js';
-import type { User } from '../../users/user.entity.js';
+import type { User } from '../usuarios/usuario.entity.js';
 import { SubirInformeDto } from './dto/subir-informe.dto.js';
 import type { ArchivoDescarga, ReportesService } from './reportes.service.js';
 

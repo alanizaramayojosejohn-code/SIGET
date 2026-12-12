@@ -17,6 +17,10 @@ import { AddUserLastAccess1730000011000 } from './1730000011000-add-user-last-ac
 import { CreateAuditLog1730000013000 } from './1730000013000-create-audit-log.js';
 import { CreateCatalogs1730000015000 } from './1730000015000-create-catalogs.js';
 import { CreateNotifications1730000016000 } from './1730000016000-create-notifications.js';
+import { CreateStudentAdvisors1730000017000 } from './1730000017000-create-student-advisors.js';
+import { AddDefenseScoreObservations1730000018000 } from './1730000018000-add-defense-score-observations.js';
+import { AddDefenseReschedules1730000019000 } from './1730000019000-add-defense-reschedules.js';
+import { CreateThesisDocuments1730000020000 } from './1730000020000-create-thesis-documents.js';
 
 /** Migraciones en orden cronológico. Se registran aquí de forma explícita (sin globs). */
 export const migrations: (new () => MigrationInterface)[] = [
@@ -37,4 +41,8 @@ export const migrations: (new () => MigrationInterface)[] = [
   UserMustChangePassword1730000014000,
   CreateCatalogs1730000015000,
   CreateNotifications1730000016000,
+  CreateStudentAdvisors1730000017000,
+  AddDefenseScoreObservations1730000018000,
+  AddDefenseReschedules1730000019000,
+  CreateThesisDocuments1730000020000,
 ];

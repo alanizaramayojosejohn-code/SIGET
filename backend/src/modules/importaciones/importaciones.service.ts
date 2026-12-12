@@ -3,10 +3,10 @@ import type { AppConfig } from '../../config/env.js';
 import { AccountExistsError, type AccountProvisioner } from '../../core/auth/account-provisioner.js';
 import { AppError, BadRequestError } from '../../core/http/errors.js';
 import { logger } from '../../core/logger.js';
-import { studentEmailLocal } from '../../imports/student-email.js';
-import { MODALIDADES_TESIS, type ModalidadTesis } from '../../theses/thesis.constants.js';
-import type { TesisTutor } from '../../theses/thesis-tutor.entity.js';
-import type { User } from '../../users/user.entity.js';
+import { studentEmailLocal } from './student-email.js';
+import { MODALIDADES_TESIS, type ModalidadTesis } from '../tesis/constantes.js';
+import type { TesisTutor } from '../tesis/tesis-tutor.entity.js';
+import type { User } from '../usuarios/usuario.entity.js';
 import type { FilaImportacionDto, ImportarEstudiantesDto } from './dto/importar-estudiantes.dto.js';
 import type { TesisService } from '../tesis/tesis.service.js';
 
@@ -254,12 +254,12 @@ export class ImportacionesService {
 
     try {
       await this.tesis.crear({
-        estudianteId: usuario.id,
-        titulo: resultado.thesisTitle,
-        linea: compactar(fila.linea),
-        modalidad: MODALIDAD_POR_CLAVE[clave(compactar(fila.modalidad))] ?? 'tesis',
-        periodo: dto.period,
-        tutores: resultado.advisor ? [{ tutorId: resultado.advisor.id, rol: 'asesor' }] : [],
+        studentId: usuario.id,
+        title: resultado.thesisTitle,
+        line: compactar(fila.linea),
+        modality: MODALIDAD_POR_CLAVE[clave(compactar(fila.modalidad))] ?? 'tesis',
+        period: dto.period,
+        tutors: resultado.advisor ? [{ tutorId: resultado.advisor.id, role: 'asesor' }] : [],
       });
       resultado.status = 'created';
     } catch (error) {

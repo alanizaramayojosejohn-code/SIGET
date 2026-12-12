@@ -109,9 +109,18 @@ async function descargar(t: TesisAsignada) {
           </div>
 
           <template #footer>
-            <UiButton :to="`/evaluaciones/${t.id}`" :icon="store.estadoEval(t.id) === 'dictaminada' ? 'eye' : 'pencil'" block>
-              {{ store.estadoEval(t.id) === 'dictaminada' ? 'Ver evaluación' : 'Evaluar' }}
-            </UiButton>
+            <div class="flex flex-wrap gap-2">
+              <UiButton :to="`/evaluaciones/${t.id}`" :icon="store.estadoEval(t.id) === 'dictaminada' ? 'eye' : 'pencil'">
+                {{ store.estadoEval(t.id) === 'dictaminada' ? 'Ver evaluación' : 'Evaluar' }}
+              </UiButton>
+              <UiButton
+                variant="secondary"
+                icon="file-text"
+                :to="{ name: 'documentos-etapa', params: { id: t.id } }"
+              >
+                Documentos
+              </UiButton>
+            </div>
           </template>
 
           <div v-if="store.evaluaciones[t.id].dictamen" class="mt-3">

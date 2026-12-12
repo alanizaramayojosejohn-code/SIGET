@@ -1,16 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
-import type { LineaApi, PeriodoApi } from '@/lib/catalogos'
-import {
-  actualizarLinea,
-  actualizarPeriodo,
-  crearLinea,
-  crearPeriodo,
-  eliminarLinea,
-  listarLineas,
-  listarPeriodos,
-} from '@/services/catalogos.service'
+import { useCatalogos } from '@/composables/useCatalogos'
+import type { LineaApi, PeriodoApi } from '@/models/catalogo.model'
 import {
   UiAlert,
   UiBadge,
@@ -31,26 +23,18 @@ import {
 
 const toast = useToast()
 
-const lineas = ref<LineaApi[]>([])
-const periodos = ref<PeriodoApi[]>([])
-const cargando = ref(true)
-const errorCarga = ref('')
-
-async function cargar() {
-  cargando.value = true
-  errorCarga.value = ''
-  try {
-    const [l, p] = await Promise.all([listarLineas(), listarPeriodos()])
-    lineas.value = l
-    periodos.value = p
-  } catch (error) {
-    errorCarga.value = apiErrorMessage(error, 'No pudimos cargar los catálogos.')
-  } finally {
-    cargando.value = false
-  }
-}
-
-onMounted(cargar)
+const {
+  lineas,
+  periodos,
+  cargando,
+  errorCarga,
+  cargar,
+  crearLinea,
+  actualizarLinea,
+  eliminarLinea,
+  crearPeriodo,
+  actualizarPeriodo,
+} = useCatalogos()
 
 // ── Líneas ───────────────────────────────────────────────────
 

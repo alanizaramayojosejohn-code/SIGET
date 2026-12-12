@@ -181,6 +181,7 @@ export interface DefensaGestionApi {
   place: string
   note: string
   status: 'programada' | 'realizada'
+  rescheduleCount: number
   heldAt: string | null
   thesis: { id: string; code: string; title: string; status: string }
   student: { id: string; name: string }
@@ -191,7 +192,7 @@ export interface DefensaGestionApi {
     finalScore: number | null
     result: 'aprobado' | 'desaprobado' | null
     complete?: boolean
-    scores?: { jurorId: string; name: string; role: string; score: number | null }[]
+    scores?: { jurorId: string; name: string; role: string; score: number | null; observations?: string }[]
   }
 }
 
@@ -221,6 +222,7 @@ export interface SustentacionTesisApi {
   place: string
   note: string
   status: 'programada' | 'realizada'
+  rescheduleCount: number
   jury: { id: string; name: string; role: string }[]
   acta: {
     closed: boolean

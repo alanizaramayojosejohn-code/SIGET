@@ -1,5 +1,5 @@
 import { IsIn, IsObject, IsString, Length } from 'class-validator';
-import { VERDICTS, type Scores, type Verdict } from '../../../evaluations/rubric.js';
+import { VERDICTS, type Scores, type Verdict } from '../rubric.js';
 
 export class PuntuarDto {
   /** Nota de 0 a 20 (en pasos de 0,5) por id de criterio. Solo cambia los criterios que envíes. */

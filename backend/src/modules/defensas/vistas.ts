@@ -1,6 +1,6 @@
-import { ROLES_JURADO } from '../../theses/thesis.constants.js';
-import type { User } from '../../users/user.entity.js';
-import type { Defense } from '../../defenses/defense.entity.js';
+import { ROLES_JURADO } from '../tesis/constantes.js';
+import type { User } from '../usuarios/usuario.entity.js';
+import type { Defense } from './defensa.entity.js';
 
 /**
  * Vista de una defensa. Necesita la tesis con estudiante, tutores y jurado, y las notas del acta.
@@ -8,7 +8,7 @@ import type { Defense } from '../../defenses/defense.entity.js';
  * los tutores, solo con el acta cerrada; el estudiante nunca ve notas individuales. La nota final y el
  * resultado los ve cualquiera con acceso, una vez cerrada.
  */
-export function vistaDefensa(defensa: Defensa, usuario: User) {
+export function vistaDefensa(defensa: Defense, usuario: User) {
   const esAdmin = usuario.role === 'administrador';
   const esJurado = defensa.thesis.jurado.some((vinculo) => vinculo.juradoId === usuario.id);
   const esTutor = defensa.thesis.tutores.some((vinculo) => vinculo.tutorId === usuario.id);
@@ -18,6 +18,7 @@ export function vistaDefensa(defensa: Defensa, usuario: User) {
     .sort((a, b) => ROLES_JURADO.indexOf(a.rol) - ROLES_JURADO.indexOf(b.rol))
     .map((vinculo) => ({ id: vinculo.jurado.id, name: vinculo.jurado.name, role: vinculo.rol }));
   const notaDe = new Map(defensa.scores.map((nota) => [nota.jurorId, nota.score]));
+  const observacionDe = new Map(defensa.scores.map((nota) => [nota.jurorId, nota.observations]));
 
   return {
     id: defensa.id,
@@ -26,6 +27,7 @@ export function vistaDefensa(defensa: Defensa, usuario: User) {
     place: defensa.place,
     note: defensa.note,
     status: defensa.status,
+    rescheduleCount: defensa.rescheduleCount,
     heldAt: defensa.heldAt,
     thesis: {
       id: defensa.thesis.id,
@@ -48,10 +50,16 @@ export function vistaDefensa(defensa: Defensa, usuario: User) {
               name: miembro.name,
               role: miembro.role,
               score: notaDe.get(miembro.id) ?? null,
+              observations: observacionDe.get(miembro.id) ?? '',
             })),
           }
         : {}),
-      ...(esJurado ? { myScore: notaDe.get(usuario.id) ?? null } : {}),
+      ...(esJurado
+        ? {
+            myScore: notaDe.get(usuario.id) ?? null,
+            myObservations: observacionDe.get(usuario.id) ?? '',
+          }
+        : {}),
     },
   };
 }

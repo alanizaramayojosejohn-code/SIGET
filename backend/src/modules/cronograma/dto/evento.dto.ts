@@ -1,5 +1,5 @@
 import { IsIn, IsISO8601, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
-import { EVENT_KINDS, type EventKind } from '../../../schedule/event.constants.js';
+import { EVENT_KINDS, type EventKind } from '../constantes.js';
 
 export class CrearEventoDto {
   /** reunion: con un estudiante · hito: fecha global del periodo (coordinación). */

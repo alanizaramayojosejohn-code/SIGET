@@ -15,3 +15,8 @@ export interface PeriodoApi {
   terminaEn: string
   vigente: boolean
 }
+
+/** Parámetros de listado de líneas (`GET /catalogs/lines`). */
+export type ListarLineasParams = {
+  activo?: boolean
+}

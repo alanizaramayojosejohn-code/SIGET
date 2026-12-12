@@ -1,8 +1,8 @@
 import { IsNull, Repository, type FindOptionsWhere } from 'typeorm';
 import { NotFoundError } from '../../core/http/errors.js';
 import type { ListarNotificacionesDto } from './dto/listar-notificaciones.dto.js';
-import type { Notification } from '../../notifications/notification.entity.js';
-import type { User } from '../../users/user.entity.js';
+import type { Notification } from './notificacion.entity.js';
+import type { User } from '../usuarios/usuario.entity.js';
 
 const vista = (notificacion: Notification) => ({
   id: notificacion.id,

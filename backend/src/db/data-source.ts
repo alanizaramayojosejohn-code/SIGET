@@ -1,30 +1,35 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
-import { AssignmentMaterial } from '../assignments/assignment-material.entity.js';
-import { Assignment } from '../assignments/assignment.entity.js';
-import { Submission } from '../assignments/submission.entity.js';
-import { Task } from '../assignments/task.entity.js';
-import { AuditLog } from '../audit/audit-log.entity.js';
-import { AuditSubscriber } from '../audit/audit.subscriber.js';
-import { PeriodoAcademico } from '../catalogs/academic-period.entity.js';
-import { LineaInvestigacion } from '../catalogs/research-line.entity.js';
+import { AssignmentMaterial } from '../modules/asignaciones/material-asignacion.entity.js';
+import { Assignment } from '../modules/asignaciones/asignacion.entity.js';
+import { AvanceDocumento } from '../modules/documentos/avance.entity.js';
+import { ObservacionAvance } from '../modules/documentos/observacion-avance.entity.js';
+import { DictamenDocumento } from '../modules/documentos/dictamen.entity.js';
+import { DocumentoTesis } from '../modules/documentos/documento.entity.js';
+import { Submission } from '../modules/asignaciones/entrega.entity.js';
+import { Task } from '../modules/asignaciones/tarea.entity.js';
+import { AuditLog } from '../modules/auditoria/registro-auditoria.entity.js';
+import { AuditSubscriber } from '../modules/auditoria/auditoria.subscriber.js';
+import { PeriodoAcademico } from '../modules/catalogos/periodo-academico.entity.js';
+import { LineaInvestigacion } from '../modules/catalogos/linea-investigacion.entity.js';
 import type { AppConfig } from '../config/env.js';
 import { migrations } from '../database/migrations/index.js';
 import { SnakeNamingStrategy } from '../database/snake-naming.strategy.js';
-import { DefenseScore } from '../defenses/defense-score.entity.js';
-import { Defense } from '../defenses/defense.entity.js';
-import { EvaluationObservation } from '../evaluations/evaluation-observation.entity.js';
-import { Evaluation } from '../evaluations/evaluation.entity.js';
-import { Notification } from '../notifications/notification.entity.js';
-import { NotificationsSubscriber } from '../notifications/notifications.subscriber.js';
-import { ThesisReport } from '../reports/thesis-report.entity.js';
-import { Observation } from '../reviews/observation.entity.js';
-import { Review } from '../reviews/review.entity.js';
-import { CalendarEvent } from '../schedule/event.entity.js';
-import { MiembroJurado } from '../theses/jury-member.entity.js';
-import { TesisTutor } from '../theses/thesis-tutor.entity.js';
-import { Tesis } from '../theses/thesis.entity.js';
-import { User } from '../users/user.entity.js';
+import { DefenseScore } from '../modules/defensas/puntaje-defensa.entity.js';
+import { Defense } from '../modules/defensas/defensa.entity.js';
+import { EvaluationObservation } from '../modules/evaluaciones/observacion-evaluacion.entity.js';
+import { Evaluation } from '../modules/evaluaciones/evaluacion.entity.js';
+import { Notification } from '../modules/notificaciones/notificacion.entity.js';
+import { NotificationsSubscriber } from '../modules/notificaciones/notificaciones.subscriber.js';
+import { ThesisReport } from '../modules/reportes/informe-tesis.entity.js';
+import { Observation } from '../modules/revisiones/observacion.entity.js';
+import { Review } from '../modules/revisiones/revision.entity.js';
+import { CalendarEvent } from '../modules/cronograma/evento.entity.js';
+import { MiembroJurado } from '../modules/tesis/miembro-jurado.entity.js';
+import { TesisTutor } from '../modules/tesis/tesis-tutor.entity.js';
+import { Tesis } from '../modules/tesis/tesis.entity.js';
+import { StudentAdvisor } from '../modules/usuarios/asesoria-estudiante.entity.js';
+import { User } from '../modules/usuarios/usuario.entity.js';
 
 /**
  * Entidades registradas explícitamente (antes las descubría `autoLoadEntities`).
@@ -33,6 +38,7 @@ const entities = [
   User,
   Tesis,
   TesisTutor,
+  StudentAdvisor,
   MiembroJurado,
   Assignment,
   Task,
@@ -40,6 +46,10 @@ const entities = [
   AssignmentMaterial,
   Review,
   Observation,
+  DocumentoTesis,
+  AvanceDocumento,
+  ObservacionAvance,
+  DictamenDocumento,
   CalendarEvent,
   ThesisReport,
   Evaluation,

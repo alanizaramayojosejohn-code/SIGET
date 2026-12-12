@@ -28,7 +28,7 @@ import {
   type IconName,
   type TabItem,
   type TableColumn,
-  type ThesisStatus,
+  type EstadoTesis,
   type TimelineItem,
 } from '@/ui'
 
@@ -103,7 +103,7 @@ const stats: StatTile[] = [
 
 // ── Embudo del periodo ─────────────────────────────────────
 
-const funnelCounts: Partial<Record<ThesisStatus, number>> = {
+const funnelCounts: Partial<Record<EstadoTesis, number>> = {
   propuesta: 8,
   tema_aprobado: 6,
   en_desarrollo: 14,
@@ -147,7 +147,7 @@ interface PendingItem {
   title: string
   student: string
   advisor: string
-  status: ThesisStatus
+  status: EstadoTesis
   dueAt: string
   kind: PendingKind
 }
@@ -489,16 +489,16 @@ function notImplemented(what: string) {
             <span class="font-display text-[22px] leading-none font-bold tabular-nums text-text">
               {{ stage.count }}
             </span>
-            <UiIcon :name="stage.meta.icon" :size="15" class="text-text-subtle" />
+            <UiIcon :name="stage.meta.icono" :size="15" class="text-text-subtle" />
           </div>
 
-          <p class="mt-2 truncate text-[12.5px] font-medium text-text-muted" :title="stage.meta.hint">
-            {{ stage.meta.label }}
+          <p class="mt-2 truncate text-[12.5px] font-medium text-text-muted" :title="stage.meta.pista">
+            {{ stage.meta.etiqueta }}
           </p>
 
           <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-3">
             <div
-              :class="cn('h-full rounded-full transition-[width] duration-500', barClass[stage.meta.tone])"
+              :class="cn('h-full rounded-full transition-[width] duration-500', barClass[stage.meta.tono])"
               :style="{ width: `${Math.round((stage.count / funnelMax) * 100)}%` }"
             />
           </div>

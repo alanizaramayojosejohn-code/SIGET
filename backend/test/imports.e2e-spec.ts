@@ -1,7 +1,6 @@
 import { vi } from 'vitest';
-import type { INestApplication } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
-import { AccountProvisioner } from '../src/auth/account-provisioner.js';
+import { AccountProvisioner } from '../src/core/auth/account-provisioner.js';
 import { bearer, createTestApp, FakeProvisioner, resetDatabase, token } from './helpers.js';
 
 vi.hoisted(() => {
@@ -9,7 +8,7 @@ vi.hoisted(() => {
 });
 
 describe('Alta masiva de estudiantes (e2e)', () => {
-  let app: INestApplication;
+  let app: Awaited<ReturnType<typeof createTestApp>>['app'];
   let db: DataSource;
   let http: Awaited<ReturnType<typeof createTestApp>>['http'];
   let fake: FakeProvisioner;

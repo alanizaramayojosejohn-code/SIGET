@@ -1,7 +1,6 @@
 import { vi } from 'vitest';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { INestApplication } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
 
@@ -32,7 +31,7 @@ async function filesOnDisk(): Promise<number> {
 }
 
 describe('Informe final (e2e)', () => {
-  let app: INestApplication;
+  let app: Awaited<ReturnType<typeof createTestApp>>['app'];
   let db: DataSource;
   let http: Awaited<ReturnType<typeof createTestApp>>['http'];
   const ids: Record<string, string> = {};
@@ -78,7 +77,7 @@ describe('Informe final (e2e)', () => {
   });
 
   const setStatus = (id: string, status: string) =>
-    http().patch(`/api/theses/${id}`).set(bearer(T.admin)).send({ status }).expect(200);
+    http().patch(`/api/theses/${id}`).set(bearer(T.admin)).send({ estado: status }).expect(200);
 
   const upload = (who = T.diego, file: Buffer = pdf(), name = 'informe.pdf', comment?: string, id = thesis.diego) => {
     const req = http().post(`/api/theses/${id}/report`).set(bearer(who)).attach('file', file, name);
@@ -94,9 +93,9 @@ describe('Informe final (e2e)', () => {
       expect(await filesOnDisk()).toBe(2);
 
       const view = await http().get(`/api/theses/${thesis.diego}`).set(bearer(T.diego)).expect(200);
-      expect(view.body.report).toMatchObject({ version: 2, originalName: 'Informe final ñ.pdf' });
+      expect(view.body.informe).toMatchObject({ version: 2, nombreOriginal: 'Informe final ñ.pdf' });
       const other = await http().get(`/api/theses/${thesis.mariana}`).set(bearer(T.admin)).expect(200);
-      expect(other.body.report).toBeNull();
+      expect(other.body.informe).toBeNull();
     });
 
     it('acepta DOCX pero no ZIP', async () => {

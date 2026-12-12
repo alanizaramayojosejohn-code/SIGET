@@ -1,8 +1,16 @@
 import { http, listarTodo } from '@/services/http'
 import type { DefensaGestionApi, SustentacionTesisApi } from '@/models/vistas.model'
 
-export function listarDefensasGestion(): Promise<DefensaGestionApi[]> {
-  return listarTodo<DefensaGestionApi>('/defenses')
+export interface FiltrosDefensa {
+  estado?: 'programada' | 'realizada'
+  tesisId?: string
+  juryMember?: string
+  desde?: string
+  hasta?: string
+}
+
+export function listarDefensasGestion(filtros: FiltrosDefensa = {}): Promise<DefensaGestionApi[]> {
+  return listarTodo<DefensaGestionApi>('/defenses', { ...filtros })
 }
 
 /** Defensas programadas de una tesis concreta. */
@@ -12,6 +20,11 @@ export function listarDefensasDeTesis(tesisId: string): Promise<SustentacionTesi
       params: { tesisId, limite: 100 },
     })
     .then((r) => r.data.data)
+}
+
+/** Detalle de una defensa: gestión, acta o seguimiento. */
+export function obtenerDefensa(id: string): Promise<DefensaGestionApi> {
+  return http.get<DefensaGestionApi>(`/defenses/${id}`).then((r) => r.data)
 }
 
 export interface DatosDefensa {

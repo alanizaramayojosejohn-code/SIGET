@@ -1,5 +1,4 @@
 import { vi } from 'vitest';
-import type { INestApplication } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
 
@@ -18,7 +17,7 @@ const T = {
 };
 
 describe('Tesis y tutores (e2e)', () => {
-  let app: INestApplication;
+  let app: Awaited<ReturnType<typeof createTestApp>>['app'];
   let db: DataSource;
   let http: Awaited<ReturnType<typeof createTestApp>>['http'];
   const ids: Record<string, string> = {};
@@ -74,14 +73,14 @@ describe('Tesis y tutores (e2e)', () => {
         return r;
       });
 
-      expect(res.body.code).toBe(`EXP-${new Date().getFullYear()}-0001`);
-      expect(res.body.status).toBe('propuesta');
+      expect(res.body.codigo).toBe(`EXP-${new Date().getFullYear()}-0001`);
+      expect(res.body.estado).toBe('propuesta');
       expect(res.body.id).toMatch(/^[0-9a-f-]{36}$/);
-      expect(res.body.student).toMatchObject({ id: ids.diego, name: 'Diego Mamani Peralta' });
-      expect(res.body.tutors.map((t: { role: string }) => t.role)).toEqual(['asesor', 'coasesor']);
+      expect(res.body.estudiante).toMatchObject({ id: ids.diego, nombre: 'Diego Mamani Peralta' });
+      expect(res.body.tutores.map((t: { rol: string }) => t.rol)).toEqual(['asesor', 'coasesor']);
 
       const second = await createThesis({ studentId: ids.mariana });
-      expect(second.body.code).toBe(`EXP-${new Date().getFullYear()}-0002`);
+      expect(second.body.codigo).toBe(`EXP-${new Date().getFullYear()}-0002`);
     });
 
     it('solo el administrador puede registrar', async () => {
@@ -157,7 +156,7 @@ describe('Tesis y tutores (e2e)', () => {
     it('el universitario ve solo la suya, con sus tutores', async () => {
       const mine = await http().get('/api/theses/mine').set(bearer(T.diego)).expect(200);
       expect(mine.body.id).toBe(diegoThesis);
-      expect(mine.body.tutors[0]).toMatchObject({ name: 'Carla Meneses', role: 'asesor' });
+      expect(mine.body.tutores[0]).toMatchObject({ nombre: 'Carla Meneses', rol: 'asesor' });
 
       const list = await http().get('/api/theses').set(bearer(T.diego)).expect(200);
       expect(list.body.total).toBe(1);
@@ -182,13 +181,13 @@ describe('Tesis y tutores (e2e)', () => {
       expect((await admin('q=mariana')).body.total).toBe(1);
       expect((await admin('q=EXP-')).body.total).toBe(2);
       expect((await admin('q=%25')).body.total).toBe(0); // el comodín % se trata como texto
-      expect((await admin('status=en_revision')).body.total).toBe(0);
+      expect((await admin('estado=en_revision')).body.total).toBe(0);
 
-      const page = await admin('limit=1&page=2');
+      const page = await admin('limite=1&pagina=2');
       expect(page.body).toMatchObject({ total: 2, page: 2, limit: 1 });
       expect(page.body.data).toHaveLength(1);
-      await admin('limit=500').then((r) => expect(r.status).toBe(400));
-      await admin('status=rara').then((r) => expect(r.status).toBe(400));
+      await admin('limite=500').then((r) => expect(r.status).toBe(400));
+      await admin('estado=rara').then((r) => expect(r.status).toBe(400));
     });
 
     it('404 si la tesis no existe y 400 si el id no es UUID', async () => {
@@ -207,37 +206,37 @@ describe('Tesis y tutores (e2e)', () => {
     const patch = (who: string, body: object) => http().patch(`/api/theses/${id}`).set(bearer(who)).send(body);
 
     it('el administrador edita cualquier campo', async () => {
-      const res = await patch(T.admin, { status: 'tema_aprobado', title: 'Título corregido de la tesis' }).expect(200);
-      expect(res.body).toMatchObject({ status: 'tema_aprobado', title: 'Título corregido de la tesis' });
+      const res = await patch(T.admin, { estado: 'tema_aprobado', titulo: 'Título corregido de la tesis' }).expect(200);
+      expect(res.body).toMatchObject({ estado: 'tema_aprobado', titulo: 'Título corregido de la tesis' });
     });
 
     it('el asesor mueve el estado dentro de lo permitido', async () => {
-      await patch(T.carla, { status: 'en_desarrollo' }).expect(200);
-      await patch(T.carla, { status: 'en_revision' }).expect(200);
+      await patch(T.carla, { estado: 'en_desarrollo' }).expect(200);
+      await patch(T.carla, { estado: 'en_revision' }).expect(200);
     });
 
     it('el asesor no puede fijar estados de coordinación ni editar otros campos', async () => {
-      await patch(T.carla, { status: 'jurado' }).expect(403);
-      await patch(T.carla, { status: 'aprobada' }).expect(403);
-      await patch(T.carla, { title: 'Nuevo título para la tesis' }).expect(403);
+      await patch(T.carla, { estado: 'jurado' }).expect(403);
+      await patch(T.carla, { estado: 'aprobada' }).expect(403);
+      await patch(T.carla, { titulo: 'Nuevo título para la tesis' }).expect(403);
     });
 
     it('un docente que no es su asesor no puede actualizar', async () => {
-      await patch(T.hernan, { status: 'en_desarrollo' }).expect(403);
+      await patch(T.hernan, { estado: 'en_desarrollo' }).expect(403);
     });
 
     it('un coasesor tampoco (solo el asesor)', async () => {
       await http().put(`/api/theses/${id}/tutors/${ids.hernan}`).set(bearer(T.admin)).send({ role: 'coasesor' }).expect(200);
-      await patch(T.hernan, { status: 'en_desarrollo' }).expect(403);
+      await patch(T.hernan, { estado: 'en_desarrollo' }).expect(403);
     });
 
     it('el universitario no puede actualizar', async () => {
-      await patch(T.diego, { status: 'en_revision' }).expect(403);
+      await patch(T.diego, { estado: 'en_revision' }).expect(403);
     });
 
     it('rechaza estados y campos desconocidos', async () => {
-      await patch(T.admin, { status: 'volando' }).expect(400);
-      await patch(T.admin, { code: 'EXP-1' }).expect(400);
+      await patch(T.admin, { estado: 'volando' }).expect(400);
+      await patch(T.admin, { codigo: 'EXP-1' }).expect(400);
     });
   });
 
@@ -253,11 +252,11 @@ describe('Tesis y tutores (e2e)', () => {
 
     it('asigna, cambia de rol y quita', async () => {
       const added = await put('carla', 'asesor').expect(200);
-      expect(added.body.tutors).toHaveLength(1);
+      expect(added.body.tutores).toHaveLength(1);
 
       await put('carla', 'metodologo').expect(200);
       const changed = await http().get(`/api/theses/${id}`).set(bearer(T.admin));
-      expect(changed.body.tutors).toEqual([expect.objectContaining({ role: 'metodologo' })]);
+      expect(changed.body.tutores).toEqual([expect.objectContaining({ rol: 'metodologo' })]);
 
       await http().delete(`/api/theses/${id}/tutors/${ids.carla}`).set(bearer(T.admin)).expect(204);
       await http().delete(`/api/theses/${id}/tutors/${ids.carla}`).set(bearer(T.admin)).expect(404);
@@ -294,13 +293,13 @@ describe('Tesis y tutores (e2e)', () => {
       await http().patch(`/api/users/${ids.diego}`).set(bearer(T.admin)).send({ studentCode: '2019-45088' }).expect(200);
       await http().patch(`/api/users/${ids.carla}`).set(bearer(T.admin)).send({ area: 'Ciencia de datos' }).expect(200);
 
-      const docentes = await http().get('/api/users?role=docente').set(bearer(T.admin)).expect(200);
+      const docentes = await http().get('/api/users?rol=docente').set(bearer(T.admin)).expect(200);
       expect(docentes.body).toHaveLength(3);
-      await http().get('/api/users?role=rey').set(bearer(T.admin)).expect(400);
+      await http().get('/api/users?rol=rey').set(bearer(T.admin)).expect(400);
 
       await createThesis();
       const mine = await http().get('/api/theses/mine').set(bearer(T.diego));
-      expect(mine.body.student.studentCode).toBe('2019-45088');
+      expect(mine.body.estudiante.codigoEstudiante).toBe('2019-45088');
     });
 
     it('rechaza códigos mal formados y duplicados', async () => {

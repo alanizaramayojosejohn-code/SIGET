@@ -1,5 +1,17 @@
 import { http } from '@/services/http'
-import type { Dictamen, EvaluacionApi, MiTesisApi } from '@/models/jurado.model'
+import type { Criterio, Dictamen, EvaluacionApi, MiTesisApi } from '@/models/jurado.model'
+
+/** Rúbrica del jurado con los criterios y pesos de la nota final. */
+export interface RubricaApi {
+  criteria: Criterio[]
+  maxScore: number
+  passingScore: number
+}
+
+/** Criterios de evaluación vigentes (`GET /rubric`). */
+export function listarRubrica(): Promise<RubricaApi> {
+  return http.get<RubricaApi>('/rubric').then((r) => r.data)
+}
 
 /** Tesis que el jurado con sesión debe evaluar. */
 export function listarMisEvaluaciones(): Promise<MiTesisApi[]> {

@@ -1,4 +1,4 @@
-import type { User } from '../users/user.entity.js';
+import type { User } from '../modules/usuarios/usuario.entity.js';
 
 declare global {
   namespace Express {

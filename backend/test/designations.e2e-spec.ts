@@ -1,5 +1,4 @@
 import { vi } from 'vitest';
-import type { INestApplication } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
 
@@ -21,7 +20,7 @@ const T = {
 };
 
 describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
-  let app: INestApplication;
+  let app: Awaited<ReturnType<typeof createTestApp>>['app'];
   let db: DataSource;
   let http: Awaited<ReturnType<typeof createTestApp>>['http'];
   const ids: Record<string, string> = {};
@@ -62,7 +61,7 @@ describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
       });
 
   const setStatus = (thesisId: string, status: string) =>
-    http().patch(`/api/theses/${thesisId}`).set(admin()).send({ status }).expect(200);
+    http().patch(`/api/theses/${thesisId}`).set(admin()).send({ estado: status }).expect(200);
 
   /** Tesis de Diego con Carla de asesora, ya en revisión (lista para jurado). */
   async function readyThesis() {
@@ -118,8 +117,8 @@ describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
       await http().patch(`/api/users/${ids.edwin}`).set(admin()).send({ active: false }).expect(200);
 
       const res = await http().get('/api/advisors/load').set(admin()).expect(200);
-      expect(res.body.capacity).toBe(2);
-      expect(res.body.data.map((a: { name: string; load: number; full: boolean }) => [a.name, a.load, a.full])).toEqual([
+      expect(res.body.capacidad).toBe(2);
+      expect(res.body.datos.map((a: { nombre: string; carga: number; lleno: boolean }) => [a.nombre, a.carga, a.lleno])).toEqual([
         ['Carla Meneses', 2, true],
         ['Hernán Cáceres', 1, false],
         ['Lucía Paredes', 0, false],
@@ -136,20 +135,20 @@ describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
       const list = async (qs: string) =>
         (await http().get(`/api/theses?${qs}`).set(admin()).expect(200)).body.data.map((t: { id: string }) => t.id);
 
-      expect(await list('withoutAdvisor=true')).toEqual([sinAsesor]);
-      expect(await list('withoutAdvisor=false')).toEqual([conAsesor]);
-      expect(await list('status=en_revision&withoutJury=true')).toEqual([conAsesor]);
+      expect(await list('sinAsesor=true')).toEqual([sinAsesor]);
+      expect(await list('sinAsesor=false')).toEqual([conAsesor]);
+      expect(await list('estado=en_revision&sinJurado=true')).toEqual([conAsesor]);
 
       await designate(conAsesor, jury('raul', 'sofia', 'hernan')).expect(200);
-      expect(await list('status=en_revision&withoutJury=true')).toEqual([]);
-      expect(await list('withoutJury=false')).toEqual([conAsesor]);
-      await http().get('/api/theses?withoutJury=quizas').set(admin()).expect(400);
+      expect(await list('estado=en_revision&sinJurado=true')).toEqual([]);
+      expect(await list('sinJurado=false')).toEqual([conAsesor]);
+      await http().get('/api/theses?sinJurado=quizas').set(admin()).expect(400);
     });
 
     it('el filtro de usuarios acepta varios roles', async () => {
-      const res = await http().get('/api/users?role=docente,jurado').set(admin()).expect(200);
+      const res = await http().get('/api/users?rol=docente,jurado').set(admin()).expect(200);
       expect(res.body).toHaveLength(6);
-      await http().get('/api/users?role=docente,rey').set(admin()).expect(400);
+      await http().get('/api/users?rol=docente,rey').set(admin()).expect(400);
     });
   });
 
@@ -158,8 +157,8 @@ describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
       const id = await readyThesis();
       const res = await designate(id, jury('raul', 'hernan', 'lucia')).expect(200);
 
-      expect(res.body.status).toBe('jurado');
-      expect(res.body.jury.map((j: { name: string; role: string }) => [j.role, j.name])).toEqual([
+      expect(res.body.estado).toBe('jurado');
+      expect(res.body.jurado.map((j: { nombre: string; rol: string }) => [j.rol, j.nombre])).toEqual([
         ['presidente', 'Raúl Ticona'],
         ['secretario', 'Hernán Cáceres'],
         ['vocal', 'Lucía Paredes'],
@@ -193,7 +192,7 @@ describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
 
       // Ninguno de los intentos cambió la tesis.
       const t = await http().get(`/api/theses/${id}`).set(admin());
-      expect(t.body).toMatchObject({ status: 'en_revision', jury: [] });
+      expect(t.body).toMatchObject({ estado: 'en_revision', jurado: [] });
     });
 
     it('un coasesor tampoco puede ser jurado', async () => {
@@ -214,7 +213,7 @@ describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
       const id = await readyThesis();
       await designate(id, jury('raul', 'hernan', 'lucia')).expect(200);
       const res = await designate(id, jury('sofia', 'edwin', 'raul')).expect(200);
-      expect(res.body.jury.map((j: { name: string }) => j.name)).toEqual(['Sofía Ninaja', 'Edwin Quispe', 'Raúl Ticona']);
+      expect(res.body.jurado.map((j: { nombre: string }) => j.nombre)).toEqual(['Sofía Ninaja', 'Edwin Quispe', 'Raúl Ticona']);
       expect(await db.query('SELECT count(*)::int AS n FROM "jury_members"')).toEqual([{ n: 3 }]);
     });
 
@@ -226,8 +225,8 @@ describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
       ]);
       expect([a.status, b.status]).toEqual([200, 200]);
       const t = await http().get(`/api/theses/${id}`).set(admin());
-      expect(t.body.jury).toHaveLength(3);
-      expect(new Set(t.body.jury.map((j: { id: string }) => j.id)).size).toBe(3);
+      expect(t.body.jurado).toHaveLength(3);
+      expect(new Set(t.body.jurado.map((j: { id: string }) => j.id)).size).toBe(3);
     });
 
     it('quitar el jurado devuelve la tesis a revisión, solo antes de la defensa', async () => {
@@ -239,7 +238,7 @@ describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
       await http().delete(`/api/theses/${id}/jury`).set(admin()).expect(204);
 
       const t = await http().get(`/api/theses/${id}`).set(admin());
-      expect(t.body).toMatchObject({ status: 'en_revision', jury: [] });
+      expect(t.body).toMatchObject({ estado: 'en_revision', jurado: [] });
 
       await designate(id, jury('raul', 'hernan', 'lucia')).expect(200);
       await setStatus(id, 'sustentacion');
@@ -272,19 +271,19 @@ describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
 
     it('el jurado ve la tesis pero no sus tareas ni puede cambiarla', async () => {
       expect((await http().get('/api/tasks').set(bearer(T.raul)).expect(200)).body.total).toBe(0);
-      await http().patch(`/api/theses/${id}`).set(bearer(T.raul)).send({ status: 'aprobada' }).expect(403);
+      await http().patch(`/api/theses/${id}`).set(bearer(T.raul)).send({ estado: 'aprobada' }).expect(403);
     });
 
     it('el estudiante y sus tutores ven quién es el jurado', async () => {
       for (const who of [T.diego, T.carla]) {
         const t = await http().get(`/api/theses/${id}`).set(bearer(who)).expect(200);
-        expect(t.body.jury).toHaveLength(3);
+        expect(t.body.jurado).toHaveLength(3);
       }
     });
 
     it('con la tesis en jurado, el asesor ya no puede cambiar su estado', async () => {
-      await http().patch(`/api/theses/${id}`).set(bearer(T.carla)).send({ status: 'en_desarrollo' }).expect(403);
-      await http().patch(`/api/theses/${id}`).set(admin()).send({ status: 'sustentacion' }).expect(200);
+      await http().patch(`/api/theses/${id}`).set(bearer(T.carla)).send({ estado: 'en_desarrollo' }).expect(403);
+      await http().patch(`/api/theses/${id}`).set(admin()).send({ estado: 'sustentacion' }).expect(200);
     });
   });
 });

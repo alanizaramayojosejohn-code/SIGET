@@ -3,13 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { imprimirDocumento } from '@/lib/exportar'
-import {
-  cancelarDefensa,
-  cerrarActaDefensa,
-  listarDefensasGestion,
-  marcarDefensaRealizada,
-  reprogramarDefensa,
-} from '@/services/defensas.service'
+import { useDefensasGestion } from '@/composables/useDefensasGestion'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiAlert,
@@ -23,6 +17,7 @@ import {
   UiModal,
   UiPageHeader,
   UiRadioGroup,
+  UiSelect,
   UiSkeleton,
   UiTabs,
   UiTextarea,
@@ -37,10 +32,15 @@ import type { DefensaGestionApi } from '@/models/vistas.model'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const { listarDefensasGestion, reprogramarDefensa, cancelarDefensa, cerrarActaDefensa, marcarDefensaRealizada } =
+  useDefensasGestion()
 const toast = useToast()
 
 const esAdmin = computed(() => auth.user?.role === 'administrador')
 const cargoLabel: Record<string, string> = { presidente: 'Presidente', secretario: 'Secretario', vocal: 'Vocal' }
+
+/** Las defensas se pueden reprogramar como máximo dos veces (lo valida la API). */
+const MAX_REPROGRAMACIONES = 2
 
 // ── Datos ────────────────────────────────────────────────────
 
@@ -62,11 +62,51 @@ async function cargar() {
 
 onMounted(cargar)
 
+// ── Filtros ──────────────────────────────────────────────────
+
+const busqueda = ref<string | number | null>('')
+const filtroJurado = ref<string | number | null>('')
+const filtroDesde = ref<string | number | null>('')
+const filtroHasta = ref<string | number | null>('')
+
+const juradoOptions = computed(() => {
+  const nombres = [...new Set(defensas.value.flatMap((d) => d.jury.map((j) => j.name)))].sort((a, b) =>
+    a.localeCompare(b, 'es'),
+  )
+  return [{ value: '', label: 'Todo el jurado' }, ...nombres.map((nombre) => ({ value: nombre, label: nombre }))]
+})
+
+const hayFiltros = computed(() =>
+  Boolean(busqueda.value || filtroJurado.value || filtroDesde.value || filtroHasta.value),
+)
+
+function limpiarFiltros() {
+  busqueda.value = ''
+  filtroJurado.value = ''
+  filtroDesde.value = ''
+  filtroHasta.value = ''
+}
+
+function coincide(d: DefensaGestionApi) {
+  const texto = String(busqueda.value ?? '').trim().toLowerCase()
+  if (texto) {
+    const campos = [d.thesis.code, d.thesis.title, d.student.name, ...d.jury.map((j) => j.name)]
+    if (!campos.join(' ').toLowerCase().includes(texto)) return false
+  }
+  if (filtroJurado.value && !d.jury.some((j) => j.name === filtroJurado.value)) return false
+  const at = new Date(d.startsAt).getTime()
+  if (filtroDesde.value && at < new Date(`${filtroDesde.value}T00:00:00`).getTime()) return false
+  if (filtroHasta.value && at > new Date(`${filtroHasta.value}T23:59:59`).getTime()) return false
+  return true
+}
+
+const filtradas = computed(() => defensas.value.filter(coincide))
+
 // ── Pestañas ─────────────────────────────────────────────────
 
-const programadas = computed(() => defensas.value.filter((d) => d.status === 'programada'))
+const programadas = computed(() => filtradas.value.filter((d) => d.status === 'programada'))
 const realizadas = computed(() =>
-  defensas.value
+  filtradas.value
     .filter((d) => d.status === 'realizada')
     .sort((a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime()),
 )
@@ -109,6 +149,7 @@ const modeOptions = [
 const dos = (n: number) => String(n).padStart(2, '0')
 
 function abrirEdicion(d: DefensaGestionApi) {
+  if (d.rescheduleCount >= MAX_REPROGRAMACIONES) return
   const at = new Date(d.startsAt)
   fecha.value = `${at.getFullYear()}-${dos(at.getMonth() + 1)}-${dos(at.getDate())}`
   hora.value = `${dos(at.getHours())}:${dos(at.getMinutes())}`
@@ -249,6 +290,25 @@ async function darPorRealizada(d: DefensaGestionApi) {
 
     <UiTabs v-model="tab" :items="tabs" variant="pills" size="sm" />
 
+    <UiCard>
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <UiInput
+          v-model="busqueda"
+          label="Buscar"
+          icon="search"
+          placeholder="Código, tema, estudiante o jurado"
+        />
+        <UiInput v-model="filtroDesde" type="date" label="Desde" />
+        <UiInput v-model="filtroHasta" type="date" label="Hasta" />
+        <UiSelect v-model="filtroJurado" :options="juradoOptions" label="Miembro del jurado" icon="users" />
+        <div class="flex items-end">
+          <UiButton v-if="hayFiltros" variant="ghost" icon="x" block @click="limpiarFiltros">
+            Limpiar filtros
+          </UiButton>
+        </div>
+      </div>
+    </UiCard>
+
     <UiAlert v-if="errorCarga" tone="danger" icon="alert-triangle" title="Error de carga">
       {{ errorCarga }}
       <button type="button" class="ml-1 font-medium underline" @click="cargar">Reintentar</button>
@@ -287,6 +347,10 @@ async function darPorRealizada(d: DefensaGestionApi) {
               <p v-if="d.note" class="flex items-start gap-2">
                 <UiIcon name="message-square" :size="14" class="mt-0.5 shrink-0" />{{ d.note }}
               </p>
+              <p v-if="d.rescheduleCount" class="flex items-center gap-2 text-warning">
+                <UiIcon name="refresh-cw" :size="14" />
+                Reprogramada {{ d.rescheduleCount }} de {{ MAX_REPROGRAMACIONES }} veces
+              </p>
             </div>
 
             <div class="mt-4 flex flex-wrap gap-1.5">
@@ -300,7 +364,18 @@ async function darPorRealizada(d: DefensaGestionApi) {
                 <UiButton size="sm" variant="ghost" icon="x-circle" :disabled="ocupado === d.id" @click="cancelando = d">
                   Cancelar
                 </UiButton>
-                <UiButton size="sm" variant="secondary" icon="pencil" :disabled="ocupado === d.id" @click="abrirEdicion(d)">
+                <UiButton
+                  size="sm"
+                  variant="secondary"
+                  icon="pencil"
+                  :disabled="ocupado === d.id || d.rescheduleCount >= MAX_REPROGRAMACIONES"
+                  :title="
+                    d.rescheduleCount >= MAX_REPROGRAMACIONES
+                      ? `Ya se reprogramó ${MAX_REPROGRAMACIONES} veces`
+                      : undefined
+                  "
+                  @click="abrirEdicion(d)"
+                >
                   Reprogramar
                 </UiButton>
                 <UiButton
@@ -358,6 +433,9 @@ async function darPorRealizada(d: DefensaGestionApi) {
                 <div class="min-w-0 flex-1">
                   <p class="truncate text-[13px] text-text">{{ s.name }}</p>
                   <p class="text-[11.5px] text-text-subtle">{{ cargoLabel[s.role] ?? s.role }}</p>
+                  <p v-if="s.observations" class="mt-1 text-[11.5px] leading-relaxed text-text-muted">
+                    {{ s.observations }}
+                  </p>
                 </div>
                 <span :class="['text-[13.5px] font-semibold tabular-nums', s.score === null ? 'text-text-subtle' : 'text-text']">
                   {{ s.score === null ? 'Sin nota' : nota(s.score) }}

@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "rules": {},
+  "overrides": [
+    {
+      "files": ["src/views/**", "src/components/**", "src/layouts/**", "src/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/services/*", "**/services/*"],
+                "message": "Las vistas y componentes no llaman a services/: usa un composable (src/composables)."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

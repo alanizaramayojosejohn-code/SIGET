@@ -1,5 +1,4 @@
 import { vi } from 'vitest';
-import type { INestApplication } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { bearer, createTestApp, resetDatabase, token } from './helpers.js';
 
@@ -24,7 +23,7 @@ const days = (n: number, hour = 10) => {
 const pdf = () => Buffer.from('%PDF-1.4\nx\n%%EOF');
 
 describe('Cronograma (e2e)', () => {
-  let app: INestApplication;
+  let app: Awaited<ReturnType<typeof createTestApp>>['app'];
   let db: DataSource;
   let http: Awaited<ReturnType<typeof createTestApp>>['http'];
   const ids: Record<string, string> = {};
@@ -245,15 +244,15 @@ describe('Cronograma (e2e)', () => {
     it('acepta un rango explícito', async () => {
       await milestone({ title: 'Ya pasó', startsAt: days(-3) }).expect(201);
       await milestone({ title: 'Muy lejos', startsAt: days(90) }).expect(201);
-      const qs = `?from=${encodeURIComponent(days(-10))}&to=${encodeURIComponent(days(100))}`;
+      const qs = `?desde=${encodeURIComponent(days(-10))}&hasta=${encodeURIComponent(days(100))}`;
       expect((await schedule(T.diego, qs)).map((i) => i.title)).toEqual(['Ya pasó', 'Muy lejos']);
     });
 
     it('rechaza rangos inválidos', async () => {
       const get = (qs: string) => http().get(`/api/schedule${qs}`).set(bearer(T.diego));
-      await get(`?from=${encodeURIComponent(days(5))}&to=${encodeURIComponent(days(1))}`).expect(400);
-      await get(`?from=${encodeURIComponent(days(0))}&to=${encodeURIComponent(days(400))}`).expect(400);
-      await get('?from=ayer').expect(400);
+      await get(`?desde=${encodeURIComponent(days(5))}&hasta=${encodeURIComponent(days(1))}`).expect(400);
+      await get(`?desde=${encodeURIComponent(days(0))}&hasta=${encodeURIComponent(days(400))}`).expect(400);
+      await get('?desde=ayer').expect(400);
     });
   });
 });

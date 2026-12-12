@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { DataSource } from 'typeorm';
-import { PeriodoAcademico } from './catalogs/academic-period.entity.js';
-import { LineaInvestigacion } from './catalogs/research-line.entity.js';
+import { PeriodoAcademico } from './modules/catalogos/periodo-academico.entity.js';
+import { LineaInvestigacion } from './modules/catalogos/linea-investigacion.entity.js';
 import type { AppConfig } from './config/env.js';
 import type { AccountProvisioner } from './core/auth/account-provisioner.js';
 import type { TokenVerifier } from './core/auth/token-verifier.js';
@@ -11,7 +11,10 @@ import { CatalogosController } from './modules/catalogos/catalogos.controller.js
 import { CatalogosService } from './modules/catalogos/catalogos.service.js';
 import { DefensasController } from './modules/defensas/defensas.controller.js';
 import { DefensasService } from './modules/defensas/defensas.service.js';
-import { Defense } from './defenses/defense.entity.js';
+import { DocumentosController } from './modules/documentos/documentos.controller.js';
+import { DocumentosRepository } from './modules/documentos/documentos.repository.js';
+import { DocumentosService } from './modules/documentos/documentos.service.js';
+import { Defense } from './modules/defensas/defensa.entity.js';
 import { AuditoriaController } from './modules/auditoria/auditoria.controller.js';
 import { AuditoriaService } from './modules/auditoria/auditoria.service.js';
 import { CronogramaController } from './modules/cronograma/cronograma.controller.js';
@@ -29,27 +32,30 @@ import type { AlmacenamientoArchivos } from './modules/almacenamiento/almacenami
 import { AlmacenamientoDiscoLocal } from './modules/almacenamiento/almacenamiento-disco-local.js';
 import { AsignacionesController } from './modules/asignaciones/asignaciones.controller.js';
 import { AsignacionesService } from './modules/asignaciones/asignaciones.service.js';
-import { Assignment } from './assignments/assignment.entity.js';
-import { Task } from './assignments/task.entity.js';
+import { Assignment } from './modules/asignaciones/asignacion.entity.js';
+import { Task } from './modules/asignaciones/tarea.entity.js';
 import { TareasController } from './modules/asignaciones/tareas.controller.js';
 import { TareasService } from './modules/asignaciones/tareas.service.js';
-import { Observacion } from './reviews/observation.entity.js';
-// Revisiones service removed during migration to Express
+import { RevisionesController } from './modules/revisiones/revisiones.controller.js';
+import { RevisionesService } from './modules/revisiones/revisiones.service.js';
 import { AsesoresController } from './modules/tesis/asesores.controller.js';
 import { JuradoService } from './modules/tesis/jurado.service.js';
 import { TesisController } from './modules/tesis/tesis.controller.js';
+import { TesisRepository } from './modules/tesis/tesis.repository.js';
 import { TesisService } from './modules/tesis/tesis.service.js';
 import { UsuariosController } from './modules/usuarios/usuarios.controller.js';
+import { UsuariosRepository } from './modules/usuarios/usuarios.repository.js';
 import { UsuariosService } from './modules/usuarios/usuarios.service.js';
-import { AuditLog } from './audit/audit-log.entity.js';
-import { Evaluation } from './evaluations/evaluation.entity.js';
-import { Notification } from './notifications/notification.entity.js';
-import { ThesisReport } from './reports/thesis-report.entity.js';
-import { CalendarEvent } from './schedule/event.entity.js';
-import { MiembroJurado } from './theses/jury-member.entity.js';
-import { TesisTutor } from './theses/thesis-tutor.entity.js';
-import { Tesis } from './theses/thesis.entity.js';
-import { User } from './users/user.entity.js';
+import { AuditLog } from './modules/auditoria/registro-auditoria.entity.js';
+import { Evaluation } from './modules/evaluaciones/evaluacion.entity.js';
+import { Notification } from './modules/notificaciones/notificacion.entity.js';
+import { Observation } from './modules/revisiones/observacion.entity.js';
+import { ThesisReport } from './modules/reportes/informe-tesis.entity.js';
+import { CalendarEvent } from './modules/cronograma/evento.entity.js';
+import { MiembroJurado } from './modules/tesis/miembro-jurado.entity.js';
+import { TesisTutor } from './modules/tesis/tesis-tutor.entity.js';
+import { Tesis } from './modules/tesis/tesis.entity.js';
+import { User } from './modules/usuarios/usuario.entity.js';
 
 export interface ContainerDeps {
   config: AppConfig;
@@ -69,7 +75,10 @@ export interface Container {
  * routers. Aquí se sustituye el sistema de módulos/DI de Nest.
  */
 export function buildContainer(deps: ContainerDeps): Container {
-  const usuarios = new UsuariosService(deps.db.getRepository(User), deps.config);
+  const usuariosRepository = new UsuariosRepository(
+    deps.db.getRepository(User),
+  );
+  const usuarios = new UsuariosService(usuariosRepository, deps.config);
   const almacenamiento = new AlmacenamientoDiscoLocal(deps.config);
   const auth = new AuthService(usuarios, deps.accounts);
   const authDeps = { verifier: deps.verifier, usuarios, config: deps.config };
@@ -80,21 +89,12 @@ export function buildContainer(deps: ContainerDeps): Container {
     deps.db.getRepository(Tesis),
     deps.db,
   );
-  const notificaciones = new NotificacionesService(deps.db.getRepository(Notification));
-  const tesis = new TesisService(
-    deps.db.getRepository(Tesis),
-    deps.db.getRepository(TesisTutor),
-    deps.db.getRepository(User),
-    deps.db,
-    deps.config,
+  const notificaciones = new NotificacionesService(
+    deps.db.getRepository(Notification),
   );
-  const jurado = new JuradoService(
-    deps.db.getRepository(Tesis),
-    deps.db.getRepository(User),
-    deps.db.getRepository(TesisTutor),
-    deps.db,
-    tesis,
-  );
+  const tesisRepository = new TesisRepository(deps.db);
+  const tesis = new TesisService(tesisRepository, usuariosRepository, deps.config);
+  const jurado = new JuradoService(tesisRepository, usuariosRepository, tesis);
   const asignaciones = new AsignacionesService(
     deps.db.getRepository(Assignment),
     deps.db.getRepository(Tesis),
@@ -108,6 +108,13 @@ export function buildContainer(deps: ContainerDeps): Container {
     deps.db,
     almacenamiento,
   );
+  const revisiones = new RevisionesService(
+    deps.db.getRepository(Task),
+    deps.db.getRepository(Observation),
+    deps.db,
+    tareas,
+  );
+  const documentos = new DocumentosService(new DocumentosRepository(deps.db), almacenamiento, tesis);
   const defensas = new DefensasService(
     deps.db.getRepository(Defense),
     deps.db.getRepository(Tesis),
@@ -127,7 +134,10 @@ export function buildContainer(deps: ContainerDeps): Container {
     almacenamiento,
     tesis,
   );
-  const auditoria = new AuditoriaService(deps.db.getRepository(AuditLog), tesis);
+  const auditoria = new AuditoriaService(
+    deps.db.getRepository(AuditLog),
+    tesis,
+  );
   const evaluaciones = new EvaluacionesService(
     deps.db.getRepository(Evaluation),
     deps.db.getRepository(MiembroJurado),
@@ -139,28 +149,45 @@ export function buildContainer(deps: ContainerDeps): Container {
     deps.db.getRepository(CalendarEvent),
     deps.db.getRepository(Task),
     deps.db.getRepository(Assignment),
-deps.db.getRepository(Defense),
+    deps.db.getRepository(Defense),
     deps.db.getRepository(Tesis),
+    deps.db.getRepository(TesisTutor),
   );
 
   const api = Router();
   api.use('/health', new SaludController(deps.db).router);
   api.use('/auth', new AuthController(auth, authDeps).router);
-  api.use('/users', new UsuariosController(usuarios, authDeps).router);
+  api.use('/users', new UsuariosController(usuarios, tesis, authDeps).router);
   api.use('/catalogs', new CatalogosController(catalogos, authDeps).router);
-  api.use('/notifications', new NotificacionesController(notificaciones, authDeps).router);
+  api.use(
+    '/notifications',
+    new NotificacionesController(notificaciones, authDeps).router,
+  );
   api.use('/theses', new TesisController(tesis, jurado, authDeps).router);
   api.use('/advisors', new AsesoresController(tesis, authDeps).router);
-  api.use('/assignments', new AsignacionesController(asignaciones, authDeps).router);
+  api.use(
+    '/assignments',
+    new AsignacionesController(asignaciones, authDeps).router,
+  );
   api.use('/tasks', new TareasController(tareas, authDeps).router);
+  const revisionesController = new RevisionesController(revisiones, authDeps);
+  api.use('/tasks', revisionesController.routerTareas);
+  api.use('/observations', revisionesController.router);
   api.use('/defenses', new DefensasController(defensas, authDeps).router);
-  api.use('/imports', new ImportacionesController(importaciones, authDeps).router);
+  api.use(
+    '/imports',
+    new ImportacionesController(importaciones, authDeps).router,
+  );
   api.use('/theses', new ReportesController(reportes, authDeps).router);
+  api.use('/theses', new DocumentosController(documentos, authDeps).router);
   const auditoriaController = new AuditoriaController(auditoria, authDeps);
   api.use('/audit', auditoriaController.router);
   api.use('/theses', auditoriaController.routerTesis);
 
-  const evaluacionesController = new EvaluacionesController(evaluaciones, authDeps);
+  const evaluacionesController = new EvaluacionesController(
+    evaluaciones,
+    authDeps,
+  );
   api.use('/rubric', evaluacionesController.routerRubrica);
   api.use('/evaluations', evaluacionesController.routerEvaluaciones);
   api.use('/theses', evaluacionesController.routerTesis);

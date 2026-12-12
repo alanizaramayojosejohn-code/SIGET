@@ -1,19 +1,23 @@
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../core/http/errors.js';
-import { MiembroJurado } from '../../theses/jury-member.entity.js';
-import { ROLES_JURADO } from '../../theses/thesis.constants.js';
-import { Tesis } from '../../theses/thesis.entity.js';
+import { MiembroJurado } from '../tesis/miembro-jurado.entity.js';
+import { ROLES_JURADO } from '../tesis/constantes.js';
+import { Tesis } from '../tesis/tesis.entity.js';
 import type { TesisService } from '../tesis/tesis.service.js';
-import type { User } from '../../users/user.entity.js';
-import { DURACION_DEFENSA_MINUTOS, NOTA_APROBATORIA } from './constantes.js';
+import type { User } from '../usuarios/usuario.entity.js';
+import {
+  DURACION_DEFENSA_MINUTOS,
+  MAX_REPROGRAMACIONES_DEFENSA,
+  NOTA_APROBATORIA,
+} from './constantes.js';
 import type {
   ActualizarDefensaDto,
   CrearDefensaDto,
   ListarDefensasDto,
   NotaDefensaDto,
 } from './dto/defensa.dto.js';
-import { Defense } from '../../defenses/defense.entity.js';
-import { DefenseScore } from '../../defenses/defense-score.entity.js';
+import { Defense } from './defensa.entity.js';
+import { DefenseScore } from './puntaje-defensa.entity.js';
 import { vistaDefensa } from './vistas.js';
 
 const RELACIONES = {
@@ -30,7 +34,7 @@ const redondear1 = (numero: number) => Math.round(numero * 10) / 10;
 /** Programación, realización y acta de las defensas de tesis. */
 export class DefensasService {
   constructor(
-    private readonly defensas: Repository<Defensa>,
+    private readonly defensas: Repository<Defense>,
     private readonly tesis: Repository<Tesis>,
     private readonly db: DataSource,
     private readonly servicioTesis: TesisService,
@@ -60,6 +64,15 @@ export class DefensasService {
     else if (usuario.role !== 'administrador') qb.andWhere('1 = 0');
 
     if (consulta.tesisId) qb.andWhere('t.id = :thesisId', { thesisId: consulta.tesisId });
+    if (consulta.juryMember) {
+      qb.andWhere(
+        `EXISTS (
+           SELECT 1 FROM jury_members jm_filter
+            WHERE jm_filter.thesis_id = t.id AND jm_filter.juror_id = :juryMember
+         )`,
+        { juryMember: consulta.juryMember },
+      );
+    }
     if (consulta.estado) qb.andWhere('d.status = :status', { status: consulta.estado });
     if (consulta.desde) qb.andWhere('d.startsAt >= :from', { from: new Date(consulta.desde) });
     if (consulta.hasta) qb.andWhere('d.startsAt <= :to', { to: new Date(consulta.hasta) });
@@ -88,7 +101,7 @@ export class DefensasService {
     return vistaDefensa(defensa, usuario);
   }
 
-  private async cargar(id: string): Promise<Defensa> {
+  private async cargar(id: string): Promise<Defense> {
     const defensa = await this.defensas.findOne({ where: { id }, relations: RELACIONES });
     if (!defensa) throw new NotFoundError('Defensa no encontrada');
     return defensa;
@@ -104,18 +117,27 @@ export class DefensasService {
     }
     if (tesis.jurado.length !== TAMANO_JURADO) throw new ConflictError('La tesis no tiene el jurado completo');
 
+    // El proyecto debe haber sido aprobado por el jurado: no basta con el estado de la tesis.
+    const proyecto = await this.db.query<{ status: string }[]>(
+      `SELECT "status" FROM "thesis_documents" WHERE "thesis_id" = $1 AND "type" = 'proyecto' LIMIT 1`,
+      [tesis.id],
+    );
+    if (proyecto[0]?.status !== 'aprobado_jurado') {
+      throw new ConflictError('El proyecto debe estar aprobado por el jurado antes de programar la defensa');
+    }
+
     const inicio = this.fechaFutura(dto.startsAt);
 
     const id = await this.db.transaction(async (tx) => {
       // Programar es poco frecuente: un candado global evita que dos defensas se crucen por una carrera.
       await tx.query(`SELECT pg_advisory_xact_lock(hashtext('defense-scheduling'))`);
-      if (await tx.existsBy(Defensa, { thesisId: tesis.id })) {
+      if (await tx.existsBy(Defense, { thesisId: tesis.id })) {
         throw new ConflictError('Esta tesis ya tiene una defensa programada');
       }
       await this.verificarChoqueJurado(tx, tesis.id, inicio);
 
       const guardada = await tx.save(
-        tx.create(Defensa, {
+        tx.create(Defense, {
           thesisId: tesis.id,
           startsAt: inicio,
           mode: dto.mode,
@@ -135,13 +157,22 @@ export class DefensasService {
 
     await this.db.transaction(async (tx) => {
       await tx.query(`SELECT pg_advisory_xact_lock(hashtext('defense-scheduling'))`);
-      const actual = await tx.findOne(Defensa, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      const actual = await tx.findOne(Defense, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!actual) throw new NotFoundError('Defensa no encontrada');
       if (actual.status !== 'programada') throw new ConflictError('La defensa ya se realizó');
 
       if (dto.startsAt !== undefined) {
-        actual.startsAt = this.fechaFutura(dto.startsAt);
-        await this.verificarChoqueJurado(tx, actual.thesisId, actual.startsAt, actual.id);
+        const nuevaFecha = this.fechaFutura(dto.startsAt);
+        if (nuevaFecha.getTime() !== actual.startsAt.getTime()) {
+          if (actual.rescheduleCount >= MAX_REPROGRAMACIONES_DEFENSA) {
+            throw new ConflictError(
+              `La defensa ya fue reprogramada ${MAX_REPROGRAMACIONES_DEFENSA} veces; no se puede cambiar la fecha otra vez`,
+            );
+          }
+          actual.startsAt = nuevaFecha;
+          actual.rescheduleCount += 1;
+          await this.verificarChoqueJurado(tx, actual.thesisId, actual.startsAt, actual.id);
+        }
       }
       if (dto.mode !== undefined) actual.mode = dto.mode;
       if (dto.place !== undefined) actual.place = dto.place.trim();
@@ -172,7 +203,7 @@ export class DefensasService {
     }
 
     await this.db.transaction(async (tx) => {
-      const actual = await tx.findOne(Defensa, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      const actual = await tx.findOne(Defense, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!actual) throw new NotFoundError('Defensa no encontrada');
       if (actual.status !== 'programada') throw new ConflictError('La defensa ya se realizó');
       if (actual.startsAt.getTime() > Date.now()) {
@@ -202,12 +233,21 @@ export class DefensasService {
       }
       this.verificarActaAbierta(defensa);
 
+      const observaciones = dto.observations?.trim();
       const existente = await tx.findOneBy(DefenseScore, { defenseId: id, jurorId: usuario.id });
       if (existente) {
         existente.score = dto.score;
+        if (observaciones !== undefined) existente.observations = observaciones;
         await tx.save(existente);
       } else {
-        await tx.save(tx.create(DefenseScore, { defenseId: id, jurorId: usuario.id, score: dto.score }));
+        await tx.save(
+          tx.create(DefenseScore, {
+            defenseId: id,
+            jurorId: usuario.id,
+            score: dto.score,
+            observations: observaciones ?? '',
+          }),
+        );
       }
     });
     return this.obtener(usuario, id);
@@ -256,13 +296,13 @@ export class DefensasService {
     return this.obtener(usuario, id);
   }
 
-  private async bloquearDefensa(tx: EntityManager, id: string): Promise<Defensa> {
-    const defensa = await tx.findOne(Defensa, { where: { id }, lock: { mode: 'pessimistic_write' } });
+  private async bloquearDefensa(tx: EntityManager, id: string): Promise<Defense> {
+    const defensa = await tx.findOne(Defense, { where: { id }, lock: { mode: 'pessimistic_write' } });
     if (!defensa) throw new NotFoundError('Defensa no encontrada');
     return defensa;
   }
 
-  private verificarActaAbierta(defensa: Defensa) {
+  private verificarActaAbierta(defensa: Defense) {
     if (defensa.status !== 'realizada') throw new ConflictError('La defensa aún no se realiza');
     if (defensa.closedAt) throw new ConflictError('El acta ya está cerrada');
   }

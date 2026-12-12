@@ -1,6 +1,6 @@
 import { DataSource, Repository } from 'typeorm';
 import { BadRequestError, ConflictError, NotFoundError } from '../../core/http/errors.js';
-import type { PeriodoAcademico } from '../../catalogs/academic-period.entity.js';
+import type { PeriodoAcademico } from './periodo-academico.entity.js';
 import type {
   ActualizarLineaDto,
   ActualizarPeriodoDto,
@@ -8,8 +8,8 @@ import type {
   CrearLineaDto,
   CrearPeriodoDto,
 } from './dto/catalogo.dto.js';
-import type { LineaInvestigacion } from '../../catalogs/research-line.entity.js';
-import { Tesis } from '../../theses/thesis.entity.js';
+import type { LineaInvestigacion } from './linea-investigacion.entity.js';
+import { Tesis } from '../tesis/tesis.entity.js';
 
 const VIOLACION_UNICA_POSTGRES = '23505';
 const esViolacionUnica = (error: unknown) => (error as { code?: string }).code === VIOLACION_UNICA_POSTGRES;

@@ -2,16 +2,16 @@ import { DataSource, In, Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../core/http/errors.js';
 import { logger } from '../../core/logger.js';
-import type { TesisTutor } from '../../theses/thesis-tutor.entity.js';
-import type { Tesis } from '../../theses/thesis.entity.js';
-import type { User } from '../../users/user.entity.js';
+import type { TesisTutor } from '../tesis/tesis-tutor.entity.js';
+import type { Tesis } from '../tesis/tesis.entity.js';
+import type { User } from '../usuarios/usuario.entity.js';
 import { AlmacenamientoArchivos } from '../almacenamiento/almacenamiento-archivos.js';
 import { validarSubida } from '../almacenamiento/subidas.js';
 import { MAX_MATERIALES, TIPOS_MATERIAL, TIPOS_MATERIAL_IMAGEN, type TipoMaterial } from './constantes.js';
 import type { ActualizarAsignacionDto, ConsultaPagina, CrearAsignacionDto } from './dto/asignacion.dto.js';
-import { Assignment } from '../../assignments/assignment.entity.js';
-import { AssignmentMaterial } from '../../assignments/assignment-material.entity.js';
-import { Task } from '../../assignments/task.entity.js';
+import { Assignment } from './asignacion.entity.js';
+import { AssignmentMaterial } from './material-asignacion.entity.js';
+import { Task } from './tarea.entity.js';
 import { vistaAsignacion, vistaMaterial, vistaTarea } from './vistas.js';
 
 /** Lógica de entregas: alta, edición, material de ayuda y borrado. */
@@ -86,7 +86,7 @@ export class AsignacionesService {
     }
 
     await this.db.transaction(async (tx) => {
-      const cambios: Partial<Asignacion> = {};
+      const cambios: Partial<Assignment> = {};
       if (titulo !== undefined) cambios.title = titulo.trim();
       if (descripcion !== undefined) cambios.description = descripcion.trim();
       if (fechaLimite !== undefined) cambios.dueAt = new Date(fechaLimite);
