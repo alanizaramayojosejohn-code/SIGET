@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import { tareaEstadoMeta, useEstudianteStore, type Tarea, type TareaEstado } from '@/stores/estudiante'
+import { useEstudianteStore } from '@/stores/estudiante'
+import type { Tarea, TareaEstado } from '@/models/estudiante.model'
 import {
   UiBadge,
   UiEmptyState,
@@ -15,6 +16,7 @@ import {
   formatRelative,
   type IconName,
   type TabItem,
+  tareaEstadoMeta,
 } from '@/ui'
 
 const store = useEstudianteStore()

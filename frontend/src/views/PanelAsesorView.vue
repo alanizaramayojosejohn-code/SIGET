@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAsesorStore } from '@/stores/asesor'
-import { eventoTipoMeta } from '@/stores/estudiante'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiAlert,
@@ -19,6 +18,7 @@ import {
   formatRelative,
   thesisStatusMeta,
   type ChartDatum,
+  eventoTipoMeta,
 } from '@/ui'
 
 const auth = useAuthStore()

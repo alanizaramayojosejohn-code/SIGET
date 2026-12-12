@@ -2,9 +2,11 @@
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import RevisionModal from '@/components/RevisionModal.vue'
-import { useAsesorStore, type Asignacion } from '@/stores/asesor'
-import { tareaEstadoMeta } from '@/stores/estudiante'
-import { UiAvatar, UiBadge, UiButton, UiCard, UiEmptyState, UiIcon, UiPageHeader, UiTabs, formatRelative, type TabItem } from '@/ui'
+import { useAsesorStore } from '@/stores/asesor'
+import type { Asignacion } from '@/models/asesor.model'
+import { UiAvatar, UiBadge, UiButton, UiCard, UiEmptyState, UiIcon, UiPageHeader, UiTabs, formatRelative, type TabItem,
+  tareaEstadoMeta,
+} from '@/ui'
 
 const store = useAsesorStore()
 const { porRevisar, revisadas } = storeToRefs(store)

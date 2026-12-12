@@ -1,7 +1,8 @@
+import { aEvaluacion, aSustentacion, aTesisAsignada } from '@/models/jurado.mapper'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
-import { useToast, type BadgeTone, type IconName } from '@/ui'
+import { useToast } from '@/ui'
 import {
   criterios,
   type Dictamen,
@@ -25,34 +26,7 @@ import {
   listarDefensas,
   marcarRealizada as marcarRealizadaApi,
 } from '@/services/jurado/defensas.service'
-import { aEvaluacion, aSustentacion, aTesisAsignada } from '@/services/jurado/mappers'
 import { descargarInforme as descargarInformeApi, listarTesis } from '@/services/tesis.service'
-
-export type {
-  Criterio,
-  Dictamen,
-  EvalEstado,
-  Evaluacion,
-  EvaluacionApi,
-  MiTesisApi,
-  ObservacionJurado,
-  Sustentacion,
-  SustentacionApi,
-  TesisAsignada,
-} from '@/models/jurado.model'
-export { criterios } from '@/models/jurado.model'
-
-export const dictamenMeta: Record<Dictamen, { label: string; tone: BadgeTone; icon: IconName }> = {
-  aprobado: { label: 'Aprobado', tone: 'success', icon: 'check-circle' },
-  observado: { label: 'Observado', tone: 'warning', icon: 'alert-triangle' },
-  desaprobado: { label: 'Desaprobado', tone: 'danger', icon: 'x-circle' },
-}
-
-export const evalEstadoMeta: Record<EvalEstado, { label: string; tone: BadgeTone; icon: IconName }> = {
-  pendiente: { label: 'Por evaluar', tone: 'neutral', icon: 'clock' },
-  en_evaluacion: { label: 'En evaluación', tone: 'info', icon: 'pencil' },
-  dictaminada: { label: 'Dictaminada', tone: 'success', icon: 'check-circle' },
-}
 
 export const useJuradoStore = defineStore('jurado', () => {
   const toast = useToast()

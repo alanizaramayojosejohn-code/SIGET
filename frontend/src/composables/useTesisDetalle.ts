@@ -1,16 +1,11 @@
+import type { InformeApi, ModalidadApi, TesisApiCompleta } from '@/models/tesis.model'
+import { modalidadLabel } from '@/models/tesis.mapper'
+import { abrirArchivo, guardarArchivo } from '@/lib/archivos'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiErrorMessage, errorStatus } from '@/lib/apiErrorMessage'
 import { aLineaDeTiempo } from '@/lib/historial'
-import {
-  abrirArchivo,
-  guardarArchivo,
-  modalidadLabel,
-  type InformeApi,
-  type ModalidadApi,
-  type TesisApiCompleta,
-} from '@/lib/tesis-api'
-import { cargarLineas } from '@/lib/catalogos'
+import { listarLineas } from '@/services/catalogos.service'
 import { useAuthStore } from '@/stores/auth'
 import { listarHistorialTesis } from '@/services/auditoria.service'
 import { listarDefensasDeTesis } from '@/services/defensas.service'
@@ -239,7 +234,7 @@ export function useTesisDetalle() {
   function abrirEdicion() {
     if (!tesis.value) return
     const actual = tesis.value.linea
-    cargarLineas(true)
+    listarLineas({ activo: true })
       .then((ls) => {
         const nombres = ls.map((l) => l.nombre)
         // La línea actual se conserva aunque ya no esté activa en el catálogo.

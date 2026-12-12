@@ -1,9 +1,6 @@
 import type { Entrega, Material, Observacion, Tarea } from '@/models/estudiante.model'
 import type { ObservacionApi, TareaApi } from '@/models/tarea.model'
 
-export type { ObservacionApi, TareaApi } from '@/models/tarea.model'
-export type { TesisApi } from '@/models/tesis.model'
-
 export function aObservacion(o: ObservacionApi): Observacion {
   return {
     id: o.id,

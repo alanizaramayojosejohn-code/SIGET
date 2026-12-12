@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import EntregaModal from '@/components/EntregaModal.vue'
-import { tareaEstadoMeta, useEstudianteStore, type Tarea } from '@/stores/estudiante'
+import { useEstudianteStore } from '@/stores/estudiante'
+import type { Tarea } from '@/models/estudiante.model'
 import {
   UiAvatar,
   UiBadge,
@@ -18,6 +19,7 @@ import {
   useToast,
   type Crumb,
   type TabItem,
+  tareaEstadoMeta,
 } from '@/ui'
 
 const route = useRoute()

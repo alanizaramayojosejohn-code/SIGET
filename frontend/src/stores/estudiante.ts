@@ -1,8 +1,9 @@
+import type { TareaApi } from '@/models/tarea.model'
+import { aObservaciones, aTarea } from '@/models/tarea.mapper'
+import type { InformeApi, TesisApiCompleta } from '@/models/tesis.model'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { errorStatus } from '@/lib/apiErrorMessage'
-import { aObservaciones, aTarea, type TareaApi } from '@/lib/tareas-api'
-import type { InformeApi, TesisApiCompleta } from '@/lib/tesis-api'
 import { listarAgenda } from '@/services/agenda.service'
 import { resolverObservacion as resolverObservacionApi } from '@/services/observaciones.service'
 import {
@@ -18,41 +19,13 @@ import {
   subirInforme as subirInformeApi,
 } from '@/services/tesis.service'
 import { listarMisAsesores } from '@/services/usuarios.service'
-import type { BadgeTone, IconName } from '@/ui'
 import type {
   Evento,
-  EventoTipo,
   Material,
   Observacion,
   Tarea,
-  TareaEstado,
   Tutor,
 } from '@/models/estudiante.model'
-
-export type {
-  Entrega,
-  Evento,
-  EventoTipo,
-  Material,
-  Observacion,
-  Tarea,
-  TareaEstado,
-  Tutor,
-} from '@/models/estudiante.model'
-
-export const tareaEstadoMeta: Record<TareaEstado, { label: string; tone: BadgeTone; icon: IconName }> = {
-  pendiente: { label: 'Pendiente', tone: 'neutral', icon: 'clock' },
-  entregado: { label: 'En revisión', tone: 'info', icon: 'send' },
-  observado: { label: 'Con observaciones', tone: 'warning', icon: 'alert-triangle' },
-  aprobado: { label: 'Aprobado', tone: 'success', icon: 'check-circle' },
-}
-
-export const eventoTipoMeta: Record<EventoTipo, { label: string; tone: BadgeTone; icon: IconName }> = {
-  entrega: { label: 'Entrega', tone: 'accent', icon: 'upload' },
-  reunion: { label: 'Reunión', tone: 'teal', icon: 'users' },
-  hito: { label: 'Hito', tone: 'violet', icon: 'flag' },
-  sustentacion: { label: 'Defensa', tone: 'primary', icon: 'calendar-check' },
-}
 
 export const useEstudianteStore = defineStore('estudiante', () => {
   const tutores = ref<Tutor[]>([])

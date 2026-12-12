@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { abrirArchivo } from '@/lib/archivos'
 import { ref, watch } from 'vue'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
-import { abrirArchivo } from '@/lib/tesis-api'
-import { useAsesorStore, type Asignacion } from '@/stores/asesor'
+import { useAsesorStore } from '@/stores/asesor'
+import type { Asignacion } from '@/models/asesor.model'
 import { UiAvatar, UiButton, UiIcon, UiModal, UiTextarea, formatDateTime, useToast } from '@/ui'
 
 const props = defineProps<{ asignacion: Asignacion | null }>()

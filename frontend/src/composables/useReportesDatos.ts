@@ -1,6 +1,6 @@
+import type { AsesorCargaApi, TesisApiCompleta } from '@/models/tesis.model'
 import { onMounted, ref } from 'vue'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
-import type { AsesorCargaApi, TesisApiCompleta } from '@/lib/tesis-api'
 import type { DefensaReporteApi } from '@/models/vistas.model'
 import { listarDefensasGestion } from '@/services/defensas.service'
 import { listarTesis } from '@/services/tesis.service'

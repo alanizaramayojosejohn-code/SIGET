@@ -10,6 +10,7 @@ import { AuthService } from './modules/auth/auth.service.js';
 import { CatalogosController } from './modules/catalogos/catalogos.controller.js';
 import { CatalogosService } from './modules/catalogos/catalogos.service.js';
 import { DefensasController } from './modules/defensas/defensas.controller.js';
+import { DefensasRepository } from './modules/defensas/defensas.repository.js';
 import { DefensasService } from './modules/defensas/defensas.service.js';
 import { DocumentosController } from './modules/documentos/documentos.controller.js';
 import { DocumentosRepository } from './modules/documentos/documentos.repository.js';
@@ -31,6 +32,7 @@ import { NotificacionesService } from './modules/notificaciones/notificaciones.s
 import type { AlmacenamientoArchivos } from './modules/almacenamiento/almacenamiento-archivos.js';
 import { AlmacenamientoDiscoLocal } from './modules/almacenamiento/almacenamiento-disco-local.js';
 import { AsignacionesController } from './modules/asignaciones/asignaciones.controller.js';
+import { AsignacionesRepository } from './modules/asignaciones/asignaciones.repository.js';
 import { AsignacionesService } from './modules/asignaciones/asignaciones.service.js';
 import { Assignment } from './modules/asignaciones/asignacion.entity.js';
 import { Task } from './modules/asignaciones/tarea.entity.js';
@@ -95,30 +97,21 @@ export function buildContainer(deps: ContainerDeps): Container {
   const tesisRepository = new TesisRepository(deps.db);
   const tesis = new TesisService(tesisRepository, usuariosRepository, deps.config);
   const jurado = new JuradoService(tesisRepository, usuariosRepository, tesis);
-  const asignaciones = new AsignacionesService(
-    deps.db.getRepository(Assignment),
-    deps.db.getRepository(Tesis),
-    deps.db.getRepository(TesisTutor),
-    deps.db,
-    almacenamiento,
-  );
-  const tareas = new TareasService(
-    deps.db.getRepository(Task),
-    deps.db.getRepository(TesisTutor),
-    deps.db,
-    almacenamiento,
-  );
+  const asignacionesRepository = new AsignacionesRepository(deps.db);
+  const asignaciones = new AsignacionesService(asignacionesRepository, tesisRepository, almacenamiento);
+  const tareas = new TareasService(asignacionesRepository, tesisRepository, almacenamiento);
   const revisiones = new RevisionesService(
     deps.db.getRepository(Task),
     deps.db.getRepository(Observation),
     deps.db,
     tareas,
   );
-  const documentos = new DocumentosService(new DocumentosRepository(deps.db), almacenamiento, tesis);
+  const documentosRepository = new DocumentosRepository(deps.db);
+  const documentos = new DocumentosService(documentosRepository, almacenamiento, tesis);
   const defensas = new DefensasService(
-    deps.db.getRepository(Defense),
-    deps.db.getRepository(Tesis),
-    deps.db,
+    new DefensasRepository(deps.db),
+    tesisRepository,
+    documentosRepository,
     tesis,
   );
   const importaciones = new ImportacionesService(

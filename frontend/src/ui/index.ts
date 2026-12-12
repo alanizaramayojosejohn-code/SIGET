@@ -68,6 +68,10 @@ export {
   thesisStatusMeta,
   thesisFlow,
   roleMeta,
+  tareaEstadoMeta,
+  eventoTipoMeta,
+  dictamenMeta,
+  evalEstadoMeta,
 } from './status'
 export type { EstadoTesis, MetaEstado, UserRole, RoleMeta } from './status'
 export type * from './types'

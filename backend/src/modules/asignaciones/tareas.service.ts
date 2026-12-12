@@ -1,24 +1,15 @@
 import type { Readable } from 'node:stream';
-import { DataSource, Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../core/http/errors.js';
-import type { TesisTutor } from '../tesis/tesis-tutor.entity.js';
+import type { TesisRepository } from '../tesis/tesis.repository.js';
 import type { User } from '../usuarios/usuario.entity.js';
 import { AlmacenamientoArchivos } from '../almacenamiento/almacenamiento-archivos.js';
 import { validarSubida } from '../almacenamiento/subidas.js';
 import { ENTREGABLE, type EstadoTarea } from './constantes.js';
 import type { ConsultaTareas } from './dto/asignacion.dto.js';
-import { Submission } from './entrega.entity.js';
-import { Task } from './tarea.entity.js';
+import type { AsignacionesRepository } from './asignaciones.repository.js';
+import type { Task } from './tarea.entity.js';
 import { vistaEnvio, vistaTarea } from './vistas.js';
-
-const RELACIONES = {
-  assignment: { creator: true, materials: true },
-  thesis: { estudiante: true },
-  submissions: true,
-  reviews: { reviewer: true, submission: true },
-  observations: { review: { reviewer: true, submission: true } },
-} as const;
 
 export interface ArchivoDescarga {
   contenido: Readable;
@@ -30,50 +21,19 @@ export interface ArchivoDescarga {
 /** Lógica de tareas: listado por rol, envío de versiones y descargas. */
 export class TareasService {
   constructor(
-    private readonly tareas: Repository<Task>,
-    private readonly tutoresTesis: Repository<TesisTutor>,
-    private readonly db: DataSource,
+    private readonly repo: AsignacionesRepository,
+    private readonly tesis: TesisRepository,
     private readonly almacenamiento: AlmacenamientoArchivos,
   ) {}
 
   // ── Lectura ──────────────────────────────────────────────────
 
   async listar(usuario: User, consulta: ConsultaTareas) {
-    const { pagina, limite, estado, tesisId: idTesis, creadoPor } = consulta;
-    const qb = this.tareas
-      .createQueryBuilder('k')
-      .innerJoinAndSelect('k.assignment', 'a')
-      .innerJoinAndSelect('a.creator', 'c')
-      .leftJoinAndSelect('a.materials', 'mat')
-      .innerJoinAndSelect('k.thesis', 't')
-      .innerJoinAndSelect('t.estudiante', 's')
-      .leftJoinAndSelect('k.submissions', 'sub');
-
-    if (usuario.role === 'universitario') qb.andWhere('t.estudianteId = :uid', { uid: usuario.id });
-    else if (usuario.role === 'docente') {
-      qb.andWhere('k.thesisId IN (SELECT thesis_id FROM thesis_tutors WHERE tutor_id = :uid)', { uid: usuario.id });
-    } else if (usuario.role !== 'administrador') qb.andWhere('1 = 0');
-
-    if (estado) qb.andWhere('k.status = :status', { status: estado });
-    if (idTesis) qb.andWhere('k.thesisId = :thesisId', { thesisId: idTesis });
-    if (creadoPor) qb.andWhere('a.createdBy = :createdBy', { createdBy: creadoPor });
-
-    const [filas, total] = await qb
-      .orderBy('a.dueAt', 'ASC')
-      .addOrderBy('k.id', 'ASC')
-      .skip((pagina - 1) * limite)
-      .take(limite)
-      .getManyAndCount();
+    const { pagina, limite } = consulta;
+    const [filas, total] = await this.repo.listarTareas(usuario, consulta);
 
     // Observaciones pendientes de cada tarea de la página, en una sola consulta.
-    const pendientes = filas.length
-      ? await this.db.query<{ task_id: string; n: number }[]>(
-          `SELECT task_id, count(*)::int AS n FROM observations
-           WHERE resolved = false AND task_id = ANY($1) GROUP BY task_id`,
-          [filas.map((tarea) => tarea.id)],
-        )
-      : [];
-    const abiertasPorTarea = new Map(pendientes.map((p) => [p.task_id, p.n]));
+    const abiertasPorTarea = await this.repo.contarObservacionesAbiertas(filas.map((tarea) => tarea.id));
 
     return {
       data: filas.map((tarea) =>
@@ -92,7 +52,7 @@ export class TareasService {
   }
 
   private async cargar(id: string) {
-    const tarea = await this.tareas.findOne({ where: { id }, relations: RELACIONES });
+    const tarea = await this.repo.buscarTarea(id);
     if (!tarea) throw new NotFoundError('Tarea no encontrada');
     return tarea;
   }
@@ -103,7 +63,7 @@ export class TareasService {
     if (usuario.role === 'universitario' && tarea.thesis.estudianteId === usuario.id) return;
     if (usuario.role === 'docente') {
       if (tarea.assignment.createdBy === usuario.id) return;
-      if (await this.tutoresTesis.existsBy({ tesisId: tarea.thesisId, tutorId: usuario.id })) return;
+      if (await this.tesis.esTutor(tarea.thesisId, usuario.id)) return;
     }
     throw new ForbiddenError('No tienes acceso a esta tarea');
   }
@@ -121,28 +81,26 @@ export class TareasService {
     await this.almacenamiento.guardar(clave, archivo!.buffer);
 
     try {
-      const envio = await this.db.transaction(async (tx) => {
+      const envio = await this.repo.transaccion(async (tx) => {
         // Bloquea la tarea: dos subidas simultáneas no pueden tomar la misma versión.
-        const bloqueada = await tx.findOne(Task, { where: { id: tarea.id }, lock: { mode: 'pessimistic_write' } });
+        const bloqueada = await tx.bloquearTarea(tarea.id);
         if (!bloqueada) throw new NotFoundError('Tarea no encontrada');
         this.asegurarEntregable(bloqueada.status);
 
-        const ultima = (await tx.maximum(Submission, 'version', { taskId: tarea.id })) ?? 0;
-        const guardado = await tx.save(
-          tx.create(Submission, {
-            taskId: tarea.id,
-            version: ultima + 1,
-            originalName: nombreOriginal,
-            storageKey: clave,
-            mimeType: mime,
-            sizeBytes: archivo!.size,
-            comment: comentario?.trim() ?? '',
-            late: Date.now() > tarea.assignment.dueAt.getTime(),
-            submittedBy: usuario.id,
-          }),
-        );
+        const ultima = await tx.ultimaVersionEnvio(tarea.id);
+        const guardado = await tx.crearEnvio({
+          taskId: tarea.id,
+          version: ultima + 1,
+          originalName: nombreOriginal,
+          storageKey: clave,
+          mimeType: mime,
+          sizeBytes: archivo!.size,
+          comment: comentario?.trim() ?? '',
+          late: Date.now() > tarea.assignment.dueAt.getTime(),
+          submittedBy: usuario.id,
+        });
         bloqueada.status = 'entregado';
-        await tx.save(bloqueada);
+        await tx.guardarTarea(bloqueada);
         return guardado;
       });
       return vistaEnvio(envio);

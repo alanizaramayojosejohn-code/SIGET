@@ -2,8 +2,8 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import RevisionModal from '@/components/RevisionModal.vue'
-import { useAsesorStore, type Asignacion } from '@/stores/asesor'
-import { tareaEstadoMeta } from '@/stores/estudiante'
+import { useAsesorStore } from '@/stores/asesor'
+import type { Asignacion } from '@/models/asesor.model'
 import {
   UiAvatar,
   UiBadge,
@@ -20,6 +20,7 @@ import {
   formatRelative,
   type Crumb,
   type TabItem,
+  tareaEstadoMeta,
 } from '@/ui'
 
 const route = useRoute()

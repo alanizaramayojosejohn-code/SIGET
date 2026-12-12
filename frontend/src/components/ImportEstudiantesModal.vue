@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import type { AsesorCargaApi } from '@/models/tesis.model'
 import { computed, ref, watch } from 'vue'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { useImportarEstudiantes } from '@/composables/useImportarEstudiantes'
-import type { AsesorCargaApi } from '@/lib/tesis-api'
 import {
   PASSWORD_SUFFIX,
   downloadCsv,

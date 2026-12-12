@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { abrirArchivo } from '@/lib/archivos'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
-import { abrirArchivo } from '@/lib/tesis-api'
-import { criterios, dictamenMeta, useJuradoStore, type Dictamen } from '@/stores/jurado'
+import { useJuradoStore } from '@/stores/jurado'
+import { criterios, type Dictamen } from '@/models/jurado.model'
 import {
   UiAlert,
   UiBadge,
@@ -20,6 +21,7 @@ import {
   useToast,
   type Crumb,
   type RadioOption,
+  dictamenMeta,
 } from '@/ui'
 
 const route = useRoute()

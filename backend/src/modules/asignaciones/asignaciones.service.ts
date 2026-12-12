@@ -1,26 +1,22 @@
-import { DataSource, In, Repository } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../core/http/errors.js';
 import { logger } from '../../core/logger.js';
-import type { TesisTutor } from '../tesis/tesis-tutor.entity.js';
-import type { Tesis } from '../tesis/tesis.entity.js';
+import type { TesisRepository } from '../tesis/tesis.repository.js';
 import type { User } from '../usuarios/usuario.entity.js';
 import { AlmacenamientoArchivos } from '../almacenamiento/almacenamiento-archivos.js';
 import { validarSubida } from '../almacenamiento/subidas.js';
 import { MAX_MATERIALES, TIPOS_MATERIAL, TIPOS_MATERIAL_IMAGEN, type TipoMaterial } from './constantes.js';
 import type { ActualizarAsignacionDto, ConsultaPagina, CrearAsignacionDto } from './dto/asignacion.dto.js';
-import { Assignment } from './asignacion.entity.js';
-import { AssignmentMaterial } from './material-asignacion.entity.js';
-import { Task } from './tarea.entity.js';
+import type { Assignment } from './asignacion.entity.js';
+import type { AsignacionesRepository } from './asignaciones.repository.js';
+import type { Task } from './tarea.entity.js';
 import { vistaAsignacion, vistaMaterial, vistaTarea } from './vistas.js';
 
 /** Lógica de entregas: alta, edición, material de ayuda y borrado. */
 export class AsignacionesService {
   constructor(
-    private readonly asignaciones: Repository<Assignment>,
-    private readonly tesis: Repository<Tesis>,
-    private readonly tutoresTesis: Repository<TesisTutor>,
-    private readonly db: DataSource,
+    private readonly repo: AsignacionesRepository,
+    private readonly tesis: TesisRepository,
     private readonly almacenamiento: AlmacenamientoArchivos,
   ) {}
 
@@ -28,18 +24,14 @@ export class AsignacionesService {
     const { title: titulo, description: descripcion, dueAt: fechaLimite, thesisIds: idsTesis } = dto;
     await this.asegurarPuedeAsignar(usuario, idsTesis);
 
-    const id = await this.db.transaction(async (tx) => {
-      const asignacion = await tx.save(
-        tx.create(Assignment, {
-          title: titulo.trim(),
-          description: descripcion?.trim() ?? '',
-          dueAt: new Date(fechaLimite),
-          createdBy: usuario.id,
-        }),
-      );
-      for (const idTesis of idsTesis) {
-        await tx.save(tx.create(Task, { assignmentId: asignacion.id, thesisId: idTesis }));
-      }
+    const id = await this.repo.transaccion(async (tx) => {
+      const asignacion = await tx.crearAsignacion({
+        title: titulo.trim(),
+        description: descripcion?.trim() ?? '',
+        dueAt: new Date(fechaLimite),
+        createdBy: usuario.id,
+      });
+      for (const idTesis of idsTesis) await tx.crearTarea(asignacion.id, idTesis);
       return asignacion.id;
     });
     return this.obtener(usuario, id);
@@ -47,13 +39,7 @@ export class AsignacionesService {
 
   async listar(usuario: User, consulta: ConsultaPagina) {
     const { pagina, limite } = consulta;
-    const [filas, total] = await this.asignaciones.findAndCount({
-      where: usuario.role === 'administrador' ? {} : { createdBy: usuario.id },
-      relations: { creator: true, tasks: true, materials: true },
-      order: { dueAt: 'DESC', id: 'DESC' },
-      skip: (pagina - 1) * limite,
-      take: limite,
-    });
+    const [filas, total] = await this.repo.listarAsignaciones(pagina, limite, usuario.role === 'administrador' ? undefined : usuario.id);
     return { data: filas.map(vistaAsignacion), total, page: pagina, limit: limite };
   }
 
@@ -85,17 +71,15 @@ export class AsignacionesService {
       await this.asegurarPuedeAsignar(usuario, agregar);
     }
 
-    await this.db.transaction(async (tx) => {
+    await this.repo.transaccion(async (tx) => {
       const cambios: Partial<Assignment> = {};
       if (titulo !== undefined) cambios.title = titulo.trim();
       if (descripcion !== undefined) cambios.description = descripcion.trim();
       if (fechaLimite !== undefined) cambios.dueAt = new Date(fechaLimite);
-      if (Object.keys(cambios).length) await tx.save(Assignment, { id, ...cambios });
+      if (Object.keys(cambios).length) await tx.actualizarAsignacion(id, cambios);
 
-      if (quitar.length) await tx.remove(quitar);
-      for (const idTesis of agregar) {
-        await tx.save(tx.create(Task, { assignmentId: id, thesisId: idTesis }));
-      }
+      if (quitar.length) await tx.quitarTareas(quitar);
+      for (const idTesis of agregar) await tx.crearTarea(id, idTesis);
     });
     return this.obtener(usuario, id);
   }
@@ -107,7 +91,7 @@ export class AsignacionesService {
       ...asignacion.materials.map((material) => material.storageKey),
     ];
 
-    await this.asignaciones.remove(asignacion);
+    await this.repo.eliminarAsignacion(asignacion);
 
     // El borrado de archivos es de mejor esfuerzo: un huérfano en disco no debe fallar la petición.
     await Promise.all(
@@ -135,17 +119,14 @@ export class AsignacionesService {
     const clave = `materials/${id}/${uuidv7()}.${extension}`;
     await this.almacenamiento.guardar(clave, archivo!.buffer);
     try {
-      const repositorio = this.db.getRepository(AssignmentMaterial);
-      const guardado = await repositorio.save(
-        repositorio.create({
-          assignmentId: id,
-          originalName: nombreOriginal,
-          storageKey: clave,
-          mimeType: mime,
-          sizeBytes: archivo!.size,
-          kind: tipo,
-        }),
-      );
+      const guardado = await this.repo.crearMaterial({
+        assignmentId: id,
+        originalName: nombreOriginal,
+        storageKey: clave,
+        mimeType: mime,
+        sizeBytes: archivo!.size,
+        kind: tipo,
+      });
       return vistaMaterial(guardado);
     } catch (error) {
       await this.almacenamiento.eliminar(clave); // no dejar archivos huérfanos si la base de datos lo rechazó
@@ -158,7 +139,7 @@ export class AsignacionesService {
     const material = asignacion.materials.find((m) => m.id === idMaterial);
     if (!material) throw new NotFoundError('Archivo de ayuda no encontrado');
 
-    await this.db.getRepository(AssignmentMaterial).remove(material);
+    await this.repo.quitarMaterial(material);
     await this.almacenamiento
       .eliminar(material.storageKey)
       .catch((error: unknown) => logger.warn(`No se pudo borrar ${material.storageKey}: ${String(error)}`));
@@ -166,10 +147,7 @@ export class AsignacionesService {
 
   /** Carga la entrega con todo su detalle; solo su creador o un administrador. */
   private async cargar(usuario: User, id: string) {
-    const asignacion = await this.asignaciones.findOne({
-      where: { id },
-      relations: { creator: true, materials: true, tasks: { thesis: { estudiante: true }, submissions: true } },
-    });
+    const asignacion = await this.repo.buscarAsignacion(id);
     if (!asignacion) throw new NotFoundError('Entrega no encontrada');
     if (usuario.role !== 'administrador' && asignacion.createdBy !== usuario.id) {
       throw new ForbiddenError('Esta entrega la creó otro docente');
@@ -181,11 +159,11 @@ export class AsignacionesService {
   private async asegurarPuedeAsignar(usuario: User, idsTesis: string[]) {
     if (!idsTesis.length) return;
 
-    const encontradas = await this.tesis.countBy({ id: In(idsTesis) });
+    const encontradas = await this.tesis.contarPorIds(idsTesis);
     if (encontradas !== idsTesis.length) throw new BadRequestError('Alguna de las tesis no existe');
 
     if (usuario.role !== 'administrador') {
-      const propias = await this.tutoresTesis.countBy({ tutorId: usuario.id, tesisId: In(idsTesis) });
+      const propias = await this.tesis.contarTutoriasEn(usuario.id, idsTesis);
       if (propias !== idsTesis.length) {
         throw new ForbiddenError('Solo puedes asignar entregas a estudiantes que tutoras');
       }

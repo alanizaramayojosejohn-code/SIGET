@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
-import { dictamenMeta, evalEstadoMeta, useJuradoStore } from '@/stores/jurado'
+import { useJuradoStore } from '@/stores/jurado'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiAlert,
@@ -17,6 +17,8 @@ import {
   formatDateTime,
   formatRelative,
   type ChartDatum,
+  dictamenMeta,
+  evalEstadoMeta,
 } from '@/ui'
 
 const auth = useAuthStore()

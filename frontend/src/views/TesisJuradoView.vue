@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { abrirArchivo } from '@/lib/archivos'
 import { computed, ref } from 'vue'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
-import { abrirArchivo } from '@/lib/tesis-api'
-import { dictamenMeta, evalEstadoMeta, useJuradoStore, type TesisAsignada } from '@/stores/jurado'
+import { useJuradoStore } from '@/stores/jurado'
+import type { TesisAsignada } from '@/models/jurado.model'
 import {
   UiAlert,
   UiAvatar,
@@ -17,6 +18,8 @@ import {
   formatDate,
   useToast,
   type TabItem,
+  dictamenMeta,
+  evalEstadoMeta,
 } from '@/ui'
 
 const store = useJuradoStore()

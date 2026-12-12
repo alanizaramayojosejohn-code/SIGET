@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { abrirArchivo } from '@/lib/archivos'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
-import { abrirArchivo } from '@/lib/tesis-api'
-import { tareaEstadoMeta, useEstudianteStore, type Material } from '@/stores/estudiante'
+import { useEstudianteStore } from '@/stores/estudiante'
+import type { Material } from '@/models/estudiante.model'
 import {
   UiAlert,
   UiAvatar,
@@ -21,6 +22,7 @@ import {
   formatDateTime,
   formatRelative,
   useToast,
+  tareaEstadoMeta,
 } from '@/ui'
 
 const route = useRoute()

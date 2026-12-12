@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useJuradoStore, type Sustentacion } from '@/stores/jurado'
+import { useJuradoStore } from '@/stores/jurado'
+import type { Sustentacion } from '@/models/jurado.model'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import {
   UiAvatar,

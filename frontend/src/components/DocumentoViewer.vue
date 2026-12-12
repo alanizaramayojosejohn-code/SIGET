@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { guardarArchivo } from '@/lib/archivos'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
-import { guardarArchivo } from '@/lib/tesis-api'
 import type { AvanceApi } from '@/models/documento.model'
 import { useDocumentosStore } from '@/stores/documentos'
 import { UiAlert, UiBadge, UiButton, UiCheckbox, UiIcon, UiInput, UiSpinner, UiTextarea, useToast } from '@/ui'

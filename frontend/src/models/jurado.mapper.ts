@@ -1,4 +1,5 @@
-import { asesorDe, type TesisApiCompleta } from '@/lib/tesis-api'
+import { asesorDe } from '@/models/tesis.mapper'
+import type { TesisApiCompleta } from '@/models/tesis.model'
 import {
   criterios,
   type Evaluacion,

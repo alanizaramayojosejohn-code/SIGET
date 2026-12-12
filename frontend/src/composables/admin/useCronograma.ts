@@ -1,7 +1,7 @@
+import { asesorDe } from '@/models/tesis.mapper'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
-import { asesorDe } from '@/lib/tesis-api'
 import { useAuthStore } from '@/stores/auth'
 import { listarAgenda } from '@/services/agenda.service'
 import { listarDefensasGestion, programarDefensa } from '@/services/defensas.service'

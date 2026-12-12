@@ -1,5 +1,9 @@
 import type { RoleMeta, UserRole } from '@/models/usuario.model'
 import type { MetaEstado, EstadoTesis } from '@/models/tesis.model'
+import type { EventoTipo, TareaEstado } from '@/models/estudiante.model'
+import type { Dictamen, EvalEstado } from '@/models/jurado.model'
+import type { IconName } from './icons'
+import type { BadgeTone } from './types'
 
 export type { RoleMeta, UserRole } from '@/models/usuario.model'
 export type { MetaEstado, EstadoTesis } from '@/models/tesis.model'
@@ -83,4 +87,34 @@ export const roleMeta: Record<UserRole, RoleMeta> = {
   docente: { label: 'Docente', tone: 'primary', icon: 'user-check' },
   jurado: { label: 'Jurado', tone: 'violet', icon: 'scale' },
   administrador: { label: 'Administrador', tone: 'danger', icon: 'shield-check' },
+}
+
+/** Estado de una tarea del estudiante. */
+export const tareaEstadoMeta: Record<TareaEstado, { label: string; tone: BadgeTone; icon: IconName }> = {
+  pendiente: { label: 'Pendiente', tone: 'neutral', icon: 'clock' },
+  entregado: { label: 'En revisión', tone: 'info', icon: 'send' },
+  observado: { label: 'Con observaciones', tone: 'warning', icon: 'alert-triangle' },
+  aprobado: { label: 'Aprobado', tone: 'success', icon: 'check-circle' },
+}
+
+/** Tipo de evento del cronograma. */
+export const eventoTipoMeta: Record<EventoTipo, { label: string; tone: BadgeTone; icon: IconName }> = {
+  entrega: { label: 'Entrega', tone: 'accent', icon: 'upload' },
+  reunion: { label: 'Reunión', tone: 'teal', icon: 'users' },
+  hito: { label: 'Hito', tone: 'violet', icon: 'flag' },
+  sustentacion: { label: 'Defensa', tone: 'primary', icon: 'calendar-check' },
+}
+
+/** Dictamen del jurado sobre una evaluación. */
+export const dictamenMeta: Record<Dictamen, { label: string; tone: BadgeTone; icon: IconName }> = {
+  aprobado: { label: 'Aprobado', tone: 'success', icon: 'check-circle' },
+  observado: { label: 'Observado', tone: 'warning', icon: 'alert-triangle' },
+  desaprobado: { label: 'Desaprobado', tone: 'danger', icon: 'x-circle' },
+}
+
+/** Avance de la evaluación de una tesis por parte del jurado. */
+export const evalEstadoMeta: Record<EvalEstado, { label: string; tone: BadgeTone; icon: IconName }> = {
+  pendiente: { label: 'Por evaluar', tone: 'neutral', icon: 'clock' },
+  en_evaluacion: { label: 'En evaluación', tone: 'info', icon: 'pencil' },
+  dictaminada: { label: 'Dictaminada', tone: 'success', icon: 'check-circle' },
 }

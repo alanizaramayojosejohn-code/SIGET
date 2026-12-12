@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { ESTADOS_SUBIDA_INFORME, modalidadLabel } from '@/models/tesis.mapper'
+import { abrirArchivo, guardarArchivo } from '@/lib/archivos'
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
-import { abrirArchivo, ESTADOS_SUBIDA_INFORME, guardarArchivo, modalidadLabel } from '@/lib/tesis-api'
 import { useEstudianteStore } from '@/stores/estudiante'
 import {
   UiAlert,

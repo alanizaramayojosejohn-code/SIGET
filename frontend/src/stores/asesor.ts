@@ -1,7 +1,7 @@
+import { aObservacion, aTarea } from '@/models/tarea.mapper'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { AppError } from '@/lib/apiErrorMessage'
-import { aObservacion, aTarea } from '@/lib/tareas-api'
 import {
   actualizarAsignacion,
   crearAsignacion,
@@ -26,14 +26,6 @@ import type {
 } from '@/models/asesor.model'
 import type { Observacion, Tarea } from '@/models/estudiante.model'
 import type { EstadoTesis } from '@/models/tesis.model'
-
-export type {
-  Asignacion,
-  DatosMaestra,
-  Estudiante,
-  EventoAsesor,
-  Maestra,
-} from '@/models/asesor.model'
 
 export const useAsesorStore = defineStore('asesor', () => {
   const estudiantes = ref<Estudiante[]>([])

@@ -2,8 +2,9 @@
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { AppError, apiErrorMessage } from '@/lib/apiErrorMessage'
-import { useAsesorStore, type Maestra } from '@/stores/asesor'
-import type { Material } from '@/stores/estudiante'
+import { useAsesorStore } from '@/stores/asesor'
+import type { Maestra } from '@/models/asesor.model'
+import type { Material } from '@/models/estudiante.model'
 import {
   UiAvatar,
   UiButton,

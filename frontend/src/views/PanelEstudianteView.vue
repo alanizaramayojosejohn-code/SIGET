@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { ESTADOS_SUBIDA_INFORME } from '@/models/tesis.mapper'
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
-import { ESTADOS_SUBIDA_INFORME } from '@/lib/tesis-api'
 import { useAuthStore } from '@/stores/auth'
-import { eventoTipoMeta, tareaEstadoMeta, useEstudianteStore } from '@/stores/estudiante'
+import { useEstudianteStore } from '@/stores/estudiante'
 import {
   UiAlert,
   UiBadge,
@@ -19,6 +19,8 @@ import {
   formatDate,
   formatRelative,
   type ChartDatum,
+  eventoTipoMeta,
+  tareaEstadoMeta,
 } from '@/ui'
 
 const auth = useAuthStore()

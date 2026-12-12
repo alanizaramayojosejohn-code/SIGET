@@ -1,4 +1,4 @@
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { User } from '../usuarios/usuario.entity.js';
 import { StudentAdvisor } from '../usuarios/asesoria-estudiante.entity.js';
 import type { RolJurado, RolTutor } from './constantes.js';
@@ -105,6 +105,11 @@ export class TesisRepository {
     return this.manager.findOneBy(Tesis, { estudianteId });
   }
 
+  /** Cuántas de estas tesis existen. */
+  contarPorIds(ids: string[]): Promise<number> {
+    return this.manager.countBy(Tesis, { id: In(ids) });
+  }
+
   existePorId(id: string): Promise<boolean> {
     return this.manager.existsBy(Tesis, { id });
   }
@@ -160,6 +165,16 @@ export class TesisRepository {
     if (!vinculo) return false;
     await this.manager.remove(vinculo);
     return true;
+  }
+
+  /** ¿Este usuario es tutor (con cualquier rol) de la tesis? */
+  esTutor(tesisId: string, tutorId: string): Promise<boolean> {
+    return this.manager.existsBy(TesisTutor, { tesisId, tutorId });
+  }
+
+  /** En cuántas de estas tesis es tutor el usuario. */
+  contarTutoriasEn(tutorId: string, tesisIds: string[]): Promise<number> {
+    return this.manager.countBy(TesisTutor, { tutorId, tesisId: In(tesisIds) });
   }
 
   /** ¿Alguno de estos usuarios es tutor de la tesis? */
@@ -255,6 +270,16 @@ export class TesisRepository {
   }
 
   // ── Jurado ───────────────────────────────────────────────────
+
+  /** Miembros del jurado de la tesis (sin cargar el usuario). */
+  listarJurado(tesisId: string): Promise<MiembroJurado[]> {
+    return this.manager.findBy(MiembroJurado, { tesisId });
+  }
+
+  /** ¿Este usuario es miembro del jurado de la tesis? */
+  esMiembroJurado(tesisId: string, juradoId: string): Promise<boolean> {
+    return this.manager.existsBy(MiembroJurado, { tesisId, juradoId });
+  }
 
   hayJurado(tesisId: string): Promise<boolean> {
     return this.manager.existsBy(MiembroJurado, { tesisId });

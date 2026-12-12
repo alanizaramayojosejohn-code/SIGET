@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { useEstudianteStore, type Tarea } from '@/stores/estudiante'
+import { useEstudianteStore } from '@/stores/estudiante'
+import type { Tarea } from '@/models/estudiante.model'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { UiButton, UiFileDrop, UiModal, UiTextarea, useToast } from '@/ui'
 

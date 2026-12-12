@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import type { AsesorCargaApi, ModalidadApi } from '@/models/tesis.model'
+import { modalidadLabel } from '@/models/tesis.mapper'
 import { computed, ref, watch } from 'vue'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { useRegistrarPropuesta } from '@/composables/useRegistrarPropuesta'
 import type { LineaApi, PeriodoApi } from '@/models/catalogo.model'
-import { modalidadLabel, type AsesorCargaApi, type ModalidadApi } from '@/lib/tesis-api'
 import { UiAlert, UiButton, UiInput, UiModal, UiSelect, useToast, type SelectOption } from '@/ui'
 import type { UsuarioApi } from '@/models/vistas.model'
 
