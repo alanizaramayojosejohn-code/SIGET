@@ -16,7 +16,6 @@ import {
   UiBadge,
   UiButton,
   UiFileDrop,
-  UiInput,
   UiModal,
   UiSelect,
   UiTable,
@@ -31,24 +30,15 @@ const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ done: [] }>()
 const toast = useToast()
 
-/** Periodo vigente: enero–junio es «I» y julio–diciembre «II». */
-function currentPeriod() {
-  const now = new Date()
-  return `${now.getFullYear()}-${now.getMonth() < 6 ? 'I' : 'II'}`
-}
-
 const files = ref<File[]>([])
 const students = ref<StudentRowInput[]>([])
 const fileError = ref('')
-const period = ref(currentPeriod())
 const advisorId = ref<string | number | null>('')
 const advisors = ref<AsesorCargaApi[]>([])
 const result = ref<ImportResponse | null>(null)
 const working = ref(false)
 const stage = ref<'preview' | 'done'>('preview')
 const requestError = ref('')
-
-const periodValid = computed(() => /^\d{4}-(I|II)$/.test(period.value.trim()))
 
 const advisorOptions = computed<SelectOption[]>(() => [
   { value: '', label: 'Sin asesor por defecto' },
@@ -66,7 +56,6 @@ function reset() {
   result.value = null
   stage.value = 'preview'
   requestError.value = ''
-  period.value = currentPeriod()
   advisorId.value = ''
 }
 
@@ -83,13 +72,12 @@ watch(open, async (isOpen) => {
 })
 
 async function run(dryRun: boolean) {
-  if (!students.value.length || !periodValid.value || working.value) return
+  if (!students.value.length || working.value) return
   working.value = true
   requestError.value = ''
   try {
     const data = await importarEstudiantes({
       rows: students.value,
-      period: period.value.trim(),
       dryRun,
       ...(advisorId.value ? { defaultAdvisorId: String(advisorId.value) } : {}),
     })
@@ -131,16 +119,16 @@ async function onFiles(list: File[]) {
   await run(true)
 }
 
-// Cambiar el periodo o el asesor por defecto cambia la validación.
-watch([period, advisorId], () => {
-  if (stage.value === 'preview' && students.value.length && periodValid.value) void run(true)
+// Cambiar el asesor por defecto cambia la validación.
+watch(advisorId, () => {
+  if (stage.value === 'preview' && students.value.length) void run(true)
 })
 
 const statusMeta: Record<RowStatus, { label: string; tone: BadgeTone }> = {
   valid: { label: 'Lista', tone: 'success' },
   invalid: { label: 'Con errores', tone: 'danger' },
   created: { label: 'Creada', tone: 'success' },
-  partial: { label: 'Sin tesis', tone: 'warning' },
+  partial: { label: 'Sin asesor', tone: 'warning' },
   failed: { label: 'Falló', tone: 'danger' },
 }
 
@@ -148,7 +136,7 @@ const columns: TableColumn[] = [
   { key: 'row', label: '#', width: '3rem' },
   { key: 'name', label: 'Estudiante' },
   { key: 'email', label: 'Correo y contraseña', width: '17rem' },
-  { key: 'thesis', label: 'Tesis y asesor', width: '15rem', hideOnMobile: true },
+  { key: 'thesis', label: 'Carrera y asesor', width: '15rem', hideOnMobile: true },
   { key: 'status', label: 'Estado', width: '13rem' },
 ]
 
@@ -176,7 +164,7 @@ function downloadReport() {
   <UiModal
     v-model:open="open"
     title="Alta masiva de estudiantes"
-    description="Sube una planilla con los estudiantes: se crea su cuenta y, si indicas el título, su tesis con asesor."
+    description="Sube una planilla con los estudiantes: se crea su cuenta con carrera, mención y un asesor reservado. Cada estudiante registra después su propio tema."
     icon="users"
     size="xl"
     :persistent="working"
@@ -191,17 +179,11 @@ function downloadReport() {
         </UiAlert>
 
         <div class="grid gap-4 sm:grid-cols-2">
-          <UiInput
-            v-model="period"
-            label="Periodo de las tesis"
-            placeholder="2026-II"
-            :error="periodValid ? '' : 'Usa el formato AAAA-I o AAAA-II.'"
-          />
           <UiSelect
             v-model="advisorId"
             label="Asesor por defecto"
             :options="advisorOptions"
-            hint="Se usa en las filas con tesis que no traen asesor."
+            hint="Se usa en las filas que no traen asesor. Sin asesor, el estudiante entrega directo."
           />
         </div>
 
@@ -236,7 +218,7 @@ function downloadReport() {
         </template>
         <template v-else>
           <UiBadge tone="success" icon="check-circle">{{ summary.created }} creadas</UiBadge>
-          <UiBadge v-if="summary.partial" tone="warning" icon="alert-triangle">{{ summary.partial }} sin tesis</UiBadge>
+          <UiBadge v-if="summary.partial" tone="warning" icon="alert-triangle">{{ summary.partial }} sin asesor</UiBadge>
           <UiBadge v-if="summary.failed + summary.invalid" tone="danger" icon="x-circle">
             {{ summary.failed + summary.invalid }} no creadas
           </UiBadge>
@@ -276,11 +258,10 @@ function downloadReport() {
         </template>
 
         <template #cell-thesis="{ row }">
-          <template v-if="row.thesisTitle">
-            <p class="line-clamp-2 text-[12px] leading-snug text-text">{{ row.thesisTitle }}</p>
-            <p class="mt-0.5 truncate text-[11.5px] text-text-subtle">{{ row.advisor?.name ?? 'Sin asesor' }}</p>
-          </template>
-          <span v-else class="text-[12px] text-text-subtle">Solo cuenta</span>
+          <p class="line-clamp-2 text-[12px] leading-snug text-text">
+            {{ [row.career, row.mention].filter(Boolean).join(' · ') || '—' }}
+          </p>
+          <p class="mt-0.5 truncate text-[11.5px] text-text-subtle">{{ row.advisor?.name ?? 'Sin asesor' }}</p>
         </template>
 
         <template #cell-status="{ row }">

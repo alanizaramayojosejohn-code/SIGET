@@ -77,7 +77,9 @@ describe('Notificaciones (e2e)', () => {
     expect((await inbox(T.admin)).total).toBe(0); // quien hizo el cambio no se avisa a sí mismo
   });
 
-  it('sigue el ciclo de una tarea: asignada, entregada y revisada', async () => {
+  it('sigue el ciclo de una tarea: asignada, entregada como avance y revisada', async () => {
+    // Con el tema aprobado se abre el perfil, donde cae el avance de la entrega.
+    await http().patch(`/api/theses/${thesisId}`).set(bearer(T.carla)).send({ estado: 'tema_aprobado' }).expect(200);
     const assignment = await http()
       .post('/api/assignments')
       .set(bearer(T.carla))
@@ -88,18 +90,32 @@ describe('Notificaciones (e2e)', () => {
     let diego = await inbox(T.diego);
     expect(diego.data[0]).toMatchObject({ kind: 'tarea', title: 'Nueva tarea: Capítulo II', link: `/tareas/${taskId}` });
 
-    await http().post(`/api/tasks/${taskId}/submissions`).set(bearer(T.diego)).attach('file', pdf(), 'avance.pdf').expect(201);
+    const avance = await http()
+      .post(`/api/theses/${thesisId}/documents/perfil/advances`)
+      .set(bearer(T.diego))
+      .field('taskId', taskId)
+      .attach('file', pdf(), 'avance.pdf')
+      .expect(201);
     const carla = await inbox(T.carla);
-    expect(carla.data[0]).toMatchObject({ kind: 'entrega', title: 'Nueva entrega por revisar', link: '/revision' });
-    expect(carla.data[0].detail).toBe('Diego Mamani Peralta · Capítulo II (v1)');
+    expect(carla.data[0]).toMatchObject({
+      kind: 'entrega',
+      title: 'Nuevo avance del perfil',
+      link: `/mis-estudiantes/${thesisId}`,
+    });
+    expect(carla.data[0].detail).toBe('Diego Mamani Peralta · v1');
 
+    // Una sola notificación al cerrar la revisión, no una por observación.
     await http()
-      .post(`/api/tasks/${taskId}/review`)
+      .post(`/api/theses/advances/${avance.body.id}/review`)
       .set(bearer(T.carla))
-      .send({ decision: 'observado', observations: ['Falta el marco teórico'] })
+      .send({ decision: 'observado', comment: 'Falta el marco teórico' })
       .expect(200);
     diego = await inbox(T.diego);
-    expect(diego.data[0]).toMatchObject({ kind: 'revision', title: 'Entrega con observaciones', link: `/tareas/${taskId}` });
+    expect(diego.data[0]).toMatchObject({
+      kind: 'revision',
+      title: 'Tu avance del perfil tiene observaciones',
+      link: '/mi-proyecto',
+    });
   });
 
   it('avisa al estudiante de los cambios de estado y de las reuniones', async () => {

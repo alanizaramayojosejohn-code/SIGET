@@ -23,7 +23,7 @@
 | **Avance** | Una versión concreta de un documento de etapa. Puede ser **programado** (ligado a una entrega del tutor) o **libre** (subida espontánea del estudiante). |
 | **Observación** | Comentario del tutor o del jurado sobre un avance. Puede ser **general** (todo el documento) o **anclada** (una página/zona/texto concreto). |
 | **Dictamen** | Decisión formal (`aprobado` / `observado` / `rechazado`) del tutor o del jurado sobre un documento o avance. |
-| **Tribunal / Jurado** | Presidente, secretario y vocal designados por el administrador. Revisan perfil y proyecto, y evalúan la defensa. |
+| **Tribunal / Jurado** | Tres miembros, sin cargos, designados por el administrador. Revisan perfil y proyecto, y evalúan la defensa. |
 
 ---
 

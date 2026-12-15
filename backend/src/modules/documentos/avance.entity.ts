@@ -2,7 +2,12 @@ import { Column, Entity, JoinColumn, ManyToOne, OneToMany, Unique, type Relation
 import { Task } from '../asignaciones/tarea.entity.js';
 import { BaseEntity } from '../../database/base.entity.js';
 import { User } from '../usuarios/usuario.entity.js';
-import { ORIGENES_AVANCE, type OrigenAvance } from './constantes.js';
+import {
+  ESTADOS_REVISION_AVANCE,
+  ORIGENES_AVANCE,
+  type EstadoRevisionAvance,
+  type OrigenAvance,
+} from './constantes.js';
 import { DocumentoTesis } from './documento.entity.js';
 import { ObservacionAvance } from './observacion-avance.entity.js';
 
@@ -53,6 +58,22 @@ export class AvanceDocumento extends BaseEntity {
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'uploaded_by' })
   uploader: Relation<User>;
+
+  /** Revisión del tutor sobre esta versión. */
+  @Column({
+    name: 'review_status',
+    type: 'enum',
+    enum: ESTADOS_REVISION_AVANCE,
+    enumName: 'advance_review_status',
+    default: 'pendiente',
+  })
+  reviewStatus: EstadoRevisionAvance;
+
+  @Column({ name: 'reviewed_by', type: 'uuid', nullable: true })
+  reviewedBy: string | null;
+
+  @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true })
+  reviewedAt: Date | null;
 
   @OneToMany(() => ObservacionAvance, (o) => o.advance)
   observations: ObservacionAvance[];

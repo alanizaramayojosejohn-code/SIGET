@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { AppError, apiErrorMessage } from '@/lib/apiErrorMessage'
 import { useAsesorStore } from '@/stores/asesor'
@@ -8,9 +9,7 @@ import type { Material } from '@/models/estudiante.model'
 import {
   UiAvatar,
   UiButton,
-  UiCard,
   UiCheckbox,
-  UiEmptyState,
   UiFileDrop,
   UiIcon,
   UiIconButton,
@@ -18,15 +17,20 @@ import {
   UiModal,
   UiPageHeader,
   UiProgress,
+  UiTable,
   UiTextarea,
+  UiTooltip,
   cn,
   formatBytes,
   formatDate,
   formatRelative,
   useToast,
+  type TableColumn,
 } from '@/ui'
 
 const toast = useToast()
+const route = useRoute()
+const router = useRouter()
 const store = useAsesorStore()
 const { maestras, estudiantes } = storeToRefs(store)
 
@@ -37,6 +41,23 @@ const ordenadas = computed(() =>
 function vencida(m: Maestra) {
   return new Date(m.limite).getTime() < Date.now()
 }
+
+/** Cómo va cada estudiante en cada entrega. */
+const estados = computed(() => Object.fromEntries(ordenadas.value.map((m) => [m.id, store.estadoEntregaDe(m.id)])))
+
+const columns: TableColumn[] = [
+  { key: 'titulo', label: 'Entrega', width: '16rem' },
+  { key: 'limite', label: 'Límite', width: '12rem' },
+  { key: 'avance', label: 'Cumplimiento', width: '12rem' },
+  { key: 'seguimiento', label: 'Seguimiento', hideOnMobile: true },
+  { key: 'actions', label: '', width: '6.5rem', align: 'right' },
+]
+
+const grupos = [
+  { key: 'atrasados', label: 'Atrasado', icono: 'alert-triangle', clase: 'text-danger' },
+  { key: 'faltan', label: 'Falta', icono: 'clock', clase: 'text-text-subtle' },
+  { key: 'entregaron', label: 'Entregó', icono: 'check-circle', clase: 'text-success' },
+] as const
 
 // ── Formulario (crear / editar) ──────────────────────────────
 
@@ -112,6 +133,13 @@ async function guardar() {
   }
 }
 
+// Desde el Panel se llega con ?nueva=1 para programar una entrega directamente.
+onMounted(() => {
+  if (route.query.nueva === undefined) return
+  abrirForm()
+  router.replace({ query: {} })
+})
+
 // ── Eliminar ─────────────────────────────────────────────────
 
 const eliminando = ref<Maestra | null>(null)
@@ -148,54 +176,71 @@ async function eliminar() {
       </template>
     </UiPageHeader>
 
-    <ul v-if="ordenadas.length" class="grid gap-4 md:grid-cols-2">
-      <li v-for="m in ordenadas" :key="m.id" class="min-w-0">
-        <UiCard class="h-full">
-          <h2 class="text-[15px] font-semibold text-text">{{ m.titulo }}</h2>
-          <p v-if="m.descripcion" class="mt-1.5 text-[13px] leading-relaxed text-text-muted">{{ m.descripcion }}</p>
+    <UiTable
+      :columns="columns"
+      :rows="ordenadas"
+      fixed
+      min-width="62rem"
+      empty-icon="clipboard-list"
+      empty-title="Aún no creas entregas"
+      empty-description="Crea la primera y asígnala a tus estudiantes."
+      @row-click="(m: Maestra) => abrirForm(m)"
+    >
+      <template #cell-titulo="{ row }">
+        <p class="truncate text-[13px] font-medium text-text">{{ row.titulo }}</p>
+        <p v-if="row.descripcion" class="line-clamp-1 text-[11.5px] text-text-subtle">{{ row.descripcion }}</p>
+      </template>
 
-          <p :class="cn('mt-3 flex items-center gap-2 text-[12.5px]', vencida(m) ? 'text-danger' : 'text-text-subtle')">
-            <UiIcon name="clock" :size="14" />
-            {{ vencida(m) ? 'Venció' : 'Límite' }} {{ formatDate(m.limite) }} · {{ formatRelative(m.limite) }}
-          </p>
+      <template #cell-limite="{ row }">
+        <p :class="cn('text-[12.5px]', vencida(row) ? 'text-danger' : 'text-text')">
+          {{ vencida(row) ? 'Venció' : 'Límite' }} {{ formatDate(row.limite) }}
+        </p>
+        <p class="text-[11.5px] text-text-subtle">{{ formatRelative(row.limite) }}</p>
+      </template>
 
-          <div class="mt-4 flex items-center gap-1.5">
-            <UiAvatar
-              v-for="id in m.estudianteIds.slice(0, 4)"
-              :key="id"
-              :name="store.estudiantePorId(id)?.nombre"
-              size="xs"
-            />
-            <span v-if="m.estudianteIds.length > 4" class="text-[11.5px] text-text-subtle">
-              +{{ m.estudianteIds.length - 4 }}
-            </span>
-          </div>
+      <template #cell-avance="{ row }">
+        <UiProgress
+          :value="store.entregadosDe(row.id)"
+          :max="row.estudianteIds.length"
+          size="xs"
+          tone="accent"
+          :label="`${store.entregadosDe(row.id)} de ${row.estudianteIds.length}`"
+        />
+      </template>
 
-          <div class="mt-3">
-            <UiProgress
-              :value="store.entregadosDe(m.id)"
-              :max="m.estudianteIds.length"
-              size="xs"
-              tone="accent"
-              :label="`${store.entregadosDe(m.id)} de ${m.estudianteIds.length} entregaron`"
-            />
-          </div>
-
-          <template #footer>
-            <span class="flex-1" />
-            <UiButton variant="ghost" size="sm" icon="pencil" @click="abrirForm(m)">Editar</UiButton>
-            <UiButton variant="danger-soft" size="sm" icon="trash" @click="eliminando = m">Eliminar</UiButton>
+      <template #cell-seguimiento="{ row }">
+        <div class="flex flex-col gap-1.5">
+          <template v-for="g in grupos" :key="g.key">
+            <div v-if="estados[row.id]?.[g.key].length" class="flex flex-wrap items-center gap-1.5">
+              <span :class="cn('flex w-24 shrink-0 items-center gap-1 text-[11px] font-semibold uppercase tracking-wide', g.clase)">
+                <UiIcon :name="g.icono" :size="12" />{{ g.label }} · {{ estados[row.id][g.key].length }}
+              </span>
+              <RouterLink
+                v-for="e in estados[row.id][g.key]"
+                :key="e.id"
+                :to="{ name: 'estudiante-panel', params: { id: e.id } }"
+                class="flex items-center gap-1.5 rounded-full border border-border bg-surface-2 py-0.5 pr-2.5 pl-0.5 text-[11.5px] text-text transition-colors hover:border-border-strong"
+                @click.stop
+              >
+                <UiAvatar :name="e.nombre" size="xs" />
+                {{ e.nombre }}
+              </RouterLink>
+            </div>
           </template>
-        </UiCard>
-      </li>
-    </ul>
-    <UiEmptyState
-      v-else
-      bordered
-      icon="clipboard-list"
-      title="Aún no creas entregas"
-      description="Crea la primera y asígnala a tus estudiantes."
-    />
+        </div>
+      </template>
+
+      <template #cell-actions="{ row }">
+        <div class="flex items-center justify-end gap-1">
+          <UiTooltip content="Editar entrega">
+            <UiIconButton icon="pencil" label="Editar entrega" size="sm" @click="abrirForm(row)" />
+          </UiTooltip>
+          <UiTooltip content="Eliminar entrega">
+            <UiIconButton icon="trash" label="Eliminar entrega" size="sm" class="hover:text-danger" @click="eliminando = row" />
+          </UiTooltip>
+        </div>
+      </template>
+    </UiTable>
 
     <!-- ── Crear / editar ──────────────────────────────── -->
     <UiModal

@@ -1,6 +1,6 @@
-import { DataSource, Repository } from 'typeorm';
 import { BadRequestError, ConflictError, NotFoundError } from '../../core/http/errors.js';
-import type { PeriodoAcademico } from './periodo-academico.entity.js';
+import type { TesisRepository } from '../tesis/tesis.repository.js';
+import type { CatalogosRepository } from './catalogos.repository.js';
 import type {
   ActualizarLineaDto,
   ActualizarPeriodoDto,
@@ -8,15 +8,10 @@ import type {
   CrearLineaDto,
   CrearPeriodoDto,
 } from './dto/catalogo.dto.js';
-import type { LineaInvestigacion } from './linea-investigacion.entity.js';
-import { Tesis } from '../tesis/tesis.entity.js';
+import type { PeriodoAcademico } from './periodo-academico.entity.js';
 
 const VIOLACION_UNICA_POSTGRES = '23505';
 const esViolacionUnica = (error: unknown) => (error as { code?: string }).code === VIOLACION_UNICA_POSTGRES;
-
-/** Cuántas tesis usan una línea (la tesis guarda el nombre de la línea, no su id). */
-const usoDe = (tesis: Repository<Tesis>, nombre: string) =>
-  tesis.createQueryBuilder('t').where('lower(btrim(t.linea)) = lower(btrim(:nombre))', { nombre }).getCount();
 
 const vistaPeriodo = (periodo: PeriodoAcademico) => ({
   id: periodo.id,
@@ -29,42 +24,42 @@ const vistaPeriodo = (periodo: PeriodoAcademico) => ({
 /** Catálogos: líneas de investigación y periodos académicos. */
 export class CatalogosService {
   constructor(
-    private readonly lineas: Repository<LineaInvestigacion>,
-    private readonly periodos: Repository<PeriodoAcademico>,
-    private readonly tesis: Repository<Tesis>,
-    private readonly db: DataSource,
+    private readonly repo: CatalogosRepository,
+    private readonly tesis: TesisRepository,
   ) {}
+
+  // ── Carreras y menciones ─────────────────────────────────────
+
+  async listarCarreras() {
+    const carreras = await this.repo.listarCarreras();
+    return carreras.map((c) => ({
+      id: c.id,
+      nombre: c.nombre,
+      menciones: c.menciones.map((m) => ({ id: m.id, nombre: m.nombre })),
+    }));
+  }
 
   // ── Líneas de investigación ──────────────────────────────────
 
   async listarLineas(consulta: ConsultaLineas) {
-    const filas = await this.lineas.find({
-      where: consulta.activo === undefined ? {} : { activo: consulta.activo },
-      order: { nombre: 'ASC' },
-    });
-    const conteos: { line: string; n: number }[] = await this.tesis
-      .createQueryBuilder('t')
-      .select('lower(btrim(t.linea))', 'line')
-      .addSelect('count(*)::int', 'n')
-      .groupBy('lower(btrim(t.linea))')
-      .getRawMany();
-    const porNombre = new Map(conteos.map((conteo) => [conteo.line, conteo.n]));
+    const filas = await this.repo.listarLineas(consulta.activo);
+    const conteos = await this.tesis.contarPorLineaAgrupado();
     return filas.map((linea) => ({
       id: linea.id,
       nombre: linea.nombre,
       activo: linea.activo,
-      tesis: porNombre.get(linea.nombre.toLowerCase()) ?? 0,
+      tesis: conteos.get(linea.nombre.toLowerCase()) ?? 0,
     }));
   }
 
   async crearLinea(dto: CrearLineaDto) {
     try {
-      const guardada = await this.lineas.save(this.lineas.create({ nombre: dto.nombre }));
+      const guardada = await this.repo.crearLinea(dto.nombre);
       return {
         id: guardada.id,
         nombre: guardada.nombre,
         activo: guardada.activo,
-        tesis: await usoDe(this.tesis, guardada.nombre),
+        tesis: await this.tesis.contarPorLinea(guardada.nombre),
       };
     } catch (error) {
       if (esViolacionUnica(error)) throw new ConflictError('Ya existe una línea con ese nombre');
@@ -74,22 +69,17 @@ export class CatalogosService {
 
   /** Renombrar una línea actualiza también las tesis que la usan, para no dejarlas huérfanas. */
   async actualizarLinea(id: string, dto: ActualizarLineaDto) {
-    const linea = await this.lineas.findOneBy({ id });
+    const linea = await this.repo.buscarLinea(id);
     if (!linea) throw new NotFoundError('Línea no encontrada');
 
     try {
-      await this.db.transaction(async (tx) => {
+      await this.repo.transaccion(async (tx, tesisTx) => {
         if (dto.nombre !== undefined && dto.nombre !== linea.nombre) {
-          await tx
-            .createQueryBuilder()
-            .update(Tesis)
-            .set({ linea: dto.nombre })
-            .where('lower(btrim(line)) = lower(btrim(:old))', { old: linea.nombre })
-            .execute();
+          await tesisTx.renombrarLinea(linea.nombre, dto.nombre);
           linea.nombre = dto.nombre;
         }
         if (dto.activo !== undefined) linea.activo = dto.activo;
-        await tx.save(linea);
+        await tx.guardarLinea(linea);
       });
     } catch (error) {
       if (esViolacionUnica(error)) throw new ConflictError('Ya existe una línea con ese nombre');
@@ -99,40 +89,38 @@ export class CatalogosService {
       id: linea.id,
       nombre: linea.nombre,
       activo: linea.activo,
-      tesis: await usoDe(this.tesis, linea.nombre),
+      tesis: await this.tesis.contarPorLinea(linea.nombre),
     };
   }
 
   /** Solo se borra una línea sin tesis; si tiene, se desactiva. */
   async eliminarLinea(id: string) {
-    const linea = await this.lineas.findOneBy({ id });
+    const linea = await this.repo.buscarLinea(id);
     if (!linea) throw new NotFoundError('Línea no encontrada');
-    if (await usoDe(this.tesis, linea.nombre)) {
+    if (await this.tesis.contarPorLinea(linea.nombre)) {
       throw new ConflictError('Hay tesis en esta línea: desactívala en lugar de borrarla');
     }
-    await this.lineas.remove(linea);
+    await this.repo.eliminarLinea(linea);
   }
 
   // ── Periodos académicos ──────────────────────────────────────
 
   async listarPeriodos() {
-    const filas = await this.periodos.find({ order: { iniciaEn: 'DESC' } });
+    const filas = await this.repo.listarPeriodos();
     return filas.map(vistaPeriodo);
   }
 
   async crearPeriodo(dto: CrearPeriodoDto) {
     this.validarFechas(dto.iniciaEn, dto.terminaEn);
     try {
-      const guardado = await this.db.transaction(async (tx) => {
-        if (dto.vigente) await tx.update(this.periodos.target, { vigente: true }, { vigente: false });
-        return tx.save(
-          tx.create(this.periodos.target, {
-            codigo: dto.codigo,
-            iniciaEn: dto.iniciaEn,
-            terminaEn: dto.terminaEn,
-            vigente: dto.vigente ?? false,
-          }),
-        );
+      const guardado = await this.repo.transaccion(async (tx) => {
+        if (dto.vigente) await tx.quitarVigencia();
+        return tx.crearPeriodo({
+          codigo: dto.codigo,
+          iniciaEn: dto.iniciaEn,
+          terminaEn: dto.terminaEn,
+          vigente: dto.vigente ?? false,
+        });
       });
       return vistaPeriodo(guardado);
     } catch (error) {
@@ -142,20 +130,18 @@ export class CatalogosService {
   }
 
   async actualizarPeriodo(id: string, dto: ActualizarPeriodoDto) {
-    const periodo = await this.periodos.findOneBy({ id });
+    const periodo = await this.repo.buscarPeriodo(id);
     if (!periodo) throw new NotFoundError('Periodo no encontrado');
     const iniciaEn = dto.iniciaEn ?? periodo.iniciaEn;
     const terminaEn = dto.terminaEn ?? periodo.terminaEn;
     this.validarFechas(iniciaEn, terminaEn);
 
-    await this.db.transaction(async (tx) => {
-      if (dto.vigente === true && !periodo.vigente) {
-        await tx.update(this.periodos.target, { vigente: true }, { vigente: false });
-      }
+    await this.repo.transaccion(async (tx) => {
+      if (dto.vigente === true && !periodo.vigente) await tx.quitarVigencia();
       periodo.iniciaEn = iniciaEn;
       periodo.terminaEn = terminaEn;
       if (dto.vigente !== undefined) periodo.vigente = dto.vigente;
-      await tx.save(periodo);
+      await tx.guardarPeriodo(periodo);
     });
     return vistaPeriodo(periodo);
   }

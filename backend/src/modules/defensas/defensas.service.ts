@@ -1,6 +1,6 @@
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../core/http/errors.js';
 import type { DocumentosRepository } from '../documentos/documentos.repository.js';
-import { ROLES_JURADO } from '../tesis/constantes.js';
+import { TAMANO_TRIBUNAL } from '../tesis/constantes.js';
 import type { TesisRepository } from '../tesis/tesis.repository.js';
 import type { TesisService } from '../tesis/tesis.service.js';
 import type { User } from '../usuarios/usuario.entity.js';
@@ -18,9 +18,6 @@ import type {
   NotaDefensaDto,
 } from './dto/defensa.dto.js';
 import { vistaDefensa } from './vistas.js';
-
-/** El jurado completo tiene tres miembros: presidente, secretario y vocal. */
-const TAMANO_JURADO = ROLES_JURADO.length;
 
 const redondear1 = (numero: number) => Math.round(numero * 10) / 10;
 
@@ -67,7 +64,7 @@ export class DefensasService {
     if (tesis.estado !== 'sustentacion') {
       throw new ConflictError('La tesis debe estar en estado «sustentacion» (informe aprobado por el jurado)');
     }
-    if (tesis.jurado.length !== TAMANO_JURADO) throw new ConflictError('La tesis no tiene el jurado completo');
+    if (tesis.jurado.length !== TAMANO_TRIBUNAL) throw new ConflictError('La tesis no tiene el tribunal completo');
 
     // El proyecto debe haber sido aprobado por el jurado: no basta con el estado de la tesis.
     const proyecto = await this.documentos.buscarPorTipo(tesis.id, 'proyecto');
@@ -137,16 +134,14 @@ export class DefensasService {
   }
 
   /**
-   * Da la defensa por realizada. Lo hace coordinación o el presidente del jurado, y solo cuando ya
-   * llegó la fecha. A partir de aquí el jurado puede registrar sus notas en el acta.
+   * Da la defensa por realizada. Lo hace coordinación o cualquier miembro del tribunal, y solo cuando
+   * ya llegó la fecha. A partir de aquí el tribunal puede registrar la calificación final.
    */
   async realizar(usuario: User, id: string) {
     const defensa = await this.cargar(id);
-    const esPresidente = defensa.thesis.jurado.some(
-      (vinculo) => vinculo.juradoId === usuario.id && vinculo.rol === 'presidente',
-    );
-    if (usuario.role !== 'administrador' && !esPresidente) {
-      throw new ForbiddenError('Solo coordinación o el presidente del jurado pueden dar la defensa por realizada');
+    const esDelTribunal = defensa.thesis.jurado.some((vinculo) => vinculo.juradoId === usuario.id);
+    if (usuario.role !== 'administrador' && !esDelTribunal) {
+      throw new ForbiddenError('Solo coordinación o el tribunal pueden dar la defensa por realizada');
     }
 
     await this.repo.transaccion(async (tx) => {
@@ -166,58 +161,33 @@ export class DefensasService {
   // ── Acta ─────────────────────────────────────────────────────
 
   /**
-   * Un miembro del jurado registra (o corrige) su nota de la defensa ya realizada, mientras el acta
-   * siga abierta. Las notas son de 0 a 20, en pasos de 0,5.
+   * Registra la calificación final de la defensa ya realizada (un miembro del tribunal o coordinación)
+   * y cierra el acta. La nota va de 0 a 100, con un decimal como máximo; con 51 o más la tesis queda
+   * `aprobada`, si no `desaprobada`.
    */
   async calificar(usuario: User, id: string, dto: NotaDefensaDto) {
-    if (!Number.isInteger(dto.score * 2)) throw new BadRequestError('La nota debe ir en pasos de 0,5');
+    if (Math.abs(dto.score * 10 - Math.round(dto.score * 10)) > 1e-9) {
+      throw new BadRequestError('La nota admite un decimal como máximo');
+    }
 
-    await this.repo.transaccion(async (tx, tesisTx) => {
-      // Bloquea la defensa: una nota no puede entrar mientras otro miembro cierra el acta.
-      const defensa = await this.bloquearDefensa(tx, id);
-      if (!(await tesisTx.esMiembroJurado(defensa.thesisId, usuario.id))) {
-        throw new ForbiddenError('Solo los miembros del jurado registran notas en el acta');
-      }
-      this.verificarActaAbierta(defensa);
-
-      const observaciones = dto.observations?.trim();
-      await tx.fijarNota(id, usuario.id, dto.score, observaciones);
-    });
-    return this.obtener(usuario, id);
-  }
-
-  /**
-   * Cierra el acta (un miembro del jurado o coordinación) cuando los tres miembros ya pusieron su nota:
-   * la nota final es el promedio, y con 11 o más la tesis queda `aprobada`; si no, `desaprobada`.
-   */
-  async cerrar(usuario: User, id: string) {
     await this.repo.transaccion(async (tx, tesisTx) => {
       const defensa = await this.bloquearDefensa(tx, id);
       const jurado = await tesisTx.listarJurado(defensa.thesisId);
       if (usuario.role !== 'administrador' && !jurado.some((miembro) => miembro.juradoId === usuario.id)) {
-        throw new ForbiddenError('Solo el jurado o coordinación pueden cerrar el acta');
+        throw new ForbiddenError('Solo el tribunal o coordinación pueden calificar la defensa');
       }
       this.verificarActaAbierta(defensa);
+      if (jurado.length !== TAMANO_TRIBUNAL) throw new ConflictError('La tesis no tiene el tribunal completo');
 
       const tesis = await tesisTx.bloquearTesis(defensa.thesisId);
       if (!tesis) throw new NotFoundError('Tesis no encontrada');
       if (tesis.estado !== 'sustentacion') throw new ConflictError('La tesis ya no está en defensa');
 
-      const notas = await tx.listarNotas(id);
-      const dadas = jurado.map((miembro) => notas.find((nota) => nota.jurorId === miembro.juradoId)?.score);
-      const faltantes = dadas.filter((nota) => nota === undefined).length;
-      if (jurado.length !== TAMANO_JURADO || faltantes > 0) {
-        throw new ConflictError(
-          jurado.length !== TAMANO_JURADO
-            ? 'La tesis no tiene el jurado completo'
-            : `Faltan las notas de ${faltantes} miembro(s) del jurado`,
-        );
-      }
-
-      const notaFinal = redondear1((dadas as number[]).reduce((suma, nota) => suma + nota, 0) / dadas.length);
+      defensa.finalScore = redondear1(dto.score);
+      defensa.finalObservations = dto.observations?.trim() ?? '';
+      defensa.gradedBy = usuario.id;
       defensa.closedAt = new Date();
-      defensa.finalScore = notaFinal;
-      defensa.result = notaFinal >= NOTA_APROBATORIA ? 'aprobado' : 'desaprobado';
+      defensa.result = defensa.finalScore >= NOTA_APROBATORIA ? 'aprobado' : 'desaprobado';
       await tx.guardar(defensa);
 
       tesis.estado = defensa.result === 'aprobado' ? 'aprobada' : 'desaprobada';

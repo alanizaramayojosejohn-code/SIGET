@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import DocumentoObservaciones from '@/components/avances/DocumentoObservaciones.vue'
+import ChecklistPerfilResumen from '@/components/proyecto/ChecklistPerfilResumen.vue'
 import DocumentoViewer from '@/components/DocumentoViewer.vue'
 import type { AvanceApi, DictamenApi } from '@/models/documento.model'
 import { UiBadge, UiCard, UiModal, formatBytes, formatDateTime } from '@/ui'
@@ -19,6 +20,10 @@ const props = defineProps<{
 }>()
 
 const observaciones = computed(() => props.avance?.observations ?? [])
+
+const foco = ref<{ id: string; n: number } | null>(null)
+let activaciones = 0
+const activar = (id: string) => (foco.value = { id, n: ++activaciones })
 </script>
 
 <template>
@@ -30,8 +35,8 @@ const observaciones = computed(() => props.avance?.observations ?? [])
     :description="descripcion ?? (avance ? `Versión ${avance.version} · ${formatBytes(avance.sizeBytes)} · ${formatDateTime(avance.uploadedAt)}` : undefined)"
   >
     <div v-if="avance" class="grid items-start gap-5 lg:grid-cols-5">
-      <div class="min-w-0 lg:col-span-3">
-        <DocumentoViewer :archivo="avance" :puede-observar="false" />
+      <div class="h-[70vh] min-w-0 lg:col-span-3">
+        <DocumentoViewer :archivo="avance" :puede-observar="false" :foco="foco" @activar="activar" />
       </div>
 
       <div class="flex min-w-0 flex-col gap-4 lg:col-span-2">
@@ -43,10 +48,13 @@ const observaciones = computed(() => props.avance?.observations ?? [])
           <ul v-if="votos?.length" class="mt-3 divide-y divide-border-subtle">
             <li v-for="v in votos" :key="v.id" class="flex flex-wrap items-start gap-2 py-2.5 first:pt-0 last:pb-0">
               <UiBadge :tone="v.decision === 'aprobado' ? 'success' : 'warning'" size="sm">
-                {{ v.decision === 'aprobado' ? 'Aprueba' : 'Observa' }}
+                {{ v.checklist ? (v.decision === 'aprobado' ? 'Tema aprobado' : 'Rechazado') : v.decision === 'aprobado' ? 'Aprueba' : 'Observa' }}
               </UiBadge>
-              <span class="min-w-0 flex-1 text-[13px] text-text">{{ v.comment || 'Sin comentario' }}</span>
+              <span class="min-w-0 flex-1 text-[13px] text-text">
+                {{ v.comment || (v.checklist ? 'Formulario de evaluación' : 'Sin comentario') }}
+              </span>
               <span class="text-[11px] text-text-subtle">{{ v.actor.name }}</span>
+              <ChecklistPerfilResumen v-if="v.checklist" :checklist="v.checklist" class="w-full" />
             </li>
           </ul>
         </UiCard>
@@ -55,7 +63,12 @@ const observaciones = computed(() => props.avance?.observations ?? [])
           <p v-if="avance.comment" class="mb-3 rounded-md bg-surface-3 px-2.5 py-2 text-[12.5px] text-text-muted">
             <span class="font-medium text-text">Tu comentario:</span> {{ avance.comment }}
           </p>
-          <DocumentoObservaciones :observaciones="observaciones" vacio="Todavía no hay observaciones sobre esta versión." />
+          <DocumentoObservaciones
+            :observaciones="observaciones"
+            :activa="foco?.id"
+            vacio="Todavía no hay observaciones sobre esta versión."
+            @activar="activar"
+          />
         </UiCard>
       </div>
     </div>

@@ -16,6 +16,7 @@ import {
 import {
   ESTADOS_DEFENSA,
   MODALIDADES_DEFENSA,
+  NOTA_MAXIMA,
   type EstadoDefensa,
   type ModalidadDefensa,
 } from '../constantes.js';
@@ -107,7 +108,7 @@ export class ListarDefensasDto {
 export class NotaDefensaDto {
   @IsNumber({ allowNaN: false, allowInfinity: false })
   @Min(0)
-  @Max(20)
+  @Max(NOTA_MAXIMA)
   score: number;
 
   @IsOptional()

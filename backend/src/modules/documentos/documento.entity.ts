@@ -8,11 +8,12 @@ import {
   type TipoDocumento,
 } from './constantes.js';
 import { AvanceDocumento } from './avance.entity.js';
-import { DictamenDocumento } from './dictamen.entity.js';
+import { EnvioFormal } from './envio.entity.js';
 
 /**
  * Documento de una etapa de la tesis (`perfil` o `proyecto`). Tiene un historial lineal
- * de avances y su propio estado; el estado global de la tesis se deriva de él.
+ * de avances (borradores), los envíos formales a los tribunales y su propio estado; el
+ * estado global de la tesis se deriva de él.
  */
 @Entity('thesis_documents')
 @Unique(['thesisId', 'tipo'])
@@ -41,8 +42,8 @@ export class DocumentoTesis extends BaseEntity {
   currentVersion: number;
 
   /**
-   * Versión aprobada por el tutor y enviada al jurado. Es la instantánea que revisa el
-   * jurado: las versiones posteriores no cambian lo que ya se envió.
+   * Avance del último envío formal. Es la instantánea que revisan los tribunales: los
+   * avances posteriores no cambian lo que ya se envió.
    */
   @Column({ name: 'approved_advance_id', type: 'uuid', nullable: true })
   approvedAdvanceId: string | null;
@@ -50,6 +51,6 @@ export class DocumentoTesis extends BaseEntity {
   @OneToMany(() => AvanceDocumento, (a) => a.document)
   avances: AvanceDocumento[];
 
-  @OneToMany(() => DictamenDocumento, (d) => d.document)
-  dictamenes: DictamenDocumento[];
+  @OneToMany(() => EnvioFormal, (e) => e.document)
+  envios: EnvioFormal[];
 }

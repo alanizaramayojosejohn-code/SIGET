@@ -12,7 +12,7 @@ interface Deps extends DesignacionesSesion {
 }
 
 /** Modal para asignar el asesor a una propuesta sin asesor. */
-export function useAsignarAsesor({ advisors, pendingAdvisors, saving, history, sessionCount, actor }: Deps) {
+export function useAsignarAsesor({ advisors, pendingAdvisors, saving, cargarRecientes }: Deps) {
   const toast = useToast()
 
   // ── Modal: asignar asesor ──────────────────────────────────
@@ -25,13 +25,10 @@ export function useAsignarAsesor({ advisors, pendingAdvisors, saving, history, s
     advisors.value.map((a) => ({
       value: a.id,
       label: `${a.name} · ${a.load}/${a.capacity}${a.load >= a.capacity ? ' (sin cupo)' : ''}`,
+      // El servidor rechaza siempre al docente sin cupo: no se ofrece como opción.
+      disabled: a.load >= a.capacity,
     })),
   )
-
-  const selectedAdvisorFull = computed(() => {
-    const found = advisors.value.find((a) => a.id === selectedAdvisor.value)
-    return found ? found.load >= found.capacity : false
-  })
 
   const advisorTargetDetails = computed<DescriptionItem[]>(() => {
     if (!advisorTarget.value) return []
@@ -68,21 +65,7 @@ export function useAsignarAsesor({ advisors, pendingAdvisors, saving, history, s
     advisor.load += 1
     pendingAdvisors.value = pendingAdvisors.value.filter((row) => row.id !== target.id)
 
-    history.value = [
-      {
-        id: `h-${target.id}`,
-        title: `Asesor asignado · ${target.code}`,
-        description: `${advisor.name} queda a cargo de «${target.title}».`,
-        date: new Date().toISOString(),
-        actor: actor.value,
-        actorRole: 'Coordinación',
-        icon: 'user-check',
-        tone: 'accent',
-      },
-      ...history.value,
-    ]
-
-    sessionCount.value += 1
+    void cargarRecientes()
     advisorModalOpen.value = false
     toast.success('Asesor asignado', { description: `${target.code} · ${advisor.name}`, icon: 'user-check' })
   }
@@ -92,7 +75,6 @@ export function useAsignarAsesor({ advisors, pendingAdvisors, saving, history, s
     advisorTarget,
     selectedAdvisor,
     advisorOptions,
-    selectedAdvisorFull,
     advisorTargetDetails,
     openAdvisorModal,
     confirmAdvisor,

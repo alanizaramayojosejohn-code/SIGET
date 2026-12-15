@@ -18,6 +18,7 @@ import {
   type DropdownItem,
   formatRelative,
 } from '@/ui'
+import type { UserRole } from '@/models/usuario.model'
 import type { NavSection } from '@/models/vistas.model'
 
 const router = useRouter()
@@ -47,31 +48,28 @@ const sectionsByRole: NavSection[] = [
     title: 'Principal',
     links: [
       { label: 'Panel', icon: 'layout-dashboard' },
-      { label: 'Tesis', icon: 'book-open', to: '/tesis', roles: ['docente', 'administrador'] },
-      { label: 'Tesis asignadas', icon: 'book-open', to: '/tesis-asignadas', roles: ['jurado'] },
+      { label: 'Proyectos de grado', icon: 'book-open', to: '/tesis', roles: ['administrador'] },
+      { label: 'Proyectos asignados', icon: 'book-open', to: '/tesis-asignadas', roles: ['jurado'] },
     ],
   },
   {
     title: 'Seguimiento',
     links: [
       { label: 'Mis estudiantes', icon: 'users', to: '/mis-estudiantes', roles: ['docente'] },
-      { label: 'Mis tareas', icon: 'clipboard-list', to: '/tareas', roles: ['universitario'] },
-      { label: 'Mis tutores', icon: 'users', to: '/tutores', roles: ['universitario'] },
-      { label: 'Informe final', icon: 'file-text', to: '/informe-final', roles: ['universitario'] },
+      { label: 'Mi proyecto', icon: 'file-text', to: '/mi-proyecto', roles: ['universitario'] },
+      { label: 'Avances', icon: 'clipboard-list', to: '/tareas', roles: ['universitario'] },
       { label: 'Entregas', icon: 'clipboard-list', to: '/entregas', roles: ['docente'] },
       { label: 'Agenda', icon: 'calendar-check', to: '/agenda' },
-      { label: 'Cronograma', icon: 'calendar', to: '/cronograma' },
       { label: 'Revisión', icon: 'inbox', to: '/revision', roles: ['docente'] },
     ],
   },
   {
-    title: 'Jurado',
+    title: 'Tribunales',
     links: [
-      { label: 'Designaciones', icon: 'scale', to: '/designaciones', roles: ['docente', 'jurado', 'administrador'] },
-      { label: 'Defensas', icon: 'calendar-check', to: '/gestion/sustentaciones', roles: ['docente', 'administrador'] },
+      { label: 'Designaciones', icon: 'scale', to: '/designaciones', roles: ['administrador'] },
+      { label: 'Defensas', icon: 'calendar-check', to: '/gestion/sustentaciones', roles: ['administrador'] },
       { label: 'Defensas', icon: 'calendar-check', to: '/sustentaciones', roles: ['jurado'] },
-      { label: 'Actas', icon: 'award', to: '/gestion/actas', roles: ['docente', 'administrador'] },
-      { label: 'Actas', icon: 'award', to: '/actas', roles: ['jurado'] },
+      { label: 'Actas', icon: 'award', to: '/gestion/actas', roles: ['administrador'] },
     ],
   },
   {
@@ -98,15 +96,35 @@ const sections = computed<NavSection[]>(() =>
 
 const role = computed(() => roleMeta[userRole.value])
 
-const userMenu: DropdownItem[] = [
+/** Otros roles de la cuenta, para cambiar sin cerrar sesión. */
+const otrosRoles = computed(() => (auth.user?.roles ?? []).filter((r) => r !== userRole.value))
+
+const userMenu = computed<DropdownItem[]>(() => [
   { header: 'Sesión' },
   { label: 'Mi perfil', icon: 'user', value: 'profile' },
   { label: 'Preferencias', icon: 'settings', value: 'profile' },
+  ...(otrosRoles.value.length
+    ? [
+        { divider: true },
+        { header: 'Cambiar de rol' },
+        ...otrosRoles.value.map((r) => ({
+          label: `Ingresar como ${roleMeta[r].label.toLowerCase()}`,
+          icon: roleMeta[r].icon,
+          value: `switch:${r}`,
+        })),
+      ]
+    : []),
   { divider: true },
   { label: 'Cerrar sesión', icon: 'log-out', danger: true, value: 'logout' },
-]
+])
 
-function onUserMenuSelect(item: DropdownItem) {
+async function onUserMenuSelect(item: DropdownItem) {
+  const value = String(item.value ?? '')
+  if (value.startsWith('switch:')) {
+    await auth.selectRole(value.slice(7) as UserRole)
+    router.push(auth.homePath)
+    return
+  }
   if (item.value === 'profile') router.push('/perfil')
   if (item.value === 'logout') {
     auth.logout()
@@ -402,7 +420,7 @@ function abrirAviso(n: NotificacionApi) {
         <div
           class="mx-auto flex w-full max-w-[90rem] flex-col items-center justify-between gap-2 text-[11.5px] text-text-subtle sm:flex-row"
         >
-          <p>SIGET · Sistema de Gestión de Tesis — Escuela Profesional de Ingeniería de Sistemas</p>
+          <p>SIGET · Sistema de Gestión de Proyectos de Grado — Escuela Profesional de Ingeniería de Sistemas</p>
           <p>{{ userEmail }}</p>
         </div>
       </footer>

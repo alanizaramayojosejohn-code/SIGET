@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsIn,
@@ -11,6 +12,7 @@ import {
   Length,
   Matches,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -18,6 +20,7 @@ import {
   ESTADOS_TESIS,
   MODALIDADES_TESIS,
   ROLES_TUTOR,
+  TAMANO_TRIBUNAL,
   type EstadoTesis,
   type ModalidadTesis,
   type RolTutor,
@@ -37,6 +40,12 @@ export class AsignacionTutorDto {
 export class FijarRolTutorDto {
   @IsIn(ROLES_TUTOR)
   role: RolTutor;
+}
+
+/** Cambio de asesor: el nuevo docente que reemplaza al asesor actual. */
+export class ReasignarAsesorDto {
+  @IsUUID()
+  tutorId: string;
 }
 
 export class CrearTesisDto {
@@ -85,6 +94,57 @@ export class ActualizarTesisDto {
   estado?: EstadoTesis;
 }
 
+/** El estudiante registra su tema: eso crea su proyecto de grado. */
+export class RegistrarTemaDto {
+  @IsString()
+  @Length(5, 500)
+  title: string;
+
+  @IsString()
+  @Length(10, 3000)
+  description: string;
+
+  @IsString()
+  @Length(2, 120)
+  line: string;
+
+  @IsIn(MODALIDADES_TESIS)
+  modality: ModalidadTesis;
+}
+
+/** Cambios que el estudiante puede hacer a su tema mientras no esté aprobado. */
+export class ActualizarTemaDto {
+  @IsOptional()
+  @IsString()
+  @Length(5, 500)
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(10, 3000)
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(2, 120)
+  line?: string;
+
+  @IsOptional()
+  @IsIn(MODALIDADES_TESIS)
+  modality?: ModalidadTesis;
+}
+
+/** Decisión del asesor sobre el tema. */
+export class DictamenTemaDto {
+  @IsIn(['aprobado', 'observado'])
+  decision: 'aprobado' | 'observado';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  comment?: string;
+}
+
 export class ConsultaTesis {
   @IsOptional()
   @Type(() => Number)
@@ -120,12 +180,10 @@ export class ConsultaTesis {
 }
 
 export class DesignarJuradoDto {
-  @IsUUID()
-  presidentId: string;
-
-  @IsUUID()
-  secretaryId: string;
-
-  @IsUUID()
-  vocalId: string;
+  /** Los tres miembros del tribunal; no tienen cargo. */
+  @IsArray()
+  @ArrayMinSize(TAMANO_TRIBUNAL)
+  @ArrayMaxSize(TAMANO_TRIBUNAL)
+  @IsUUID('all', { each: true })
+  memberIds: string[];
 }

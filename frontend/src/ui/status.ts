@@ -1,7 +1,6 @@
 import type { RoleMeta, UserRole } from '@/models/usuario.model'
 import type { MetaEstado, EstadoTesis } from '@/models/tesis.model'
 import type { EventoTipo, TareaEstado } from '@/models/estudiante.model'
-import type { Dictamen, EvalEstado } from '@/models/jurado.model'
 import type { IconName } from './icons'
 import type { BadgeTone } from './types'
 
@@ -13,37 +12,37 @@ export const thesisStatusMeta: Record<EstadoTesis, MetaEstado> = {
     etiqueta: 'Propuesta',
     tono: 'neutral',
     icono: 'file-text',
-    pista: 'Registrada, a la espera de revisión del tema',
+    pista: 'Tema registrado, a la espera de la decisión del asesor',
   },
   observada: {
     etiqueta: 'Observada',
     tono: 'warning',
     icono: 'alert-triangle',
-    pista: 'Con observaciones por levantar',
+    pista: 'Tema con observaciones del asesor por corregir',
   },
   tema_aprobado: {
     etiqueta: 'Tema aprobado',
     tono: 'info',
     icono: 'check-circle',
-    pista: 'Tema y asesor aprobados por coordinación',
+    pista: 'Tema aprobado: ya se puede entregar el perfil',
   },
   en_desarrollo: {
     etiqueta: 'En desarrollo',
     tono: 'accent',
     icono: 'workflow',
-    pista: 'Ejecución del plan de tesis con seguimiento del asesor',
+    pista: 'Avances y correcciones con seguimiento del asesor',
   },
   en_revision: {
     etiqueta: 'En revisión',
     tono: 'warning',
     icono: 'eye',
-    pista: 'Informe final en revisión',
+    pista: 'Documento en revisión del asesor o de coordinación',
   },
   jurado: {
-    etiqueta: 'Con jurado',
+    etiqueta: 'Con tribunal',
     tono: 'violet',
     icono: 'scale',
-    pista: 'Jurado designado, en evaluación del informe',
+    pista: 'Tribunales designados, revisando el documento',
   },
   sustentacion: {
     etiqueta: 'Defensa',
@@ -55,13 +54,13 @@ export const thesisStatusMeta: Record<EstadoTesis, MetaEstado> = {
     etiqueta: 'Aprobada',
     tono: 'success',
     icono: 'award',
-    pista: 'Defendida y aprobada por el jurado',
+    pista: 'Defendida y aprobada por los tribunales',
   },
   desaprobada: {
     etiqueta: 'Desaprobada',
     tono: 'danger',
     icono: 'x-circle',
-    pista: 'Desaprobada por el jurado',
+    pista: 'Desaprobada en la defensa',
   },
   archivada: {
     etiqueta: 'Archivada',
@@ -85,7 +84,7 @@ export const thesisFlow: EstadoTesis[] = [
 export const roleMeta: Record<UserRole, RoleMeta> = {
   universitario: { label: 'Universitario', tone: 'accent', icon: 'graduation-cap' },
   docente: { label: 'Docente', tone: 'primary', icon: 'user-check' },
-  jurado: { label: 'Jurado', tone: 'violet', icon: 'scale' },
+  jurado: { label: 'Tribunal', tone: 'violet', icon: 'scale' },
   administrador: { label: 'Administrador', tone: 'danger', icon: 'shield-check' },
 }
 
@@ -105,16 +104,3 @@ export const eventoTipoMeta: Record<EventoTipo, { label: string; tone: BadgeTone
   sustentacion: { label: 'Defensa', tone: 'primary', icon: 'calendar-check' },
 }
 
-/** Dictamen del jurado sobre una evaluación. */
-export const dictamenMeta: Record<Dictamen, { label: string; tone: BadgeTone; icon: IconName }> = {
-  aprobado: { label: 'Aprobado', tone: 'success', icon: 'check-circle' },
-  observado: { label: 'Observado', tone: 'warning', icon: 'alert-triangle' },
-  desaprobado: { label: 'Desaprobado', tone: 'danger', icon: 'x-circle' },
-}
-
-/** Avance de la evaluación de una tesis por parte del jurado. */
-export const evalEstadoMeta: Record<EvalEstado, { label: string; tone: BadgeTone; icon: IconName }> = {
-  pendiente: { label: 'Por evaluar', tone: 'neutral', icon: 'clock' },
-  en_evaluacion: { label: 'En evaluación', tone: 'info', icon: 'pencil' },
-  dictaminada: { label: 'Dictaminada', tone: 'success', icon: 'check-circle' },
-}

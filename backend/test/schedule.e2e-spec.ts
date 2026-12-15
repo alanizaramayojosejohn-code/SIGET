@@ -213,7 +213,14 @@ describe('Cronograma (e2e)', () => {
     });
 
     it('la entrega deja de aparecer al entregar y vuelve si queda observada', async () => {
-      await http().post(`/api/tasks/${taskId}/submissions`).set(bearer(T.diego)).attach('file', pdf(), 'a.pdf').expect(201);
+      // Con el tema aprobado se abre el perfil; el avance responde a la entrega.
+      await http().patch(`/api/theses/${thesis.diego}`).set(bearer(T.admin)).send({ estado: 'tema_aprobado' }).expect(200);
+      await http()
+        .post(`/api/theses/${thesis.diego}/documents/perfil/advances`)
+        .set(bearer(T.diego))
+        .field('taskId', taskId)
+        .attach('file', pdf(), 'a.pdf')
+        .expect(201);
       expect((await schedule(T.diego)).map((i) => i.kind)).not.toContain('entrega');
       expect((await schedule(T.carla)).map((i) => i.kind)).not.toContain('entrega');
 

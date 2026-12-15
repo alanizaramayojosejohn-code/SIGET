@@ -3,7 +3,9 @@ import { abrirArchivo } from '@/lib/archivos'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { useDocumentosStore } from '@/stores/documentos'
 import { useEstudianteStore } from '@/stores/estudiante'
+import { documentoEtapaLabel, type TipoDocumento } from '@/models/documento.model'
 import type { Material } from '@/models/estudiante.model'
 import {
   UiAlert,
@@ -27,11 +29,18 @@ import {
 
 const route = useRoute()
 const store = useEstudianteStore()
+const docs = useDocumentosStore()
 const toast = useToast()
 
 const tarea = computed(() => store.tareaPorId(String(route.params.id)))
 const tutor = computed(() => (tarea.value ? store.tutorPorId(tarea.value.tutorId) : undefined))
 const meta = computed(() => (tarea.value ? tareaEstadoMeta[tarea.value.estado] : undefined))
+
+/** Etapa en la que cae el avance: el proyecto si ya está abierto; si no, el perfil. */
+const etapa = computed<TipoDocumento>(() => (docs.proyecto ? 'proyecto' : 'perfil'))
+const documentoEtapa = computed(() => docs.documentoDe(etapa.value))
+/** Los avances se suben mientras la etapa no esté aprobada. */
+const etapaAbierta = computed(() => !!documentoEtapa.value && documentoEtapa.value.estado !== 'aprobado_jurado')
 
 const puedeEntregar = computed(
   () => tarea.value?.estado === 'pendiente' || tarea.value?.estado === 'observado',
@@ -66,6 +75,7 @@ onMounted(async () => {
   try {
     await store.cargarTarea(id)
     await store.cargarVistasPrevias(id)
+    if (store.tesis) await docs.cargar(store.tesis.id)
   } catch {
     /* sin tarea: se muestra el aviso de que no existe */
   } finally {
@@ -97,8 +107,8 @@ async function entregar() {
   if (!tarea.value || !archivos.value.length || enviando.value) return
   enviando.value = true
   try {
-    await store.entregarArchivo(tarea.value.id, archivos.value[0], comentario.value.trim())
-    toast.success('Entrega enviada', { description: tarea.value.titulo, icon: 'check-circle' })
+    await store.entregarArchivo(tarea.value.id, archivos.value[0], comentario.value.trim(), etapa.value)
+    toast.success('Avance entregado', { description: tarea.value.titulo, icon: 'check-circle' })
     archivos.value = []
     comentario.value = ''
   } catch (error) {
@@ -110,7 +120,7 @@ async function entregar() {
 
 async function resolver(id: string) {
   try {
-    await store.resolverObservacion(id)
+    await store.atenderObservacion(id)
   } catch (error) {
     toast.error('No se pudo actualizar', { description: apiErrorMessage(error) })
   }
@@ -124,7 +134,7 @@ async function resolver(id: string) {
       class="inline-flex w-fit items-center gap-1.5 rounded-md text-[13px] font-medium text-text-muted transition-colors hover:text-accent"
     >
       <UiIcon name="arrow-left" :size="15" />
-      Mis tareas
+      Avances
     </router-link>
 
     <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6">
@@ -263,9 +273,11 @@ async function resolver(id: string) {
                 <p class="text-[11.5px] text-text-subtle">
                   {{ store.tutorPorId(o.tutorId)?.nombre }} · {{ formatDateTime(o.at) }}
                 </p>
-                <UiBadge v-if="o.resuelta" tone="success" icon="check-circle" size="sm">Resuelta</UiBadge>
+                <UiBadge v-if="o.resuelta" tone="success" icon="check-circle" size="sm">
+                  {{ o.estado === 'atendida' ? 'Atendida' : 'Resuelta' }}
+                </UiBadge>
                 <UiButton v-else variant="soft" size="xs" icon="check" @click="resolver(o.id)">
-                  Marcar como resuelta
+                  Marcar como atendida
                 </UiButton>
               </div>
             </li>
@@ -295,15 +307,22 @@ async function resolver(id: string) {
               Aún puedes entregar, pero avisa a tu tutor.
             </UiAlert>
 
-            <UiFileDrop v-model="archivos" label="Archivo" accept=".pdf,.docx,.zip" required />
+            <UiAlert v-if="!etapaAbierta" tone="info" icon="lock" :title="`Tu ${documentoEtapaLabel[etapa].toLowerCase()} ya está aprobado`">
+              Esta etapa está cerrada: ya no admite más avances.
+            </UiAlert>
+            <p v-else class="text-[12.5px] text-text-muted">
+              Se guarda como un avance de tu {{ documentoEtapaLabel[etapa].toLowerCase() }}.
+            </p>
+
+            <UiFileDrop v-model="archivos" label="Archivo (PDF o DOCX)" accept=".pdf,.docx" required />
             <UiTextarea v-model="comentario" label="Comentario para tu tutor" hint="Opcional." :rows="3" />
-            <UiButton icon="send" block :disabled="!archivos.length" :loading="enviando" @click="entregar">
+            <UiButton icon="send" block :disabled="!archivos.length || !etapaAbierta" :loading="enviando" @click="entregar">
               {{ tarea.estado === 'observado' ? 'Entregar corrección' : 'Entregar' }}
             </UiButton>
           </div>
         </UiCard>
 
-        <UiCard v-if="historial.length" title="Historial de entregas" icon="clock">
+        <UiCard v-if="historial.length" title="Avances entregados" icon="clock">
           <ul class="flex flex-col gap-3">
             <li v-for="(e, i) in historial" :key="e.id" class="flex gap-3">
               <span

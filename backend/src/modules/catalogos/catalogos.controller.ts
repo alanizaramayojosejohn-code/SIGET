@@ -20,6 +20,10 @@ export class CatalogosController {
   constructor(private readonly servicio: CatalogosService, deps: AuthenticateDeps) {
     const router = protectedRouter(deps);
 
+    router.get('/careers', async (_req, res) => {
+      res.json(await this.servicio.listarCarreras());
+    });
+
     router.get('/lines', validateQuery(ConsultaLineas), async (req, res) => {
       res.json(await this.servicio.listarLineas(req.validatedQuery as ConsultaLineas));
     });

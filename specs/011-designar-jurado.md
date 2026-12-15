@@ -76,7 +76,7 @@
 ### 5. Enviar un documento aprobado al jurado
 - **Actor:** Administrador / coordinación
 - **Precondiciones:** Documento de etapa (`perfil` o `proyecto`) en `aprobado_tutor`; jurado completo
-  (presidente, secretario y vocal)
+  (tres tribunales, sin cargos)
 - **Flujo principal:**
   1. POST `/theses/:id/documents/:tipo/send-to-jury`
   2. El sistema valida que el tutor aprobó la versión vigente y que el jurado está designado
@@ -87,7 +87,7 @@
   - Sin jurado designado → 409 `Designa el jurado antes de enviar el documento`
   - Documento no aprobado por el tutor → 409 `El tutor debe aprobar el documento primero`
   - Envío repetido → 409 `El documento ya está en revisión del jurado`
-  - Jurado incompleto → 409 `El jurado debe tener presidente, secretario y vocal`
+  - Jurado incompleto → 409 `El tribunal debe tener tres miembros`
 - **Validaciones:** se envía exactamente la versión aprobada; no se puede modificar después del
   envío; el jurado no puede incluir tutores de la tesis
 - **Estado:** `E2E` (solo el administrador envía, exige jurado completo y versión aprobada por el

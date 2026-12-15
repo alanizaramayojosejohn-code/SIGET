@@ -65,8 +65,8 @@ export class AsignacionesService {
       const actuales = new Set(asignacion.tasks.map((tarea) => tarea.thesisId));
       agregar = idsTesis.filter((idTesis) => !actuales.has(idTesis));
       quitar = asignacion.tasks.filter((tarea) => !deseadas.has(tarea.thesisId));
-      if (quitar.some((tarea) => tarea.submissions.length > 0)) {
-        throw new ConflictError('No puedes quitar a un estudiante que ya subió archivos');
+      if (quitar.some((tarea) => tarea.avances.length > 0)) {
+        throw new ConflictError('No puedes quitar a un estudiante que ya subió avances');
       }
       await this.asegurarPuedeAsignar(usuario, agregar);
     }
@@ -86,10 +86,8 @@ export class AsignacionesService {
 
   async eliminar(usuario: User, id: string) {
     const asignacion = await this.cargar(usuario, id);
-    const claves = [
-      ...asignacion.tasks.flatMap((tarea) => tarea.submissions.map((envio) => envio.storageKey)),
-      ...asignacion.materials.map((material) => material.storageKey),
-    ];
+    // Los avances ya subidos se conservan: pertenecen al documento de etapa, no a la entrega.
+    const claves = asignacion.materials.map((material) => material.storageKey);
 
     await this.repo.eliminarAsignacion(asignacion);
 

@@ -21,7 +21,6 @@ import {
 import { useDesignaciones } from '@/composables/admin/useDesignaciones'
 
 const {
-  capacity,
   pendingAdvisors,
   pendingJury,
   loading,
@@ -34,7 +33,6 @@ const {
   advisorTarget,
   selectedAdvisor,
   advisorOptions,
-  selectedAdvisorFull,
   advisorTargetDetails,
   openAdvisorModal,
   saving,
@@ -51,7 +49,6 @@ const {
   someBulkSelected,
   selectedTutorStudents,
   bulkTutor,
-  bulkTutorFull,
   bulkRemainingQuota,
   bulkNeedsMoreQuota,
   toggleAllBulk,
@@ -59,10 +56,12 @@ const {
   confirmBulkTutor,
   juryModalOpen,
   juryTarget,
-  president,
-  secretary,
-  vocal,
-  juryOptions,
+  first,
+  second,
+  third,
+  firstOptions,
+  secondOptions,
+  thirdOptions,
   juryTargetDetails,
   hasDuplicateJury,
   juryComplete,
@@ -163,8 +162,8 @@ const {
     <!-- ── Bandeja: jurados ─────────────────────────────── -->
     <UiCard
       v-else
-      title="Expedientes sin jurado"
-      description="Informes listos para evaluación; designa presidente, secretario y vocal."
+      title="Documentos por enviar a tribunales"
+      description="Perfiles listos: designa los tres tribunales del área y envíalos."
       icon="scale"
       padding="none"
       flush-header
@@ -176,8 +175,8 @@ const {
         fixed
         min-width="60rem"
         class="rounded-none! border-x-0! border-b-0! shadow-none!"
-        empty-title="No hay expedientes pendientes"
-        empty-description="Todos los informes en revisión ya tienen jurado designado."
+        empty-title="No hay documentos pendientes"
+        empty-description="Todos los perfiles aprobados por el asesor ya tienen tribunales."
         empty-icon="check-circle"
       >
         <template #cell-code="{ row }">
@@ -193,8 +192,10 @@ const {
           <span class="text-[12.5px] text-text-muted">{{ row.advisor }}</span>
         </template>
 
-        <template #cell-progress="{ row }">
-          <span class="text-[12.5px] tabular-nums text-text-muted">{{ row.progress }}%</span>
+        <template #cell-stage="{ row }">
+          <UiBadge :tone="row.stage === 'perfil' ? 'info' : 'primary'" size="sm">
+            {{ row.stage === 'perfil' ? 'Perfil' : 'Proyecto' }}
+          </UiBadge>
         </template>
 
         <template #cell-actions="{ row }">
@@ -236,10 +237,6 @@ const {
           :options="advisorOptions"
           placeholder="Selecciona un docente"
         />
-
-        <UiAlert v-if="selectedAdvisorFull" tone="warning" icon="alert-triangle" title="Docente sin cupo disponible">
-          Ya tiene {{ capacity }} tesis a cargo. Puedes continuar si es una excepción autorizada.
-        </UiAlert>
       </div>
 
       <template #footer>
@@ -339,11 +336,6 @@ const {
           {{ bulkTutor?.name }} tiene {{ bulkRemainingQuota }} lugar{{ bulkRemainingQuota === 1 ? '' : 'es' }}
           libre{{ bulkRemainingQuota === 1 ? '' : 's' }}: las demás asignaciones serán rechazadas.
         </UiAlert>
-
-        <UiAlert v-else-if="bulkTutorFull" tone="warning" icon="alert-triangle" title="Docente sin cupo disponible">
-          {{ bulkTutor?.name }} ya tiene {{ capacity }} tesis a cargo. Puedes continuar si es una excepción
-          autorizada.
-        </UiAlert>
       </div>
 
       <template #footer>
@@ -364,8 +356,8 @@ const {
     <!-- ── Modal: designar jurado ───────────────────────── -->
     <UiModal
       v-model:open="juryModalOpen"
-      title="Designar jurado"
-      description="Elige tres docentes distintos del asesor para evaluar el informe final."
+      title="Designar tribunales"
+      description="Elige tres docentes distintos del asesor, de preferencia del área del tema (★). Al confirmar, el documento les llega."
       icon="scale"
       size="lg"
     >
@@ -373,13 +365,13 @@ const {
         <UiDescriptionList :items="juryTargetDetails" :columns="2" />
 
         <div class="grid gap-4 sm:grid-cols-3">
-          <UiSelect v-model="president" label="Presidente" required :options="juryOptions" placeholder="Selecciona" />
-          <UiSelect v-model="secretary" label="Secretario" required :options="juryOptions" placeholder="Selecciona" />
-          <UiSelect v-model="vocal" label="Vocal" required :options="juryOptions" placeholder="Selecciona" />
+          <UiSelect v-model="first" label="Tribunal 1" required :options="firstOptions" placeholder="Selecciona" />
+          <UiSelect v-model="second" label="Tribunal 2" required :options="secondOptions" placeholder="Selecciona" />
+          <UiSelect v-model="third" label="Tribunal 3" required :options="thirdOptions" placeholder="Selecciona" />
         </div>
 
         <UiAlert v-if="hasDuplicateJury" tone="danger" icon="alert-triangle" title="Hay un docente repetido">
-          Cada miembro del jurado debe ser distinto.
+          Cada miembro del tribunal debe ser distinto.
         </UiAlert>
       </div>
 
@@ -391,7 +383,7 @@ const {
           :disabled="!juryComplete || hasDuplicateJury"
           @click="confirmJury"
         >
-          Confirmar designación
+          Designar y enviar
         </UiButton>
       </template>
     </UiModal>

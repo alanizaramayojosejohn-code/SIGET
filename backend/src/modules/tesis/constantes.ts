@@ -25,9 +25,8 @@ export type RolTutor = (typeof ROLES_TUTOR)[number];
  */
 export const ESTADOS_ASESOR: readonly EstadoTesis[] = ['observada', 'en_desarrollo', 'en_revision'];
 
-/** Cargo de cada miembro del jurado de una tesis. */
-export const ROLES_JURADO = ['presidente', 'secretario', 'vocal'] as const;
-export type RolJurado = (typeof ROLES_JURADO)[number];
+/** Cuántos miembros tiene el tribunal de una tesis (todos al mismo nivel, sin cargos). */
+export const TAMANO_TRIBUNAL = 3;
 
 /** Estados en los que la tesis ya pasó a jurado o más allá: el asesor no puede reabrirla. */
 export const ESTADOS_POST_JURADO: readonly EstadoTesis[] = [

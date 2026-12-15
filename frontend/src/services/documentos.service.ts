@@ -1,4 +1,5 @@
 import { http } from '@/services/http'
+import type { ItemChecklistApi } from '@/models/checklist-perfil'
 import type {
   AvanceApi,
   DictamenApi,
@@ -21,10 +22,12 @@ export function subirAvance(
   tipo: TipoDocumento,
   archivo: File,
   comentario = '',
+  tareaId?: string,
 ): Promise<AvanceApi> {
   const form = new FormData()
   form.append('file', archivo)
   if (comentario) form.append('comment', comentario)
+  if (tareaId) form.append('taskId', tareaId)
   return http
     .post<AvanceApi>(`/theses/${tesisId}/documents/${tipo}/advances`, form)
     .then((r) => r.data)
@@ -36,18 +39,10 @@ export async function descargarAvance(avanceId: string): Promise<Blob> {
   return data
 }
 
-export function solicitarRevision(tesisId: string, tipo: TipoDocumento): Promise<TesisDocumentosApi> {
-  return http.post<TesisDocumentosApi>(`/theses/${tesisId}/documents/${tipo}/submit`).then((r) => r.data)
-}
-
-export function dictaminarTutor(
-  tesisId: string,
-  tipo: TipoDocumento,
-  decision: 'aprobado' | 'observado',
-  comment = '',
-): Promise<TesisDocumentosApi> {
+/** El estudiante envía formalmente uno de sus avances (ya aprobado por su tutor) a los tribunales. */
+export function enviarEtapa(tesisId: string, tipo: TipoDocumento, avanceId: string): Promise<TesisDocumentosApi> {
   return http
-    .post<TesisDocumentosApi>(`/theses/${tesisId}/documents/${tipo}/tutor-decision`, { decision, comment })
+    .post<TesisDocumentosApi>(`/theses/${tesisId}/documents/${tipo}/submissions`, { advanceId: avanceId })
     .then((r) => r.data)
 }
 
@@ -58,19 +53,29 @@ export function enviarAlJurado(tesisId: string, tipo: TipoDocumento): Promise<Te
 export function dictaminarJurado(
   tesisId: string,
   tipo: TipoDocumento,
-  decision: 'aprobado' | 'rechazado',
+  decision: 'aprobado' | 'observado',
   comment = '',
+  checklist?: ItemChecklistApi[],
 ): Promise<{ resultado: string; documentos: TesisDocumentosApi }> {
   return http
     .post<{ resultado: string; documentos: TesisDocumentosApi }>(
       `/theses/${tesisId}/documents/${tipo}/jury-decision`,
-      { decision, comment },
+      { decision, comment, checklist },
     )
     .then((r) => r.data)
 }
 
 export function resultadoJurado(tesisId: string, tipo: TipoDocumento): Promise<ResultadoJuradoApi> {
   return http.get<ResultadoJuradoApi>(`/theses/${tesisId}/documents/${tipo}/jury-result`).then((r) => r.data)
+}
+
+/** El tutor cierra su revisión de un avance (actualiza también la entrega programada). */
+export function revisarAvance(
+  avanceId: string,
+  decision: 'revisado' | 'observado',
+  comment = '',
+): Promise<AvanceApi> {
+  return http.post<AvanceApi>(`/theses/advances/${avanceId}/review`, { decision, comment }).then((r) => r.data)
 }
 
 export function crearObservacion(

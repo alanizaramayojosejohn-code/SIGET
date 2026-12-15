@@ -21,6 +21,8 @@ const props = withDefaults(
     hideClose?: boolean
     /** Centra el contenido de la cabecera (diálogos de confirmación) */
     centered?: boolean
+    /** Se dibuja por encima de otros modales (diálogos de confirmación) */
+    top?: boolean
   }>(),
   { tone: 'primary', size: 'md' },
 )
@@ -109,7 +111,8 @@ onBeforeUnmount(() => {
     <Transition name="fade">
       <div
         v-if="open"
-        class="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto p-0 sm:items-center sm:p-6"
+        :class="top ? 'z-[90]' : 'z-50'"
+        class="fixed inset-0 flex items-end justify-center overflow-y-auto p-0 sm:items-center sm:p-6"
       >
         <div
           class="fixed inset-0 bg-overlay backdrop-blur-[6px]"

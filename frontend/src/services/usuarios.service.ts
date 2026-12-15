@@ -15,8 +15,11 @@ export interface DatosUsuario {
   name: string
   email: string
   role: string
+  extraRoles?: string[]
   studentCode?: string
   area?: string
+  career?: string
+  mention?: string
 }
 
 export function crearUsuario(datos: DatosUsuario): Promise<void> {
@@ -44,6 +47,11 @@ export function asignarTutor(
   role = 'asesor',
 ): Promise<void> {
   return http.put(`/theses/${tesisId}/tutors/${tutorId}`, { role }).then(() => undefined)
+}
+
+/** Cambia el asesor de una tesis (una sola operación en el servidor; respeta el cupo). */
+export function reasignarAsesor(tesisId: string, tutorId: string): Promise<void> {
+  return http.put(`/theses/${tesisId}/advisor`, { tutorId }).then(() => undefined)
 }
 
 export interface TutorReservadoApi {
@@ -76,7 +84,7 @@ export function listarMisAsesores(): Promise<TutorReservadoApi[]> {
 
 export function asignarJurado(
   tesisId: string,
-  jurado: { presidentId: string; secretaryId: string; vocalId: string },
+  jurado: { memberIds: string[] },
 ): Promise<void> {
   return http.put(`/theses/${tesisId}/jury`, jurado).then(() => undefined)
 }
@@ -85,7 +93,6 @@ export function asignarJurado(
 
 export interface DatosImportacion {
   rows: unknown[]
-  period: string
   dryRun: boolean
   defaultAdvisorId?: string
 }

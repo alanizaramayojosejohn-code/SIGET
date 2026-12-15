@@ -1,13 +1,11 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, Unique, type Relation } from 'typeorm';
+import { AvanceDocumento } from '../documentos/avance.entity.js';
 import { BaseEntity } from '../../database/base.entity.js';
-import { Observation } from '../revisiones/observacion.entity.js';
-import { Review } from '../revisiones/revision.entity.js';
 import { Tesis } from '../tesis/tesis.entity.js';
 import { ESTADOS_TAREA, type EstadoTarea } from './constantes.js';
 import { Assignment } from './asignacion.entity.js';
-import { Submission } from './entrega.entity.js';
 
-/** La entrega de un estudiante concreto: su estado y sus archivos subidos. */
+/** La entrega programada para un estudiante concreto; sus archivos son avances del documento de etapa. */
 @Entity('tasks')
 @Unique(['assignmentId', 'thesisId'])
 export class Task extends BaseEntity {
@@ -28,12 +26,8 @@ export class Task extends BaseEntity {
   @Column({ type: 'enum', enum: ESTADOS_TAREA, enumName: 'task_status', default: 'pendiente' })
   status: EstadoTarea;
 
-  @OneToMany(() => Submission, (s) => s.task)
-  submissions: Submission[];
+  /** Avances que el estudiante subió respondiendo a esta entrega. */
+  @OneToMany(() => AvanceDocumento, (a) => a.task)
+  avances: AvanceDocumento[];
 
-  @OneToMany(() => Review, (r) => r.task)
-  reviews: Review[];
-
-  @OneToMany(() => Observation, (o) => o.task)
-  observations: Observation[];
 }

@@ -9,7 +9,11 @@ export const DURACION_DEFENSA_MINUTOS = 120;
 export const RESULTADOS_DEFENSA = ['aprobado', 'desaprobado'] as const;
 export type ResultadoDefensa = (typeof RESULTADOS_DEFENSA)[number];
 
-export { PASSING_SCORE as NOTA_APROBATORIA } from '../evaluaciones/rubric.js';
+/** La calificación final de la defensa va de 0 a 100. */
+export const NOTA_MAXIMA = 100;
+
+/** Nota mínima (sobre 100) para aprobar la defensa. */
+export const NOTA_APROBATORIA = 51;
 
 /** Una defensa puede reprogramarse como máximo dos veces. */
 export const MAX_REPROGRAMACIONES_DEFENSA = 2;

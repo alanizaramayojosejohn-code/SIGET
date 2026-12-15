@@ -20,3 +20,10 @@ export interface PeriodoApi {
 export type ListarLineasParams = {
   activo?: boolean
 }
+
+/** Carrera con sus menciones (`GET /catalogs/careers`). */
+export interface CarreraApi {
+  id: string
+  nombre: string
+  menciones: { id: string; nombre: string }[]
+}

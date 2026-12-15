@@ -1,15 +1,27 @@
 import type { AppConfig } from '../../config/env.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../core/http/errors.js';
 import type { Tesis } from './tesis.entity.js';
+import { tieneRol } from '../usuarios/rol-usuario.js';
 import type { User } from '../usuarios/usuario.entity.js';
 import type { UsuariosRepository } from '../usuarios/usuarios.repository.js';
 import { ESTADOS_ASESOR, ESTADOS_POST_JURADO, ROLES_TUTOR, type RolTutor } from './constantes.js';
-import type { ActualizarTesisDto, AsignacionTutorDto, ConsultaTesis, CrearTesisDto } from './dto/tesis.dto.js';
+import type {
+  ActualizarTemaDto,
+  ActualizarTesisDto,
+  AsignacionTutorDto,
+  ConsultaTesis,
+  CrearTesisDto,
+  DictamenTemaDto,
+  RegistrarTemaDto,
+} from './dto/tesis.dto.js';
 import { aVista } from './tesis.mapper.js';
 import type { TesisRepository } from './tesis.repository.js';
 
 const VIOLACION_UNICA_POSTGRES = '23505';
 const esViolacionUnica = (error: unknown) => (error as { code?: string }).code === VIOLACION_UNICA_POSTGRES;
+
+/** Periodo `AAAA-I` (enero–junio) o `AAAA-II` cuando el catálogo no marca uno vigente. */
+const periodoPorFecha = (fecha: Date) => `${fecha.getFullYear()}-${fecha.getMonth() < 6 ? 'I' : 'II'}`;
 
 /** Lógica de tesis: listado por rol, alta, edición, tutores y carga de asesores. */
 export class TesisService {
@@ -66,7 +78,7 @@ export class TesisService {
   // ── Escritura ────────────────────────────────────────────────
 
   async crear(dto: CrearTesisDto) {
-    const estudiante = await this.usuarios.findOneBy({ id: dto.studentId });
+    const estudiante = await this.usuarios.buscarPorId(dto.studentId);
     if (!estudiante || estudiante.role !== 'universitario') {
       throw new BadRequestError('El estudiante no existe o no tiene rol universitario');
     }
@@ -92,17 +104,13 @@ export class TesisService {
         }
 
         // Tutores reservados antes de que el estudiante tuviera tesis: ahora pasan a la tesis.
-        const preasignados = await tx.listarReservados(estudiante.id);
-        const yaIncluidos = new Set(asignaciones.map((asignacion) => asignacion.tutorId));
-        const tieneAsesor = asignaciones.some((asignacion) => asignacion.role === 'asesor');
-        for (const pre of preasignados) {
-          if (yaIncluidos.has(pre.tutorId) || (pre.rol === 'asesor' && tieneAsesor)) continue;
-          if (pre.rol === 'asesor') {
-            await this.bloquearYComprobarCupo(tx, pre.tutorId, undefined, estudiante.id);
-          }
-          await tx.agregarTutor(tesis.id, pre.tutorId, pre.rol);
-        }
-        if (preasignados.length) await tx.eliminarReservados(estudiante.id);
+        await this.trasladarReservados(
+          tx,
+          tesis.id,
+          estudiante.id,
+          new Set(asignaciones.map((asignacion) => asignacion.tutorId)),
+          asignaciones.some((asignacion) => asignacion.role === 'asesor'),
+        );
 
         return tesis.id;
       });
@@ -111,6 +119,107 @@ export class TesisService {
       if (esViolacionUnica(error)) throw new ConflictError('Este estudiante ya tiene una tesis registrada');
       throw error;
     }
+  }
+
+  /**
+   * El estudiante registra su tema y con eso nace su proyecto de grado. Con asesor (reservado por
+   * coordinación) queda a la espera de su aprobación; sin asesor se aprueba solo y ya puede
+   * entregar el perfil.
+   */
+  async registrarTema(usuario: User, dto: RegistrarTemaDto) {
+    if (await this.tesis.existePorEstudiante(usuario.id)) {
+      throw new ConflictError('Ya registraste tu tema');
+    }
+    const periodo = (await this.tesis.periodoVigente()) ?? periodoPorFecha(new Date());
+
+    try {
+      const id = await this.tesis.transaccion(async (tx) => {
+        const tesis = await tx.crear({
+          titulo: dto.title.trim(),
+          descripcion: dto.description.trim(),
+          linea: dto.line.trim(),
+          modalidad: dto.modality,
+          periodo,
+          estudianteId: usuario.id,
+        });
+        const tieneAsesor = await this.trasladarReservados(tx, tesis.id, usuario.id, new Set());
+        if (!tieneAsesor) {
+          tesis.estado = 'tema_aprobado';
+          await tx.guardar(tesis);
+        }
+        return tesis.id;
+      });
+      return aVista(await this.cargar(id));
+    } catch (error) {
+      if (esViolacionUnica(error)) throw new ConflictError('Ya registraste tu tema');
+      throw error;
+    }
+  }
+
+  /** El estudiante corrige su tema mientras no esté aprobado; al corregirlo vuelve a quedar en revisión. */
+  async actualizarTema(usuario: User, dto: ActualizarTemaDto) {
+    const tesis = await this.tesis.buscarPorEstudiante(usuario.id);
+    if (!tesis) throw new NotFoundError('Aún no registraste tu tema');
+    if (!['propuesta', 'observada'].includes(tesis.estado)) {
+      throw new ConflictError('El tema ya fue aprobado y no se puede modificar');
+    }
+    if (dto.title !== undefined) tesis.titulo = dto.title.trim();
+    if (dto.description !== undefined) tesis.descripcion = dto.description.trim();
+    if (dto.line !== undefined) tesis.linea = dto.line.trim();
+    if (dto.modality !== undefined) tesis.modalidad = dto.modality;
+    if (tesis.estado === 'observada') {
+      tesis.estado = 'propuesta';
+      tesis.observacionTema = '';
+    }
+    await this.tesis.guardar(tesis);
+    return aVista(await this.cargar(tesis.id));
+  }
+
+  /** El asesor principal (o coordinación) aprueba u observa el tema propuesto. */
+  async dictaminarTema(usuario: User, id: string, dto: DictamenTemaDto) {
+    const tesis = await this.cargar(id);
+    const esAsesor = tesis.tutores.some((vinculo) => vinculo.tutorId === usuario.id && vinculo.rol === 'asesor');
+    if (usuario.role !== 'administrador' && !esAsesor) {
+      throw new ForbiddenError('Solo el asesor de la tesis puede dictaminar el tema');
+    }
+    if (tesis.estado !== 'propuesta') throw new ConflictError('El tema no está pendiente de revisión');
+    if (dto.decision === 'observado' && !dto.comment?.trim()) {
+      throw new BadRequestError('Indica qué debe corregir el estudiante');
+    }
+    if (dto.decision === 'aprobado') {
+      tesis.estado = 'tema_aprobado';
+      tesis.observacionTema = '';
+    } else {
+      tesis.estado = 'observada';
+      tesis.observacionTema = dto.comment!.trim();
+    }
+    await this.tesis.guardar(tesis);
+    return aVista(await this.cargar(id));
+  }
+
+  /**
+   * Pasa a la tesis los tutores que coordinación reservó para el estudiante antes de que tuviera
+   * tesis. Devuelve si la tesis queda con asesor.
+   */
+  private async trasladarReservados(
+    tx: TesisRepository,
+    tesisId: string,
+    estudianteId: string,
+    yaIncluidos: Set<string>,
+    yaTieneAsesor = false,
+  ) {
+    const preasignados = await tx.listarReservados(estudianteId);
+    let tieneAsesor = yaTieneAsesor;
+    for (const pre of preasignados) {
+      if (yaIncluidos.has(pre.tutorId) || (pre.rol === 'asesor' && yaTieneAsesor)) continue;
+      if (pre.rol === 'asesor') {
+        await this.bloquearYComprobarCupo(tx, pre.tutorId, undefined, estudianteId);
+        tieneAsesor = true;
+      }
+      await tx.agregarTutor(tesisId, pre.tutorId, pre.rol);
+    }
+    if (preasignados.length) await tx.eliminarReservados(estudianteId);
+    return tieneAsesor;
   }
 
   /**
@@ -169,6 +278,30 @@ export class TesisService {
     return aVista(await this.cargar(tesisId));
   }
 
+  /**
+   * Cambia el asesor de una tesis en una sola transacción: respeta el cupo del nuevo docente y,
+   * si algo falla, la tesis conserva a su asesor actual.
+   */
+  async reasignarAsesor(tesisId: string, nuevoAsesorId: string) {
+    await this.cargar(tesisId);
+    await this.verificarAsignacionesValidas([{ tutorId: nuevoAsesorId, role: 'asesor' }]);
+
+    await this.tesis.transaccion(async (tx) => {
+      const tutores = await tx.listarTutores(tesisId);
+      const actual = tutores.find((t) => t.rol === 'asesor');
+      if (actual?.tutorId === nuevoAsesorId) {
+        throw new ConflictError('Ese docente ya es el asesor de la tesis');
+      }
+      if (tutores.some((t) => t.tutorId === nuevoAsesorId)) {
+        throw new ConflictError('Ese docente ya integra la tesis con otro rol: quítalo antes de nombrarlo asesor');
+      }
+      await this.bloquearYComprobarCupo(tx, nuevoAsesorId, tesisId);
+      if (actual) await tx.quitarTutor(tesisId, actual.tutorId);
+      await tx.fijarTutor(tesisId, nuevoAsesorId, 'asesor');
+    });
+    return aVista(await this.cargar(tesisId));
+  }
+
   async quitarTutor(tesisId: string, tutorId: string) {
     if (!(await this.tesis.quitarTutor(tesisId, tutorId))) {
       throw new NotFoundError('Ese tutor no está asignado a la tesis');
@@ -196,7 +329,7 @@ export class TesisService {
    * queda reservado hasta que registre su tesis.
    */
   async asignarTutorAEstudiante(estudianteId: string, tutorId: string, rol: RolTutor) {
-    const estudiante = await this.usuarios.findOneBy({ id: estudianteId });
+    const estudiante = await this.usuarios.buscarPorId(estudianteId);
     if (!estudiante || estudiante.role !== 'universitario') {
       throw new BadRequestError('El estudiante no existe o no tiene rol universitario');
     }
@@ -278,10 +411,10 @@ export class TesisService {
       throw new BadRequestError('Solo puede haber un asesor');
     }
 
-    const encontrados = await this.usuarios.findBy(ids.map((id) => ({ id })));
+    const encontrados = await this.usuarios.buscarPorIds(ids);
     for (const id of ids) {
       const tutor = encontrados.find((usuario) => usuario.id === id);
-      if (!tutor || tutor.role !== 'docente' || !tutor.active) {
+      if (!tutor || !tieneRol(tutor, 'docente') || !tutor.active) {
         throw new BadRequestError(`El usuario ${id} no es un docente activo`);
       }
     }

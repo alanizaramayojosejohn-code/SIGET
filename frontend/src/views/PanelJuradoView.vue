@@ -1,42 +1,27 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
+import { documentoEtapaLabel } from '@/models/documento.model'
 import { useJuradoStore } from '@/stores/jurado'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiAlert,
   UiAvatar,
   UiBadge,
-  UiBarChart,
   UiButton,
   UiCard,
   UiEmptyState,
   UiIcon,
   UiPageHeader,
-  UiStatCard,
   formatDateTime,
   formatRelative,
-  type ChartDatum,
-  dictamenMeta,
-  evalEstadoMeta,
 } from '@/ui'
 
 const auth = useAuthStore()
 const store = useJuradoStore()
-const { tesis, porEvaluar, proximasSustentaciones, actasPendientes } = storeToRefs(store)
+const { porVotar, proximasSustentaciones } = storeToRefs(store)
 
 const nombre = computed(() => auth.user?.name.replace(/^(Mg\.|Dr\.|Dra\.)\s*/, '').split(' ')[0] ?? '')
-
-/** Nota final de cada tesis que ya dictaminé, de mayor a menor. */
-const notas = computed<ChartDatum[]>(() =>
-  tesis.value
-    .filter((t) => store.estadoEval(t.id) === 'dictaminada' && store.notaDe(t.id) !== null)
-    .map((t) => {
-      const dictamen = store.evaluaciones[t.id].dictamen!
-      return { key: t.id, label: t.estudiante, value: store.notaDe(t.id)!, hint: `${t.codigo} · ${dictamenMeta[dictamen].label}` }
-    })
-    .sort((a, b) => b.value - a.value),
-)
 
 const dayFmt = (iso: string) => new Date(iso).getDate()
 const monthFmt = (iso: string) =>
@@ -47,7 +32,7 @@ const monthFmt = (iso: string) =>
   <div class="flex flex-col gap-5 sm:gap-6">
     <UiPageHeader
       :title="`Hola, ${nombre}`"
-      description="Tesis que debes evaluar, tus próximas defensas y actas por firmar."
+      description="Perfiles y proyectos que debes evaluar y tus próximas defensas."
       icon="scale"
     />
 
@@ -56,53 +41,39 @@ const monthFmt = (iso: string) =>
     </UiAlert>
 
     <UiAlert
-      v-if="porEvaluar.length"
+      v-if="porVotar.length"
       tone="info"
       icon="file-check"
-      :title="`${porEvaluar.length} tesis por evaluar`"
+      :title="`${porVotar.length} documento${porVotar.length === 1 ? '' : 's'} esperan tu voto`"
     >
-      {{ store.tesisPorId(porEvaluar[0].id)?.estudiante }} espera tu dictamen.
+      El proyecto de {{ porVotar[0].tesis.estudiante }} espera tu decisión. Se aprueba cuando votan a favor todos los tribunales.
     </UiAlert>
 
-    <section class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-      <UiStatCard label="Asignadas" :value="tesis.length" icon="book-open" tone="primary" hint="Tesis" />
-      <UiStatCard label="Por evaluar" :value="porEvaluar.length" icon="file-check" tone="accent" hint="Sin dictamen" />
-      <UiStatCard label="Defensas" :value="proximasSustentaciones.length" icon="calendar-check" tone="warning" hint="Próximas" />
-      <UiStatCard
-        label="Actas"
-        :value="actasPendientes.length"
-        icon="award"
-        :tone="actasPendientes.length ? 'danger' : 'success'"
-        hint="Por firmar"
-      />
-    </section>
-
     <div class="grid items-start gap-5 lg:grid-cols-5">
-      <UiCard class="min-w-0 lg:col-span-3" title="Tesis por evaluar" description="Esperan tu dictamen." icon="file-check">
-        <ul v-if="porEvaluar.length" class="flex flex-col gap-2.5">
-          <li
-            v-for="t in porEvaluar"
-            :key="t.id"
-            class="flex flex-col gap-2 rounded-xl border border-border bg-surface-2 p-3.5"
-          >
-            <div class="flex items-start justify-between gap-2">
-              <p class="line-clamp-2 min-w-0 text-[13.5px] font-semibold text-text">{{ t.titulo }}</p>
-              <UiBadge :tone="evalEstadoMeta[store.estadoEval(t.id)].tone" size="sm" class="shrink-0">
-                {{ evalEstadoMeta[store.estadoEval(t.id)].label }}
-              </UiBadge>
-            </div>
-            <p class="flex items-center gap-2 text-[12.5px] text-text-muted">
-              <UiAvatar :name="t.estudiante" size="xs" />
-              <span class="truncate">{{ t.estudiante }}</span>
-              <span class="text-text-subtle">· informe {{ formatRelative(t.informe.at) }}</span>
-            </p>
+      <UiCard class="min-w-0 lg:col-span-3" title="Por votar" description="Perfiles y proyectos que esperan tu decisión." icon="file-check">
+        <ul v-if="porVotar.length" class="flex flex-col gap-2.5">
+          <li v-for="p in porVotar" :key="`${p.tesis.id}-${p.tipo}`">
+            <RouterLink
+              :to="{ name: 'documentos-etapa', params: { id: p.tesis.id } }"
+              class="flex flex-col gap-2 rounded-xl border border-border bg-surface-2 p-3.5 transition-colors hover:border-border-strong"
+            >
+              <span class="flex items-start justify-between gap-2">
+                <span class="line-clamp-2 min-w-0 text-[13.5px] font-semibold text-text">{{ p.tesis.titulo }}</span>
+                <UiBadge tone="info" size="sm" class="shrink-0">{{ documentoEtapaLabel[p.tipo] }}</UiBadge>
+              </span>
+              <span class="flex items-center gap-2 text-[12.5px] text-text-muted">
+                <UiAvatar :name="p.tesis.estudiante" size="xs" />
+                <span class="truncate">{{ p.tesis.estudiante }}</span>
+                <span class="text-text-subtle">· {{ p.documento.jury.votes }}/{{ p.documento.jury.total }} votos · {{ formatRelative(p.documento.updatedAt) }}</span>
+              </span>
+            </RouterLink>
           </li>
         </ul>
-        <UiEmptyState v-else icon="check-circle" title="Todo evaluado" description="No tienes tesis pendientes." />
+        <UiEmptyState v-else icon="check-circle" title="Nada por votar" description="Cuando coordinación te envíe un perfil o proyecto, aparecerá aquí." />
 
         <template #footer>
           <UiButton variant="secondary" size="sm" icon="book-open" to="/tesis-asignadas" class="max-sm:w-full">
-            Ver tesis asignadas
+            Ver proyectos asignados
           </UiButton>
         </template>
       </UiCard>
@@ -132,20 +103,5 @@ const monthFmt = (iso: string) =>
         </template>
       </UiCard>
     </div>
-
-    <UiCard
-      v-if="notas.length"
-      title="Notas de tus dictámenes"
-      description="Nota final ponderada de cada tesis que dictaminaste, frente al mínimo para aprobar."
-      icon="bar-chart"
-    >
-      <UiBarChart
-        :items="notas"
-        label="Nota final de las tesis dictaminadas"
-        value-label="Nota (0–20)"
-        :max="20"
-        :reference="{ value: store.NOTA_APROBATORIA, label: 'Mínimo para aprobar' }"
-      />
-    </UiCard>
   </div>
 </template>

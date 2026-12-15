@@ -24,7 +24,7 @@ export function useUsuarios() {
   const { rows, filtered, selected, loadUsers, thesesCache } = listado
 
   const acciones = useUsuariosAcciones({ rows, selected, loadUsers, isCurrentUser })
-  const perfil = useUsuarioPerfil({ rows, thesesCache, patchUser: acciones.patchUser, isCurrentUser })
+  const perfil = useUsuarioPerfil({ rows, thesesCache, patchUser: acciones.patchUser, toggleActive: acciones.toggleActive, isCurrentUser })
   const alta = useUsuarioAlta({ loadUsers })
   const exportacion = useUsuariosExportar({ rows, filtered })
 

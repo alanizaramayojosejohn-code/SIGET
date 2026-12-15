@@ -1,8 +1,7 @@
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, type Relation } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToOne, type Relation } from 'typeorm';
 import { BaseEntity } from '../../database/base.entity.js';
 import { Tesis } from '../tesis/tesis.entity.js';
 import { User } from '../usuarios/usuario.entity.js';
-import { DefenseScore } from './puntaje-defensa.entity.js';
 import {
   MODALIDADES_DEFENSA,
   RESULTADOS_DEFENSA,
@@ -50,10 +49,10 @@ export class Defense extends BaseEntity {
   @Column({ type: 'timestamptz', nullable: true })
   closedAt: Date | null;
 
-  /** Promedio de las tres notas; solo existe con el acta cerrada. */
+  /** Calificación final del tribunal (0–100); solo existe con el acta cerrada. */
   @Column({
     type: 'numeric',
-    precision: 4,
+    precision: 5,
     scale: 1,
     nullable: true,
     transformer: { to: (v: number | null) => v, from: (v: string | null) => (v === null ? null : Number(v)) },
@@ -63,8 +62,17 @@ export class Defense extends BaseEntity {
   @Column({ type: 'enum', enum: RESULTADOS_DEFENSA, enumName: 'defense_result', nullable: true })
   result: ResultadoDefensa | null;
 
-  @OneToMany(() => DefenseScore, (s) => s.defense)
-  scores: DefenseScore[];
+  /** Observaciones del tribunal sobre la defensa (opcional, máximo 500 caracteres). */
+  @Column({ type: 'text', default: '' })
+  finalObservations: string;
+
+  /** Quién registró la calificación final. */
+  @Column({ name: 'graded_by', type: 'uuid', nullable: true })
+  gradedBy: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'graded_by' })
+  grader: Relation<User> | null;
 
   @Column({ name: 'scheduled_by', type: 'uuid' })
   scheduledBy: string;

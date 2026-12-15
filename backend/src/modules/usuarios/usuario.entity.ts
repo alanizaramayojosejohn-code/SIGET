@@ -18,6 +18,10 @@ export class User extends BaseEntity {
   @Column({ type: 'enum', enum: USER_ROLES, enumName: 'user_role', default: 'universitario' })
   role: UserRole;
 
+  /** Roles adicionales al principal (p. ej. un docente que además integra tribunales). */
+  @Column({ type: 'enum', enum: USER_ROLES, enumName: 'user_role', array: true, default: () => "'{}'" })
+  extraRoles: UserRole[];
+
   /** Código universitario del estudiante (solo universitarios). */
   @Column({ type: 'varchar', length: 20, nullable: true, unique: true })
   studentCode: string | null;
@@ -25,6 +29,14 @@ export class User extends BaseEntity {
   /** Área o especialidad del docente. */
   @Column({ type: 'varchar', length: 120, nullable: true })
   area: string | null;
+
+  /** Carrera del estudiante. */
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  career: string | null;
+
+  /** Mención del estudiante dentro de su carrera. */
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  mention: string | null;
 
   /** Un usuario inactivo no puede usar la API aunque su token sea válido. */
   @Column({ type: 'boolean', default: true })

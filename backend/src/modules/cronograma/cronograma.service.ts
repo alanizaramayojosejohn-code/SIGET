@@ -1,13 +1,11 @@
-import { Brackets, Repository } from 'typeorm';
-import { Assignment } from '../asignaciones/asignacion.entity.js';
-import { Task } from '../asignaciones/tarea.entity.js';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../core/http/errors.js';
-import { Defense } from '../defensas/defensa.entity.js';
-import { CalendarEvent } from './evento.entity.js';
-import { TesisTutor } from '../tesis/tesis-tutor.entity.js';
-import { Tesis } from '../tesis/tesis.entity.js';
+import type { AsignacionesRepository } from '../asignaciones/asignaciones.repository.js';
+import type { DefensasRepository } from '../defensas/defensas.repository.js';
+import type { TesisRepository } from '../tesis/tesis.repository.js';
 import type { User } from '../usuarios/usuario.entity.js';
+import type { CronogramaRepository } from './cronograma.repository.js';
 import type { ActualizarEventoDto, ConsultaCronograma, CrearEventoDto } from './dto/evento.dto.js';
+import type { CalendarEvent } from './evento.entity.js';
 
 const DIA = 86_400_000;
 const RANGO_POR_DEFECTO_DIAS = 60;
@@ -45,12 +43,10 @@ export const vistaEvento = (e: CalendarEvent) => ({
 /** Cronograma: hitos, reuniones, fechas límite de entregas y defensas programadas. */
 export class CronogramaService {
   constructor(
-    private readonly eventos: Repository<CalendarEvent>,
-    private readonly tareas: Repository<Task>,
-    private readonly asignaciones: Repository<Assignment>,
-    private readonly defensas: Repository<Defense>,
-    private readonly tesis: Repository<Tesis>,
-    private readonly tutoresTesis: Repository<TesisTutor>,
+    private readonly repo: CronogramaRepository,
+    private readonly asignaciones: AsignacionesRepository,
+    private readonly defensas: DefensasRepository,
+    private readonly tesis: TesisRepository,
   ) {}
 
   // ── Cronograma ───────────────────────────────────────────────
@@ -78,29 +74,7 @@ export class CronogramaService {
   }
 
   private async eventosGuardados(usuario: User, desde: Date, hasta: Date): Promise<ElementoCronograma[]> {
-    const qb = this.eventos
-      .createQueryBuilder('e')
-      .leftJoinAndSelect('e.thesis', 't')
-      .leftJoinAndSelect('t.estudiante', 's')
-      .innerJoinAndSelect('e.creator', 'c')
-      .where('e.startsAt BETWEEN :from AND :to', { from: desde, to: hasta });
-
-    if (usuario.role === 'universitario') {
-      qb.andWhere(new Brackets((w) => w.where(`e.kind = 'hito'`).orWhere('t.estudianteId = :uid', { uid: usuario.id })));
-    } else if (usuario.role === 'docente') {
-      qb.andWhere(
-        new Brackets((w) =>
-          w
-            .where(`e.kind = 'hito'`)
-            .orWhere('e.createdBy = :uid', { uid: usuario.id })
-            .orWhere('e.thesisId IN (SELECT thesis_id FROM thesis_tutors WHERE tutor_id = :uid)', { uid: usuario.id }),
-        ),
-      );
-    } else if (usuario.role !== 'administrador') {
-      qb.andWhere(`e.kind = 'hito'`);
-    }
-
-    const filas = await qb.orderBy('e.startsAt', 'ASC').take(MAX_ELEMENTOS).getMany();
+    const filas = await this.repo.eventosVisibles(usuario, desde, hasta, MAX_ELEMENTOS);
     return filas.map((e) => ({
       id: e.id,
       kind: e.kind,
@@ -116,23 +90,7 @@ export class CronogramaService {
 
   /** Defensas programadas de las tesis a las que el usuario tiene acceso. */
   private async defensasProgramadas(usuario: User, desde: Date, hasta: Date): Promise<ElementoCronograma[]> {
-    const qb = this.defensas
-      .createQueryBuilder('d')
-      .innerJoinAndSelect('d.thesis', 't')
-      .innerJoinAndSelect('t.estudiante', 's')
-      .where(`d.status = 'programada'`)
-      .andWhere('d.startsAt BETWEEN :from AND :to', { from: desde, to: hasta });
-
-    const comoJurado = 't.id IN (SELECT thesis_id FROM jury_members WHERE juror_id = :uid)';
-    if (usuario.role === 'universitario') qb.andWhere('t.estudianteId = :uid', { uid: usuario.id });
-    else if (usuario.role === 'docente') {
-      qb.andWhere(`(t.id IN (SELECT thesis_id FROM thesis_tutors WHERE tutor_id = :uid) OR ${comoJurado})`, {
-        uid: usuario.id,
-      });
-    } else if (usuario.role === 'jurado') qb.andWhere(comoJurado, { uid: usuario.id });
-    else if (usuario.role !== 'administrador') return [];
-
-    const filas = await qb.orderBy('d.startsAt', 'ASC').take(MAX_ELEMENTOS).getMany();
+    const filas = await this.defensas.programadasVisibles(usuario, desde, hasta, MAX_ELEMENTOS);
     return filas.map((d) => ({
       id: d.id,
       kind: 'sustentacion',
@@ -148,16 +106,7 @@ export class CronogramaService {
   /** Fechas límite de entregas aún abiertas: una por tarea (estudiante) o por entrega (docente). */
   private async fechasLimite(usuario: User, desde: Date, hasta: Date): Promise<ElementoCronograma[]> {
     if (usuario.role === 'universitario') {
-      const filas = await this.tareas
-        .createQueryBuilder('k')
-        .innerJoinAndSelect('k.assignment', 'a')
-        .innerJoinAndSelect('k.thesis', 't')
-        .innerJoinAndSelect('t.estudiante', 's')
-        .innerJoinAndSelect('a.creator', 'c')
-        .where('t.estudianteId = :uid', { uid: usuario.id })
-        .andWhere('k.status IN (:...open)', { open: ESTADOS_ABIERTOS })
-        .andWhere('a.dueAt BETWEEN :from AND :to', { from: desde, to: hasta })
-        .getMany();
+      const filas = await this.asignaciones.tareasAbiertasDeEstudiante(usuario.id, ESTADOS_ABIERTOS, desde, hasta);
       return filas.map((k) => ({
         id: k.id,
         kind: 'entrega',
@@ -171,17 +120,7 @@ export class CronogramaService {
     }
 
     if (usuario.role === 'docente') {
-      const filas = await this.asignaciones
-        .createQueryBuilder('a')
-        .innerJoin('a.tasks', 'k', 'k.status IN (:...open)', { open: ESTADOS_ABIERTOS })
-        .select('a.id', 'id')
-        .addSelect('a.title', 'title')
-        .addSelect('a.dueAt', 'dueAt')
-        .addSelect('count(k.id)::int', 'pending')
-        .where('a.createdBy = :uid', { uid: usuario.id })
-        .andWhere('a.dueAt BETWEEN :from AND :to', { from: desde, to: hasta })
-        .groupBy('a.id')
-        .getRawMany<{ id: string; title: string; dueAt: Date; pending: number }>();
+      const filas = await this.asignaciones.entregasConPendientes(usuario.id, ESTADOS_ABIERTOS, desde, hasta);
       return filas.map((a) => ({
         id: a.id,
         kind: 'entrega',
@@ -207,27 +146,25 @@ export class CronogramaService {
       if (dto.thesisId) throw new BadRequestError('Un hito es global: no lleva tesis');
     } else {
       if (!dto.thesisId) throw new BadRequestError('Una reunión necesita la tesis del estudiante');
-      if (!(await this.tesis.existsBy({ id: dto.thesisId }))) throw new BadRequestError('La tesis no existe');
+      if (!(await this.tesis.existePorId(dto.thesisId))) throw new BadRequestError('La tesis no existe');
       if (
         usuario.role !== 'administrador' &&
-        !(await this.tutoresTesis.existsBy({ tesisId: dto.thesisId, tutorId: usuario.id }))
+        !(await this.tesis.esTutor(dto.thesisId, usuario.id))
       ) {
         throw new ForbiddenError('Solo puedes citar a estudiantes que tutoras');
       }
       thesisId = dto.thesisId;
     }
 
-    const guardado = await this.eventos.save(
-      this.eventos.create({
-        kind: dto.kind,
-        title: dto.title.trim(),
-        detail: dto.detail?.trim() ?? '',
-        startsAt: new Date(dto.startsAt),
-        location: dto.location?.trim() ?? null,
-        thesisId,
-        createdBy: usuario.id,
-      }),
-    );
+    const guardado = await this.repo.crear({
+      kind: dto.kind,
+      title: dto.title.trim(),
+      detail: dto.detail?.trim() ?? '',
+      startsAt: new Date(dto.startsAt),
+      location: dto.location?.trim() ?? null,
+      thesisId,
+      createdBy: usuario.id,
+    });
     return this.obtener(guardado.id);
   }
 
@@ -237,27 +174,24 @@ export class CronogramaService {
     if (dto.detail !== undefined) evento.detail = dto.detail.trim();
     if (dto.startsAt !== undefined) evento.startsAt = new Date(dto.startsAt);
     if (dto.location !== undefined) evento.location = dto.location.trim();
-    await this.eventos.save(evento);
+    await this.repo.guardar(evento);
     return this.obtener(id);
   }
 
   async eliminar(usuario: User, id: string) {
     const evento = await this.propio(usuario, id);
-    await this.eventos.remove(evento);
+    await this.repo.eliminar(evento);
   }
 
   private async obtener(id: string) {
-    const evento = await this.eventos.findOne({
-      where: { id },
-      relations: { thesis: { estudiante: true }, creator: true },
-    });
+    const evento = await this.repo.buscarCompleto(id);
     if (!evento) throw new NotFoundError('Evento no encontrado');
     return vistaEvento(evento);
   }
 
   /** Solo quien creó el evento (o un administrador) lo modifica. */
   private async propio(usuario: User, id: string) {
-    const evento = await this.eventos.findOneBy({ id });
+    const evento = await this.repo.buscarSimple(id);
     if (!evento) throw new NotFoundError('Evento no encontrado');
     if (usuario.role !== 'administrador' && evento.createdBy !== usuario.id) {
       throw new ForbiddenError('Este evento lo creó otro usuario');

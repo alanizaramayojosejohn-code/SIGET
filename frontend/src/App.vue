@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
 import AppShell from '@/layouts/AppShell.vue'
-import { UiToaster } from '@/ui'
+import { UiConfirmDialog, UiToaster } from '@/ui'
 
 const route = useRoute()
 </script>
@@ -23,4 +23,5 @@ const route = useRoute()
   </AppShell>
 
   <UiToaster position="bottom-right" />
+  <UiConfirmDialog />
 </template>

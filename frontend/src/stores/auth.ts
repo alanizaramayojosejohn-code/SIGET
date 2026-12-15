@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
-import type { AuthUser } from '@/models/usuario.model'
+import { guardarRolActivo, leerRolActivo } from '@/lib/rolActivo'
+import type { AuthUser, UserRole } from '@/models/usuario.model'
 import { cambiarPassword as cambiarPasswordApi, obtenerPerfil } from '@/services/auth.service'
 import { useAsesorStore } from '@/stores/asesor'
 import { useEstudianteStore } from '@/stores/estudiante'
@@ -12,6 +13,14 @@ export type { AuthUser } from '@/models/usuario.model'
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<AuthUser | null>(null)
   const isAuthenticated = computed(() => user.value !== null)
+
+  /** Con varios roles, hay que elegir con cuál se actúa antes de entrar a cualquier pantalla. */
+  const rolActivo = ref<UserRole | null>(null)
+  const needsRoleSelection = computed(
+    () => !!user.value && user.value.roles.length > 1 && rolActivo.value === null,
+  )
+  /** Pantalla de inicio: el panel del rol activo, o el selector si aún no se eligió. */
+  const homePath = computed(() => (needsRoleSelection.value ? '/elegir-rol' : `/${user.value?.role ?? 'login'}`))
 
   // ── Con backend (Firebase + API) ─────────────────────────────
 
@@ -35,6 +44,7 @@ export const useAuthStore = defineStore('auth', () => {
         name: data.name,
         email: data.email,
         role: data.role,
+        roles: data.roles?.length ? data.roles : [data.role],
         mustChangePassword: data.mustChangePassword,
       }
     } catch (error) {
@@ -42,8 +52,16 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = null
       throw new Error(apiErrorMessage(error, 'No se pudo cargar tu perfil.'))
     }
+    // El rol de la pestaña se conserva solo si sigue siendo uno de los de la cuenta.
+    const guardado = leerRolActivo()
+    const roles = user.value.roles
+    rolActivo.value = roles.length === 1 ? roles[0]! : guardado && roles.includes(guardado) ? guardado : null
+    guardarRolActivo(rolActivo.value)
+    if (rolActivo.value) user.value.role = rolActivo.value
+
     // Con contraseña provisional la API rechaza todo lo demás: se carga al cambiarla.
-    if (!user.value?.mustChangePassword) await loadRoleData()
+    // Con varios roles, se carga al elegir uno.
+    if (!user.value.mustChangePassword && !needsRoleSelection.value) await loadRoleData()
   }
 
   let initPromise: Promise<void> | null = null
@@ -63,13 +81,16 @@ export const useAuthStore = defineStore('auth', () => {
     return initPromise
   }
 
+  /** Un inicio de sesión nuevo siempre vuelve a preguntar el rol (si hay más de uno). */
   async function signInWithEmail(email: string, password: string) {
+    guardarRolActivo(null)
     const firebase = await import('@/lib/firebase')
     await firebase.signInWithEmail(email, password)
     await loadProfile()
   }
 
   async function signInWithGoogle() {
+    guardarRolActivo(null)
     const firebase = await import('@/lib/firebase')
     await firebase.signInWithGoogle()
     await loadProfile()
@@ -98,8 +119,22 @@ export const useAuthStore = defineStore('auth', () => {
     await changePassword(newPassword)
   }
 
+  /** Elige (o cambia) el rol con el que se actúa; recarga los datos propios de ese rol. */
+  async function selectRole(role: UserRole) {
+    if (!user.value || !user.value.roles.includes(role)) return
+    useEstudianteStore().reiniciar()
+    useAsesorStore().reiniciar()
+    useJuradoStore().reiniciar()
+    rolActivo.value = role
+    guardarRolActivo(role)
+    user.value = { ...user.value, role }
+    await loadRoleData()
+  }
+
   async function logout() {
     user.value = null
+    rolActivo.value = null
+    guardarRolActivo(null)
     useEstudianteStore().reiniciar()
     useAsesorStore().reiniciar()
     useJuradoStore().reiniciar()
@@ -110,6 +145,9 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     user,
     isAuthenticated,
+    needsRoleSelection,
+    homePath,
+    selectRole,
     changeOwnPassword,
     init,
     signInWithEmail,

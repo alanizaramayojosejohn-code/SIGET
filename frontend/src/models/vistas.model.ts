@@ -7,7 +7,6 @@ import type { IconName } from '@/ui/icons'
 import type { TimelineTone } from '@/models/ui.model'
 import type { EstadoTesis } from '@/models/tesis.model'
 import type { UserRole } from '@/models/usuario.model'
-import type { Dictamen } from '@/models/jurado.model'
 
 // ── AppShell ─────────────────────────────────────────────────
 
@@ -55,6 +54,11 @@ export interface PendingJury {
   advisorId: string
   progress: number
   since: string
+  /** Línea y descripción del tema: con eso se eligen tribunales del área. */
+  line: string
+  description: string
+  /** Etapa que espera la designación (el perfil o, si se reemplaza el tribunal, el proyecto). */
+  stage: 'perfil' | 'proyecto'
 }
 
 // ── Panel del administrador ──────────────────────────────────
@@ -185,35 +189,18 @@ export interface DefensaGestionApi {
   heldAt: string | null
   thesis: { id: string; code: string; title: string; status: string }
   student: { id: string; name: string }
-  jury: { id: string; name: string; role: string }[]
+  jury: { id: string; name: string }[]
   acta: {
     closed: boolean
     closedAt: string | null
     finalScore: number | null
     result: 'aprobado' | 'desaprobado' | null
-    complete?: boolean
-    scores?: { jurorId: string; name: string; role: string; score: number | null; observations?: string }[]
+    observations?: string
+    gradedBy: { id: string; name: string } | null
   }
 }
 
 // ── Detalle de tesis ─────────────────────────────────────────
-
-export interface EvaluacionTesisApi {
-  id: string
-  juror: { id: string; name: string }
-  reportVersion: number
-  state?: string
-  partialScore?: number | null
-  verdict: Dictamen | null
-  finalScore?: number | null
-  submittedAt: string | null
-  observations: { id: string; detail: string; createdAt: string }[]
-}
-
-export interface RondaApi {
-  reportVersion: number
-  evaluations: EvaluacionTesisApi[]
-}
 
 export interface SustentacionTesisApi {
   id: string
@@ -223,12 +210,12 @@ export interface SustentacionTesisApi {
   note: string
   status: 'programada' | 'realizada'
   rescheduleCount: number
-  jury: { id: string; name: string; role: string }[]
+  jury: { id: string; name: string }[]
   acta: {
     closed: boolean
     finalScore: number | null
     result: 'aprobado' | 'desaprobado' | null
-    scores?: { jurorId: string; name: string; score: number | null }[]
+    observations?: string
   }
 }
 
@@ -242,7 +229,8 @@ export interface ResultRow {
   email: string
   carnet: string
   studentCode: string | null
-  thesisTitle: string | null
+  career: string | null
+  mention: string | null
   advisor: { id: string; name: string } | null
   emailAdjusted: boolean
   status: RowStatus
@@ -267,6 +255,8 @@ export interface UserRow {
   secondaryRoles: UserRole[]
   code: string | null
   area: string
+  career: string | null
+  mention: string | null
   status: AccountStatus
   load: number
   capacity: number | null
@@ -280,8 +270,12 @@ export interface UserApi {
   name: string
   email: string
   role: UserRole
+  /** Roles adicionales al principal (el usuario elige con cuál ingresar). */
+  extraRoles?: UserRole[]
   studentCode: string | null
   area: string | null
+  career?: string | null
+  mention?: string | null
   active: boolean
   createdAt?: string
   /** null: pre-registrado por el administrador, aún no ingresó. */
@@ -302,10 +296,16 @@ export interface ThesisLite {
 
 export interface UserPatch {
   name?: string
+  /** Solo mientras la cuenta no haya iniciado sesión. */
+  email?: string
   role?: UserRole
+  extraRoles?: UserRole[]
   active?: boolean
   studentCode?: string
   area?: string
+  /** `null` quita la carrera o la mención. */
+  career?: string | null
+  mention?: string | null
 }
 
 // ── Lista de tesis ───────────────────────────────────────────

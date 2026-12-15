@@ -1,20 +1,8 @@
-import type { Observation as Observacion } from '../revisiones/observacion.entity.js';
-import type { Review as Revision } from '../revisiones/revision.entity.js';
+import { OBSERVACIONES_ABIERTAS } from '../documentos/constantes.js';
+import type { AvanceDocumento } from '../documentos/avance.entity.js';
 import type { Assignment } from './asignacion.entity.js';
-import type { Submission as Envio } from './entrega.entity.js';
 import type { AssignmentMaterial } from './material-asignacion.entity.js';
 import type { Task } from './tarea.entity.js';
-
-export const vistaEnvio = (envio: Envio) => ({
-  id: envio.id,
-  version: envio.version,
-  originalName: envio.originalName,
-  mimeType: envio.mimeType,
-  sizeBytes: envio.sizeBytes,
-  comment: envio.comment,
-  late: envio.late,
-  submittedAt: envio.createdAt,
-});
 
 export const vistaMaterial = (material: AssignmentMaterial) => ({
   id: material.id,
@@ -27,37 +15,50 @@ export const vistaMaterial = (material: AssignmentMaterial) => ({
 const porCreacion = (a: { createdAt: Date; id: string }, b: { createdAt: Date; id: string }) =>
   a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id);
 
-const porVersion = (a: Envio, b: Envio) => a.version - b.version;
-
-export const vistaRevision = (revision: Revision) => ({
-  id: revision.id,
-  decision: revision.decision,
-  comment: revision.comment,
-  submissionVersion: revision.submission.version,
-  reviewer: { id: revision.reviewer.id, name: revision.reviewer.name },
-  createdAt: revision.createdAt,
+/** Un avance que responde a la entrega: la versión del documento y su estado de revisión. */
+const vistaAvanceDeTarea = (avance: AvanceDocumento, limite: Date) => ({
+  id: avance.id,
+  version: avance.version,
+  stage: avance.document?.tipo ?? null,
+  originalName: avance.originalName,
+  mimeType: avance.mimeType,
+  sizeBytes: avance.sizeBytes,
+  comment: avance.comment,
+  late: avance.createdAt.getTime() > limite.getTime(),
+  submittedAt: avance.createdAt,
+  reviewStatus: avance.reviewStatus,
+  openObservations: (avance.observations ?? []).filter((o) => OBSERVACIONES_ABIERTAS.includes(o.status)).length,
 });
 
-/** Observación con su revisión (y la versión revisada) cargadas. */
-export const vistaObservacion = (observacion: Observacion, tituloTarea: string) => ({
-  id: observacion.id,
-  detail: observacion.detail,
-  resolved: observacion.resolved,
-  resolvedAt: observacion.resolvedAt,
-  createdAt: observacion.createdAt,
-  submissionVersion: observacion.review.submission.version,
-  author: { id: observacion.review.reviewer.id, name: observacion.review.reviewer.name },
-  task: { id: observacion.taskId, title: tituloTarea },
-});
+/** Observaciones de los avances de la entrega, de la más antigua a la más reciente. */
+const vistaObservaciones = (avances: AvanceDocumento[]) =>
+  avances
+    .flatMap((avance) =>
+      (avance.observations ?? []).map((o) => ({
+        id: o.id,
+        detail: o.detail,
+        status: o.status,
+        blocking: o.blocking,
+        page: o.page,
+        reply: o.reply,
+        createdAt: o.createdAt,
+        advanceId: avance.id,
+        advanceVersion: avance.version,
+        author: { id: o.author.id, name: o.author.name },
+      })),
+    )
+    .sort(porCreacion);
 
 /**
- * Vista de una tarea de estudiante (necesita asignación+creador, tesis+estudiante y envíos cargados).
- * Si además vienen cargadas `reviews` y `observations` (detalle) se incluyen completas; en los
- * listados solo se informa cuántas observaciones siguen pendientes (`openObservations`).
+ * Vista de la entrega programada de un estudiante (necesita asignación + creador, tesis +
+ * estudiante y avances con sus observaciones cargados). El estado de la entrega se deriva
+ * del último avance: lo que sube el estudiante es un avance de su documento de etapa.
  */
-export function vistaTarea(tarea: Task & { observacionesAbiertas?: number }) {
-  const envios = [...tarea.submissions].sort(porVersion).map(vistaEnvio);
+export function vistaTarea(tarea: Task) {
   const fechaLimite = tarea.assignment.dueAt;
+  const avances = [...(tarea.avances ?? [])].sort(porCreacion);
+  const vistos = avances.map((avance) => vistaAvanceDeTarea(avance, fechaLimite));
+  const ultimo = vistos.at(-1) ?? null;
   return {
     id: tarea.id,
     status: tarea.status,
@@ -78,17 +79,10 @@ export function vistaTarea(tarea: Task & { observacionesAbiertas?: number }) {
       name: tarea.thesis.estudiante.name,
       studentCode: tarea.thesis.estudiante.studentCode,
     },
-    submissions: envios,
-    latestSubmission: envios.at(-1) ?? null,
-    openObservations: tarea.observacionesAbiertas ?? tarea.observations?.filter((o) => !o.resolved).length ?? 0,
-    ...(tarea.reviews && tarea.observations
-      ? {
-          reviews: [...tarea.reviews].sort(porCreacion).map(vistaRevision),
-          observations: [...tarea.observations]
-            .sort(porCreacion)
-            .map((observacion) => vistaObservacion(observacion, tarea.assignment.title)),
-        }
-      : {}),
+    advances: vistos,
+    latestAdvance: ultimo,
+    openObservations: ultimo?.openObservations ?? 0,
+    observations: vistaObservaciones(avances),
   };
 }
 

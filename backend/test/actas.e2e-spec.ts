@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import type { DataSource } from 'typeorm';
-import { aprobarProyecto, bearer, createTestApp, resetDatabase, token } from './helpers.js';
+import { aprobarProyecto, bearer, checklistPerfil, createTestApp, resetDatabase, token } from './helpers.js';
 
 vi.hoisted(() => {
   process.env.BOOTSTRAP_ADMIN_EMAIL = 'admin@sistemas.edu.bo';
@@ -16,12 +16,11 @@ const T = {
   raul: token('j1', 'raul@sistemas.edu.bo', true, 'Raúl Ticona'),
   sofia: token('j2', 'sofia@sistemas.edu.bo', true, 'Sofía Ninaja'),
 };
-/** Presidente, secretario y vocal de la tesis de Diego. */
+/** Los tres tribunales de la tesis de Diego (sin cargos). */
 const JURY = [T.raul, T.sofia, T.hernan];
 
 const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
 const pdf = () => Buffer.from('%PDF-1.4\ninforme\n%%EOF');
-const GOOD = { c1: 16, c2: 15, c3: 16, c4: 15, c5: 14 };
 
 describe('Actas de defensa (e2e)', () => {
   let app: Awaited<ReturnType<typeof createTestApp>>['app'];
@@ -75,7 +74,7 @@ describe('Actas de defensa (e2e)', () => {
     await http()
       .put(`/api/theses/${thesisId}/jury`)
       .set(admin())
-      .send({ presidentId: ids.raul, secretaryId: ids.sofia, vocalId: ids.hernan })
+      .send({ memberIds: [ids.raul, ids.sofia, ids.hernan] })
       .expect(200);
     await aprobarProyecto(db, thesisId);
     await patchThesis('sustentacion');
@@ -96,93 +95,127 @@ describe('Actas de defensa (e2e)', () => {
     return id;
   }
 
-  const score = (id: string, who: string, value: unknown, observations?: string) =>
+  /** Registra la calificación final (0–100); al registrarla el acta queda cerrada. */
+  const grade = (id: string, who: string, value: unknown, observations?: string) =>
     http()
       .put(`/api/defenses/${id}/score`)
       .set(bearer(who))
       .send(observations === undefined ? { score: value } : { score: value, observations });
-  const close = (id: string, who = T.raul) => http().post(`/api/defenses/${id}/close`).set(bearer(who));
   const view = async (id: string, who: string) => (await http().get(`/api/defenses/${id}`).set(bearer(who)).expect(200)).body;
   const thesisStatus = async () => (await http().get(`/api/theses/${thesisId}`).set(admin())).body.estado as string;
-  const everyoneScores = async (id: string, values: [number, number, number]) => {
-    for (const [i, who] of JURY.entries()) await score(id, who, values[i]).expect(200);
-  };
 
-  describe('registrar notas', () => {
+  describe('calificación final', () => {
     it('solo con la defensa ya realizada', async () => {
       const id = await scheduled();
-      await score(id, T.raul, 16).expect(409);
-      await close(id).expect(409);
+      await grade(id, T.raul, 80).expect(409);
     });
 
-    it('cada miembro registra y corrige su nota; el acta lo refleja', async () => {
+    it('un solo registro califica y cierra el acta', async () => {
       const id = await held();
-      const first = await score(id, T.raul, 16).expect(200);
-      expect(first.body.acta.myScore).toBe(16);
-      expect(first.body.acta.complete).toBe(false);
-
-      await score(id, T.raul, 17.5).expect(200); // corrige
-      await score(id, T.sofia, 15).expect(200);
-      const done = await score(id, T.hernan, 16).expect(200);
-      expect(done.body.acta.complete).toBe(true);
-      expect(done.body.acta.scores.map((s: { role: string; score: number }) => [s.role, s.score])).toEqual([
-        ['presidente', 17.5],
-        ['secretario', 15],
-        ['vocal', 16],
-      ]);
-      expect(await db.query('SELECT count(*)::int AS n FROM "defense_scores"')).toEqual([{ n: 3 }]);
+      const res = await grade(id, T.raul, 80).expect(200);
+      expect(res.body.acta).toMatchObject({
+        closed: true,
+        finalScore: 80,
+        result: 'aprobado',
+        gradedBy: { id: ids.raul, name: 'Raúl Ticona' },
+      });
+      expect(res.body.jury.every((j: object) => !('role' in j))).toBe(true);
+      expect(await thesisStatus()).toBe('aprobada');
     });
 
-    it('guarda, corrige y conserva las observaciones de cada miembro', async () => {
+    it('con 51 o más la tesis queda aprobada', async () => {
       const id = await held();
-      const first = await score(id, T.raul, 16, '  Buena exposición  ').expect(200);
-      expect(first.body.acta.myObservations).toBe('Buena exposición');
-
-      const comoAdmin = await view(id, T.admin);
-      const notaRaul = comoAdmin.acta.scores.find((s: { jurorId: string }) => s.jurorId === ids.raul);
-      expect(notaRaul).toMatchObject({ score: 16, observations: 'Buena exposición' });
-
-      await score(id, T.raul, 17, 'Con corrección').expect(200);
-      expect((await view(id, T.raul)).acta.myObservations).toBe('Con corrección');
-
-      // Corregir solo la nota no borra la observación ya guardada.
-      await score(id, T.raul, 18).expect(200);
-      expect((await view(id, T.raul)).acta.myObservations).toBe('Con corrección');
-
-      await score(id, T.raul, 15, 'x'.repeat(501)).expect(400);
+      expect((await grade(id, T.sofia, 51).expect(200)).body.acta).toMatchObject({ finalScore: 51, result: 'aprobado' });
+      expect(await thesisStatus()).toBe('aprobada');
     });
 
-    it('valida la nota', async () => {
+    it('con menos de 51 la tesis queda desaprobada', async () => {
       const id = await held();
-      for (const bad of [21, -1, 7.3, '15', null, undefined]) await score(id, T.raul, bad).expect(400);
+      const res = await grade(id, T.hernan, 50.5).expect(200);
+      expect(res.body.acta).toMatchObject({ finalScore: 50.5, result: 'desaprobado' });
+      expect(await thesisStatus()).toBe('desaprobada');
+    });
+
+    it('guarda las observaciones recortadas', async () => {
+      const id = await held();
+      const res = await grade(id, T.raul, 70, '  Buena exposición  ').expect(200);
+      expect(res.body.acta.observations).toBe('Buena exposición');
+    });
+
+    it('valida la nota: de 0 a 100 con un decimal', async () => {
+      const id = await held();
+      for (const bad of [101, -1, 70.55, '70', null, undefined]) await grade(id, T.raul, bad).expect(400);
+      await grade(id, T.raul, 70, 'x'.repeat(501)).expect(400);
       await http().put(`/api/defenses/${id}/score`).set(bearer(T.raul)).send({}).expect(400);
-      await http().put(`/api/defenses/${id}/score`).set(bearer(T.raul)).send({ score: 10, extra: 1 }).expect(400);
-      expect(await db.query('SELECT count(*)::int AS n FROM "defense_scores"')).toEqual([{ n: 0 }]);
+      await http().put(`/api/defenses/${id}/score`).set(bearer(T.raul)).send({ score: 70, extra: 1 }).expect(400);
+      expect((await view(id, T.admin)).acta.closed).toBe(false);
     });
 
-    it('solo los miembros del jurado de esa tesis', async () => {
+    it('los extremos 0 y 100 son válidos', async () => {
       const id = await held();
-      for (const who of [T.carla, T.lucia, T.diego, T.admin]) await score(id, who, 15).expect(403);
-      await score('0190a1b2-0000-7000-8000-000000000000', T.raul, 15).expect(404);
+      expect((await grade(id, T.raul, 100).expect(200)).body.acta.finalScore).toBe(100);
+    });
+
+    it('lo registra un miembro del tribunal o el administrador; nadie más', async () => {
+      const id = await held();
+      for (const who of [T.carla, T.lucia, T.diego]) await grade(id, who, 70).expect(403);
+      await grade('0190a1b2-0000-7000-8000-000000000000', T.raul, 70).expect(404);
+      expect((await grade(id, T.admin, 70).expect(200)).body.acta.gradedBy).toMatchObject({ name: 'Coordinación' });
+    });
+
+    it('queda definitivo: no se puede calificar dos veces', async () => {
+      const id = await held();
+      await grade(id, T.raul, 80).expect(200);
+      await grade(id, T.sofia, 20).expect(409);
+      await grade(id, T.admin, 20).expect(409);
+      expect((await view(id, T.raul)).acta.finalScore).toBe(80);
+    });
+
+    it('dos calificaciones simultáneas: una entra y la otra recibe 409', async () => {
+      const id = await held();
+      const [a, b] = await Promise.all([grade(id, T.raul, 80), grade(id, T.sofia, 90)]);
+      expect([a.status, b.status].sort((x, y) => x - y)).toEqual([200, 409]);
+      expect(await thesisStatus()).toBe('aprobada');
+    });
+
+    it('no califica si la tesis ya salió de «sustentacion»', async () => {
+      const id = await held();
+      await patchThesis('archivada');
+      await grade(id, T.raul, 80).expect(409);
+    });
+
+    it('la base de datos impide un acta cerrada sin resultado o una nota fuera de rango', async () => {
+      const id = await held();
+      await expect(db.query(`UPDATE defenses SET closed_at = now() WHERE id = $1`, [id])).rejects.toThrow();
+      await expect(
+        db.query(
+          `UPDATE defenses SET closed_at = now(), final_score = 101, result = 'aprobado' WHERE id = $1`,
+          [id],
+        ),
+      ).rejects.toThrow();
     });
   });
 
   describe('visibilidad del acta', () => {
-    it('el jurado y el administrador ven todas las notas; el estudiante y el tutor no, mientras esté abierta', async () => {
+    it('abierta: nadie ve nota; cerrada: nota y resultado los ve cualquiera con acceso', async () => {
       const id = await held();
-      await everyoneScores(id, [16, 15, 17]);
+      for (const who of [T.raul, T.admin, T.carla, T.diego]) {
+        expect((await view(id, who)).acta).toMatchObject({ closed: false, finalScore: null, result: null });
+      }
+      await grade(id, T.raul, 80, 'Sólida').expect(200);
 
-      for (const who of [T.raul, T.sofia, T.hernan, T.admin]) {
-        expect((await view(id, who)).acta.scores).toHaveLength(3);
+      for (const who of [T.diego, T.carla, T.sofia, T.admin]) {
+        expect((await view(id, who)).acta).toMatchObject({ closed: true, finalScore: 80, result: 'aprobado' });
       }
-      for (const who of [T.diego, T.carla]) {
-        const acta = (await view(id, who)).acta;
-        expect(acta).not.toHaveProperty('scores');
-        expect(acta).not.toHaveProperty('complete');
-        expect(acta).toMatchObject({ closed: false, finalScore: null, result: null });
+    });
+
+    it('las observaciones las ven coordinación, tribunal y tutores; el estudiante no', async () => {
+      const id = await held();
+      await grade(id, T.raul, 80, 'Sólida').expect(200);
+      for (const who of [T.admin, T.raul, T.sofia, T.carla]) {
+        expect((await view(id, who)).acta.observations).toBe('Sólida');
       }
-      expect(await view(id, T.raul)).toMatchObject({ acta: { myScore: 16 } });
-      expect((await view(id, T.admin)).acta).not.toHaveProperty('myScore');
+      expect((await view(id, T.diego)).acta).not.toHaveProperty('observations');
     });
 
     it('la lista filtra las actas abiertas y cerradas', async () => {
@@ -191,129 +224,58 @@ describe('Actas de defensa (e2e)', () => {
       expect(open.body.data.map((d: { id: string }) => d.id)).toEqual([id]);
       expect((await http().get('/api/defenses?cerrada=true').set(admin()).expect(200)).body.total).toBe(0);
 
-      await everyoneScores(id, [16, 15, 17]);
-      await close(id).expect(200);
+      await grade(id, T.raul, 80).expect(200);
       expect((await http().get('/api/defenses?cerrada=true').set(admin())).body.total).toBe(1);
       expect((await http().get('/api/defenses?cerrada=false').set(admin())).body.total).toBe(0);
       await http().get('/api/defenses?cerrada=quizas').set(admin()).expect(400);
     });
   });
 
-  describe('cerrar el acta', () => {
-    it('exige las tres notas', async () => {
-      const id = await held();
-      await close(id).expect(409);
-      await score(id, T.raul, 16).expect(200);
-      await score(id, T.sofia, 15).expect(200);
-      const res = await close(id).expect(409);
-      expect(res.body.message).toContain('Faltan las notas de 1');
-      expect(await thesisStatus()).toBe('sustentacion');
-    });
-
-    it('con promedio de 11 o más la tesis queda aprobada', async () => {
-      const id = await held();
-      await everyoneScores(id, [16, 15, 17]);
-      const res = await close(id, T.sofia).expect(200);
-      expect(res.body.acta).toMatchObject({ closed: true, finalScore: 16, result: 'aprobado' });
-      expect(await thesisStatus()).toBe('aprobada');
-    });
-
-    it('con promedio menor a 11 la tesis queda desaprobada', async () => {
-      const id = await held();
-      await everyoneScores(id, [8, 9, 10]);
-      const res = await close(id).expect(200);
-      expect(res.body.acta).toMatchObject({ finalScore: 9, result: 'desaprobado' });
-      expect(await thesisStatus()).toBe('desaprobada');
-    });
-
-    it('el promedio se redondea a un decimal y 11 justo aprueba', async () => {
-      const id = await held();
-      await everyoneScores(id, [14, 15, 15]); // 14,666… → 14,7
-      expect((await close(id).expect(200)).body.acta.finalScore).toBe(14.7);
-    });
-
-    it('el límite exacto de 11 aprueba', async () => {
-      const id = await held();
-      await everyoneScores(id, [11, 11, 11]);
-      expect((await close(id).expect(200)).body.acta).toMatchObject({ finalScore: 11, result: 'aprobado' });
-    });
-
-    it('lo cierra un miembro del jurado o el administrador; nadie más', async () => {
-      const id = await held();
-      await everyoneScores(id, [16, 15, 17]);
-      for (const who of [T.carla, T.lucia, T.diego]) await close(id, who).expect(403);
-      await close(id, T.admin).expect(200);
-    });
-
-    it('queda definitivo: ni notas ni un segundo cierre', async () => {
-      const id = await held();
-      await everyoneScores(id, [16, 15, 17]);
-      await close(id).expect(200);
-
-      await score(id, T.raul, 5).expect(409);
-      await close(id).expect(409);
-      await close(id, T.admin).expect(409);
-      expect((await view(id, T.raul)).acta.finalScore).toBe(16);
-    });
-
-    it('la nota final y el resultado los ven todos con acceso; el tutor ve además las notas', async () => {
-      const id = await held();
-      await everyoneScores(id, [16, 15, 17]);
-      await close(id).expect(200);
-
-      const student = (await view(id, T.diego)).acta;
-      expect(student).toMatchObject({ closed: true, finalScore: 16, result: 'aprobado' });
-      expect(student).not.toHaveProperty('scores');
-      expect((await view(id, T.carla)).acta.scores).toHaveLength(3);
-    });
-
-    it('no cierra si la tesis ya salió de «sustentacion»', async () => {
-      const id = await held();
-      await everyoneScores(id, [16, 15, 17]);
-      await patchThesis('archivada');
-      await close(id).expect(409);
-    });
-
-    it('dos cierres simultáneos: uno entra y el otro recibe 409', async () => {
-      const id = await held();
-      await everyoneScores(id, [16, 15, 17]);
-      const [a, b] = await Promise.all([close(id, T.raul), close(id, T.sofia)]);
-      expect([a.status, b.status].sort((x, y) => x - y)).toEqual([200, 409]);
-      expect(await thesisStatus()).toBe('aprobada');
-    });
-
-    it('la base de datos impide un acta cerrada sin resultado', async () => {
-      const id = await held();
-      await expect(db.query(`UPDATE defenses SET closed_at = now() WHERE id = $1`, [id])).rejects.toThrow();
-      await expect(db.query(`UPDATE defense_scores SET score = 25`)).resolves.toBeDefined(); // sin filas aún
-      await score(id, T.raul, 10).expect(200);
-      await expect(db.query(`UPDATE defense_scores SET score = 25`)).rejects.toThrow();
-    });
-  });
-
   describe('recorrido completo de una tesis', () => {
-    it('del informe final al acta: propuesta → … → aprobada', async () => {
-      // Desarrollo y entrega del informe final
-      await patchThesis('en_desarrollo');
-      await http().post(`/api/theses/${thesisId}/report`).set(bearer(T.diego)).attach('file', pdf(), 'informe.pdf').expect(201);
-      await http().patch(`/api/theses/${thesisId}`).set(bearer(T.carla)).send({ estado: 'en_revision' }).expect(200);
+    it('del tema al acta: tema → perfil → proyecto → defensa → aprobada', async () => {
+      const doc = (tipo: string, accion: string) => `/api/theses/${thesisId}/documents/${tipo}/${accion}`;
 
-      // Coordinación designa el jurado y cada miembro evalúa
+      // Tema: lo registra el estudiante y lo aprueba el asesor.
+      await http()
+        .post(`/api/theses/${thesisId}/topic-decision`)
+        .set(bearer(T.carla))
+        .send({ decision: 'aprobado' })
+        .expect(200);
+      expect(await thesisStatus()).toBe('tema_aprobado');
+
+      // Perfil: el tutor aprueba el avance, el estudiante lo envía y coordinación designa y envía al tribunal.
+      const enviarEtapa = async (tipo: string, archivo: string) => {
+        const avance = (
+          await http().post(doc(tipo, 'advances')).set(bearer(T.diego)).attach('file', pdf(), archivo).expect(201)
+        ).body.id as string;
+        await http().post(`/api/theses/advances/${avance}/review`).set(bearer(T.carla)).send({ decision: 'revisado' }).expect(200);
+        await http().post(doc(tipo, 'submissions')).set(bearer(T.diego)).send({ advanceId: avance }).expect(201);
+      };
+      await enviarEtapa('perfil', 'perfil.pdf');
       await http()
         .put(`/api/theses/${thesisId}/jury`)
         .set(admin())
-        .send({ presidentId: ids.raul, secretaryId: ids.sofia, vocalId: ids.hernan })
+        .send({ memberIds: [ids.raul, ids.sofia, ids.hernan] })
         .expect(200);
+      await http().post(doc('perfil', 'send-to-jury')).set(admin()).expect(200);
       for (const who of JURY) {
-        await http().put(`/api/theses/${thesisId}/evaluation/scores`).set(bearer(who)).send({ scores: GOOD }).expect(200);
-        await http().post(`/api/theses/${thesisId}/evaluation/verdict`).set(bearer(who)).send({ verdict: 'aprobado' }).expect(200);
+        await http()
+          .post(doc('perfil', 'jury-decision'))
+          .set(bearer(who))
+          .send({ decision: 'aprobado', checklist: checklistPerfil() })
+          .expect(200);
+      }
+      expect(await thesisStatus()).toBe('en_desarrollo');
+
+      // Proyecto: con el tribunal ya designado, el envío va directo a los tribunales.
+      await enviarEtapa('proyecto', 'proyecto.pdf');
+      for (const who of JURY) {
+        await http().post(doc('proyecto', 'jury-decision')).set(bearer(who)).send({ decision: 'aprobado' }).expect(200);
       }
       expect(await thesisStatus()).toBe('sustentacion');
 
-      // El proyecto quedó aprobado por el jurado antes de programar.
-      await aprobarProyecto(db, thesisId);
 
-      // Programar, realizar, calificar y cerrar el acta
+      // Programar, realizar y calificar: la nota final cierra el acta
       const defenseId = (
         await http()
           .post('/api/defenses')
@@ -325,13 +287,12 @@ describe('Actas de defensa (e2e)', () => {
       expect(agenda.body.data.map((i: { kind: string }) => i.kind)).toContain('sustentacion');
 
       await db.query(`UPDATE defenses SET starts_at = now() - interval '1 hour' WHERE id = $1`, [defenseId]);
-      await http().post(`/api/defenses/${defenseId}/hold`).set(bearer(T.raul)).expect(200); // el presidente
-      await everyoneScores(defenseId, [16, 17, 15]);
-      await close(defenseId, T.hernan).expect(200);
+      await http().post(`/api/defenses/${defenseId}/hold`).set(bearer(T.raul)).expect(200); // cualquier tribunal
+      await grade(defenseId, T.hernan, 85).expect(200);
 
       expect(await thesisStatus()).toBe('aprobada');
       const final = await view(defenseId, T.diego);
-      expect(final.acta).toMatchObject({ closed: true, finalScore: 16, result: 'aprobado' });
-    });
+      expect(final.acta).toMatchObject({ closed: true, finalScore: 85, result: 'aprobado' });
+    }, 30_000);
   });
 });

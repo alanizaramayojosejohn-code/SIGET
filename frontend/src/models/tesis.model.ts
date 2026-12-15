@@ -32,21 +32,28 @@ export interface MiembroApi {
   rol: string
 }
 
+/** Miembro del tribunal: no tiene cargos, solo nombre y área. */
+export type MiembroTribunalApi = Omit<MiembroApi, 'rol'>
+
 /** Tesis tal como la devuelve `GET /theses` y `GET /theses/:id`. */
 export interface TesisApiCompleta {
   id: string
   codigo: string
   titulo: string
+  descripcion: string
+  /** Motivo con el que el asesor observó el tema; vacío si no hay observación vigente. */
+  observacionTema: string
   linea: string
   modalidad: ModalidadApi
   estado: EstadoTesis
   periodo: string
   creadoEn: string
   actualizadoEn: string
-  informe: { id: string; version: number; nombreOriginal: string; enviadoEn: string } | null
+  /** Estado de cada etapa documental; vacío mientras el tema no esté aprobado. */
+  documentos: { tipo: 'perfil' | 'proyecto'; estado: import('./documento.model').EstadoDocumento }[]
   estudiante: { id: string; nombre: string; correo: string; codigoEstudiante: string | null }
   tutores: MiembroApi[]
-  jurado: MiembroApi[]
+  jurado: MiembroTribunalApi[]
 }
 
 /** Docente tal como lo devuelve `GET /advisors/load`. */
@@ -99,6 +106,14 @@ export interface CrearTesisRequest {
   modality: ModalidadApi
   period: string
   tutors?: { tutorId: string; role: string }[]
+}
+
+/** Tema que registra el estudiante en `POST /theses/mine` (crea su proyecto de grado). */
+export interface TemaRequest {
+  title: string
+  description: string
+  line: string
+  modality: ModalidadApi
 }
 
 /** Campos de tesis editables en `PATCH /theses/:id` (contrato de entrada del backend). */

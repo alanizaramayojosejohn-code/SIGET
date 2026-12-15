@@ -171,7 +171,7 @@ export function useShowcase() {
     {
       id: 2,
       title: 'Jurado designado',
-      description: 'Presidente: Dr. Luis Ramírez · Secretario: Mg. Pedro Quispe · Vocal: Mg. Ana Flores.',
+      description: 'Tribunal: Dr. Luis Ramírez, Mg. Pedro Quispe y Mg. Ana Flores.',
       date: '2026-10-16T16:40:00',
       actor: 'Coordinación de investigación',
       icon: 'scale',
@@ -284,10 +284,10 @@ export function useShowcase() {
   ]
 
   const chartScores: ChartDatum[] = [
-    { key: 'a', label: 'Jorge Luna Apaza', value: 15.4 },
-    { key: 'b', label: 'Melisa Gutiérrez Pacho', value: 15.4 },
-    { key: 'c', label: 'Jhonatan Arapa Yupanqui', value: 14.6 },
-    { key: 'd', label: 'Mariana Huanca Ccama', value: 9.6 },
+    { key: 'a', label: 'Jorge Luna Apaza', value: 77 },
+    { key: 'b', label: 'Melisa Gutiérrez Pacho', value: 77 },
+    { key: 'c', label: 'Jhonatan Arapa Yupanqui', value: 73 },
+    { key: 'd', label: 'Mariana Huanca Ccama', value: 48 },
   ]
 
   return {

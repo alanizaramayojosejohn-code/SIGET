@@ -1,12 +1,12 @@
 import {
   cancelarDefensa,
-  cerrarActaDefensa,
+  calificarDefensaGestion,
   listarDefensasGestion,
   marcarDefensaRealizada,
   reprogramarDefensa,
 } from '@/services/defensas.service'
 
-/** Operaciones de gestión de sustentaciones (listar, reprogramar, cancelar, cerrar acta, marcar realizada). */
+/** Operaciones de gestión de sustentaciones (listar, reprogramar, cancelar, calificar, marcar realizada). */
 export function useDefensasGestion() {
-  return { listarDefensasGestion, reprogramarDefensa, cancelarDefensa, cerrarActaDefensa, marcarDefensaRealizada }
+  return { listarDefensasGestion, reprogramarDefensa, cancelarDefensa, calificarDefensaGestion, marcarDefensaRealizada }
 }

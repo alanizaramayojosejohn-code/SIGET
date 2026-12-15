@@ -7,6 +7,7 @@ import { createApp } from '../src/app.js';
 import { AccountExistsError, AccountProvisioner } from '../src/core/auth/account-provisioner.js';
 import { TokenVerifier, type VerifiedToken } from '../src/core/auth/token-verifier.js';
 import { UnauthorizedError } from '../src/core/http/errors.js';
+import { CHECKLIST_PERFIL } from '../src/modules/documentos/checklist-perfil.js';
 
 /** Token simulado: `uid|correo|verificado|nombre` (cualquier otro texto es inválido). */
 class FakeVerifier extends TokenVerifier {
@@ -81,9 +82,21 @@ export async function aprobarProyecto(db: DataSource, thesisId: string) {
   );
 }
 
+/**
+ * Formulario de evaluación del perfil completo: todo «tiene», salvo lo que se indique en
+ * `cambios` (id del componente → valor y sugerencia).
+ */
+export function checklistPerfil(cambios: Record<string, { valor: 'corregir' | 'no_tiene'; sugerencia: string }> = {}) {
+  return CHECKLIST_PERFIL.map((c) => ({
+    item: c.id,
+    valor: cambios[c.id]?.valor ?? 'tiene',
+    sugerencia: cambios[c.id]?.sugerencia ?? '',
+  }));
+}
+
 /** Vacía las tablas de negocio, los archivos subidos y el contador de códigos de expediente. */
 export async function resetDatabase(db: DataSource) {
-  await db.query('TRUNCATE TABLE "notifications", "research_lines", "academic_periods", "defense_scores", "defenses", "evaluation_observations", "evaluations", "thesis_reports", "jury_members", "events", "observations", "reviews", "submissions", "tasks", "assignments", "thesis_tutors", "theses", "users" CASCADE');
+  await db.query('TRUNCATE TABLE "notifications", "research_lines", "academic_periods", "defenses", "jury_members", "events", "thesis_documents", "tasks", "assignments", "thesis_tutors", "theses", "users" CASCADE');
   await rm(process.env.UPLOADS_DIR!, { recursive: true, force: true });
   await db.query('ALTER SEQUENCE thesis_code_seq RESTART WITH 1');
 }

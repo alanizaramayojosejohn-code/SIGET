@@ -7,7 +7,6 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
@@ -35,24 +34,17 @@ export class FilaImportacionDto {
   @MaxLength(30)
   codigo?: string;
 
-  /** Si se indica, se registra también la tesis. */
   @IsOptional()
   @IsString()
-  @MaxLength(600)
-  titulo?: string;
+  @MaxLength(120)
+  carrera?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(150)
-  linea?: string;
+  @MaxLength(120)
+  mencion?: string;
 
-  /** tesis, trabajo de investigación o suficiencia profesional. */
-  @IsOptional()
-  @IsString()
-  @MaxLength(60)
-  modalidad?: string;
-
-  /** Correo del asesor. */
+  /** Correo del asesor; se le reserva al estudiante hasta que registre su tema. */
   @IsOptional()
   @IsString()
   @MaxLength(255)
@@ -67,11 +59,7 @@ export class ImportarEstudiantesDto {
   @Type(() => FilaImportacionDto)
   rows: FilaImportacionDto[];
 
-  /** Periodo de las tesis que se creen. */
-  @Matches(/^\d{4}-(I|II)$/, { message: 'period debe tener el formato AAAA-I o AAAA-II' })
-  period: string;
-
-  /** Asesor para las filas con tesis que no traen asesor propio. */
+  /** Asesor para las filas que no traen asesor propio. */
   @IsOptional()
   @IsUUID()
   defaultAdvisorId?: string;

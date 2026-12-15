@@ -15,6 +15,7 @@
     "echarts": "^6.1.0",
     "firebase": "^13.2.0",
     "mammoth": "^1.13.1",
+    "pdfjs-dist": "^6.5.438",
     "pinia": "^4.1.0",
     "read-excel-file": "^9.3.14",
     "tailwindcss": "^4.3.3",

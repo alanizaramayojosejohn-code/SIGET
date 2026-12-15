@@ -21,7 +21,7 @@ export interface AssignmentStudent {
 export function useDesignacionesDatos() {
   const advisors = ref<Advisor[]>([])
   /** Docentes y jurados activos entre los que se elige el jurado. */
-  const jurors = ref<{ id: string; name: string }[]>([])
+  const jurors = ref<{ id: string; name: string; area: string }[]>([])
   const capacity = ref(8)
 
   const withoutQuota = computed(() => advisors.value.filter((a) => a.load >= a.capacity).length)
@@ -29,6 +29,9 @@ export function useDesignacionesDatos() {
   // ── Bandeja: propuestas sin asesor ─────────────────────────
 
   const pendingAdvisors = ref<PendingAdvisor[]>([])
+
+  /** Código de cada tesis por id: sirve para rotular el historial de designaciones. */
+  const codigosTesis = ref(new Map<string, string>())
 
   const assignmentStudents = ref<AssignmentStudent[]>([])
 
@@ -45,14 +48,14 @@ export function useDesignacionesDatos() {
     loading.value = true
     loadError.value = ''
     try {
-      const [load, sinAsesor, sinJurado, users, estudiantes, tesis] = await Promise.all([
-        listarCargaDocente(),
-        listarTesis({ sinAsesor: true }),
-        listarTesis({ sinJurado: true, estado: 'en_revision' }),
-        listarUsuarios({ rol: ['docente', 'jurado'] }),
-        listarUsuarios({ rol: ['universitario'] }),
-        listarTesis(),
-      ])
+      // Una sola carga de tesis y de usuarios: las bandejas se derivan de ellas en el cliente.
+      const [load, todosUsuarios, tesis] = await Promise.all([listarCargaDocente(), listarUsuarios(), listarTesis()])
+      const tieneRol = (u: { role: string; extraRoles?: string[] }, roles: string[]) =>
+        [u.role, ...(u.extraRoles ?? [])].some((r) => roles.includes(r))
+      const users = todosUsuarios.filter((u) => tieneRol(u, ['docente', 'jurado']))
+      const estudiantes = todosUsuarios.filter((u) => u.role === 'universitario')
+      const sinAsesor = tesis.filter((t) => !asesorDe(t))
+      codigosTesis.value = new Map(tesis.map((t) => [t.id, t.codigo]))
       capacity.value = load.capacidad
       advisors.value = load.datos.map((a) => ({
         id: a.id,
@@ -61,7 +64,7 @@ export function useDesignacionesDatos() {
         load: a.carga,
         capacity: a.capacidad,
       }))
-      jurors.value = users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }))
+      jurors.value = users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name, area: u.area ?? '' }))
       pendingAdvisors.value = sinAsesor
         .filter((t) => !CERRADAS.includes(t.estado))
         .map((t) => ({
@@ -73,7 +76,10 @@ export function useDesignacionesDatos() {
           line: t.linea,
           registeredAt: t.creadoEn,
         }))
-      pendingJury.value = sinJurado.map((t) => ({
+      // Perfiles (o proyectos) que ya pasaron al asesor y esperan que se designen los tribunales.
+      pendingJury.value = tesis
+        .filter((t) => t.documentos.some((d) => d.estado === 'en_designacion'))
+        .map((t) => ({
         id: t.id,
         code: t.codigo,
         title: t.titulo,
@@ -82,6 +88,9 @@ export function useDesignacionesDatos() {
         advisorId: asesorDe(t)?.id ?? '',
         progress: avanceDe(t.estado),
         since: t.actualizadoEn,
+        line: t.linea,
+        description: t.descripcion,
+        stage: t.documentos.find((d) => d.estado === 'en_designacion')!.tipo,
       }))
       const tesisPorEstudiante = new Map(tesis.map((t) => [t.estudiante.id, t]))
       assignmentStudents.value = estudiantes
@@ -114,6 +123,7 @@ export function useDesignacionesDatos() {
   return {
     advisors,
     jurors,
+    codigosTesis,
     capacity,
     withoutQuota,
     pendingAdvisors,

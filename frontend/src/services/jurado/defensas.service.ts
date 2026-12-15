@@ -6,17 +6,14 @@ export function listarDefensas(): Promise<SustentacionApi[]> {
   return listarTodo<SustentacionApi>('/defenses')
 }
 
-export function guardarNotaActa(id: string, nota: number, observations?: string): Promise<void> {
+/** Registra la calificación final (0–100) de la defensa y cierra el acta. */
+export function calificarDefensa(id: string, nota: number, observations?: string): Promise<SustentacionApi> {
   const body: { score: number; observations?: string } = { score: nota }
-  if (observations !== undefined) body.observations = observations
-  return http.put(`/defenses/${id}/score`, body).then(() => undefined)
+  if (observations) body.observations = observations
+  return http.put<SustentacionApi>(`/defenses/${id}/score`, body).then((r) => r.data)
 }
 
-export function cerrarActa(id: string): Promise<SustentacionApi> {
-  return http.post<SustentacionApi>(`/defenses/${id}/close`).then((r) => r.data)
-}
-
-/** El presidente da la defensa por realizada para que el jurado pueda calificar. */
+/** Un miembro del tribunal da la defensa por realizada para poder calificarla. */
 export function marcarRealizada(id: string): Promise<SustentacionApi> {
   return http.post<SustentacionApi>(`/defenses/${id}/hold`).then((r) => r.data)
 }

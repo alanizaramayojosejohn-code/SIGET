@@ -1,77 +1,103 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import RevisionModal from '@/components/RevisionModal.vue'
+import { useRouter } from 'vue-router'
+import { rutaAvance } from '@/composables/useLineaTiempoEstudiante'
+import { documentoEtapaLabel } from '@/models/documento.model'
+import type { PorRevisar } from '@/models/asesor.model'
 import { useAsesorStore } from '@/stores/asesor'
-import type { Asignacion } from '@/models/asesor.model'
-import { UiAvatar, UiBadge, UiButton, UiCard, UiEmptyState, UiIcon, UiPageHeader, UiTabs, formatRelative, type TabItem,
-  tareaEstadoMeta,
+import {
+  UiAvatar,
+  UiBadge,
+  UiButton,
+  UiPageHeader,
+  UiTable,
+  formatRelative,
+  type TableColumn,
 } from '@/ui'
 
+const router = useRouter()
 const store = useAsesorStore()
-const { porRevisar, revisadas } = storeToRefs(store)
+const { porRevisar } = storeToRefs(store)
 
-const vista = ref<'pendientes' | 'revisadas'>('pendientes')
-const tabs = computed<TabItem[]>(() => [
-  { value: 'pendientes', label: 'Por revisar', count: porRevisar.value.length },
-  { value: 'revisadas', label: 'Revisadas', count: revisadas.value.length },
-])
-const lista = computed(() => (vista.value === 'pendientes' ? porRevisar.value : revisadas.value))
+const columns: TableColumn[] = [
+  { key: 'estudiante', label: 'Estudiante' },
+  { key: 'tipo', label: 'Documento', width: '14rem' },
+  { key: 'detalle', label: 'Detalle', hideOnMobile: true },
+  { key: 'fecha', label: 'Pendiente desde', width: '10rem' },
+  { key: 'actions', label: '', width: '6.5rem', align: 'right' },
+]
 
-const abierto = ref(false)
-const objetivo = ref<Asignacion | null>(null)
+const rows = () => porRevisar.value.map((r) => ({ ...r, id: `${r.estudianteId}-${r.tipo}` }))
 
-function revisar(a: Asignacion) {
-  objetivo.value = a
-  abierto.value = true
+const esTema = (r: PorRevisar) => r.tipo === 'tema'
+
+const etiqueta = (r: PorRevisar) => {
+  if (esTema(r)) return 'Tema'
+  return r.avance?.origen === 'programada' && r.entrega ? `Tarea: ${r.entrega}` : 'Libre'
 }
+
+const detalle = (r: PorRevisar) =>
+  r.tipo === 'tema' || !r.avance
+    ? 'Tema propuesto, espera tu decisión'
+    : `${documentoEtapaLabel[r.tipo]} · v${r.avance.version}`
+
+const destino = (r: PorRevisar) =>
+  r.avance
+    ? rutaAvance(r.estudianteId, r.avance.id)
+    : { name: 'estudiante-panel', params: { id: r.estudianteId }, query: { seccion: 'resumen' } }
+
+const abrir = (r: PorRevisar) => router.push(destino(r))
 </script>
 
 <template>
   <div class="flex flex-col gap-5 sm:gap-6">
     <UiPageHeader
       title="Revisión"
-      description="Entregas de tus estudiantes: apruébalas o devuélvelas con observaciones."
+      description="Un ítem por estudiante y documento: su avance pendiente más reciente, libre o programado, y los temas por aprobar."
       icon="inbox"
-    />
+    >
+      <template #meta>
+        <UiBadge v-if="porRevisar.length" tone="accent" icon="inbox" size="sm">{{ porRevisar.length }} por revisar</UiBadge>
+      </template>
+    </UiPageHeader>
 
-    <UiTabs v-model="vista" :items="tabs" variant="segmented" fill class="sm:w-fit" />
+    <UiTable
+      :columns="columns"
+      :rows="rows()"
+      fixed
+      min-width="46rem"
+      empty-icon="inbox"
+      empty-title="Nada por revisar"
+      empty-description="Cuando tus estudiantes envíen avances o propongan su tema, aparecerán aquí, del más antiguo al más reciente."
+      @row-click="abrir"
+    >
+      <template #cell-estudiante="{ row }">
+        <div class="flex items-center gap-2.5">
+          <UiAvatar :name="row.estudiante" size="sm" />
+          <p class="truncate text-[13px] font-medium text-text">{{ row.estudiante }}</p>
+        </div>
+      </template>
 
-    <ul v-if="lista.length" class="grid gap-3 md:grid-cols-2">
-      <li v-for="a in lista" :key="a.tarea.id" class="min-w-0">
-        <UiCard class="h-full">
-          <div class="flex items-start justify-between gap-2">
-            <h2 class="min-w-0 text-[15px] font-semibold text-text">{{ a.tarea.titulo }}</h2>
-            <UiBadge :tone="tareaEstadoMeta[a.tarea.estado].tone" size="sm" class="shrink-0">
-              {{ tareaEstadoMeta[a.tarea.estado].label }}
-            </UiBadge>
-          </div>
+      <template #cell-tipo="{ row }">
+        <UiBadge :tone="esTema(row) ? 'info' : 'neutral'" :icon="esTema(row) ? 'book-open' : 'file-text'" size="sm" class="max-w-full truncate">
+          {{ etiqueta(row) }}
+        </UiBadge>
+      </template>
 
-          <div class="mt-3 flex items-center gap-2.5">
-            <UiAvatar :name="store.estudiantePorId(a.estudianteId)?.nombre" size="sm" />
-            <p class="min-w-0 truncate text-[13px] text-text">{{ store.estudiantePorId(a.estudianteId)?.nombre }}</p>
-          </div>
+      <template #cell-detalle="{ row }">
+        <p class="truncate text-[12.5px] text-text-muted">{{ detalle(row) }}</p>
+        <p v-if="row.anterioresPendientes" class="text-[11.5px] font-medium text-warning-soft-fg">
+          +{{ row.anterioresPendientes }} anterior{{ row.anterioresPendientes === 1 ? '' : 'es' }} sin revisar
+        </p>
+      </template>
 
-          <p class="mt-3 flex items-center gap-2 text-[12.5px] text-text-muted">
-            <UiIcon name="paperclip" :size="14" />
-            <span class="truncate">{{ store.ultimaEntrega(a.tarea).archivo }}</span>
-          </p>
-          <p class="mt-1 text-[12px] text-text-subtle">Enviado {{ formatRelative(store.ultimaEntrega(a.tarea).at) }}</p>
+      <template #cell-fecha="{ row }">
+        <span class="text-[12px] text-text-muted">{{ formatRelative(row.fecha) }}</span>
+      </template>
 
-          <template v-if="a.tarea.estado === 'entregado'" #footer>
-            <UiButton icon="file-check" class="max-sm:w-full" @click="revisar(a)">Revisar</UiButton>
-          </template>
-        </UiCard>
-      </li>
-    </ul>
-    <UiEmptyState
-      v-else
-      bordered
-      icon="check-circle"
-      :title="vista === 'pendientes' ? 'Todo revisado' : 'Aún no revisas entregas'"
-      :description="vista === 'pendientes' ? 'No hay entregas esperando tu revisión.' : undefined"
-    />
-
-    <RevisionModal v-model:open="abierto" :asignacion="objetivo" />
+      <template #cell-actions="{ row }">
+        <UiButton size="xs" variant="secondary" icon="arrow-right" @click="abrir(row)">Revisar</UiButton>
+      </template>
+    </UiTable>
   </div>
 </template>

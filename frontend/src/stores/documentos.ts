@@ -1,16 +1,17 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import type { ItemChecklistApi } from '@/models/checklist-perfil'
 import type { DocumentoApi, TesisDocumentosApi, TipoDocumento } from '@/models/documento.model'
 import {
   actualizarObservacion as actualizarObservacionApi,
   crearObservacion as crearObservacionApi,
   descargarAvance as descargarAvanceApi,
   dictaminarJurado as dictaminarJuradoApi,
-  dictaminarTutor as dictaminarTutorApi,
   enviarAlJurado as enviarAlJuradoApi,
   listarAvances as listarAvancesApi,
   obtenerDocumentos,
-  solicitarRevision as solicitarRevisionApi,
+  revisarAvance as revisarAvanceApi,
+  enviarEtapa as enviarEtapaApi,
   subirAvance as subirAvanceApi,
 } from '@/services/documentos.service'
 
@@ -57,23 +58,21 @@ export const useDocumentosStore = defineStore('documentos', () => {
     return listarAvancesApi(tesisId, tipo)
   }
 
-  async function subir(tesisId: string, tipo: TipoDocumento, archivo: File, comentario: string) {
-    const avance = await subirAvanceApi(tesisId, tipo, archivo, comentario)
+  async function subir(
+    tesisId: string,
+    tipo: TipoDocumento,
+    archivo: File,
+    comentario: string,
+    tareaId?: string,
+  ) {
+    const avance = await subirAvanceApi(tesisId, tipo, archivo, comentario, tareaId)
     await refrescar(tesisId)
     return avance
   }
 
-  async function solicitarRevision(tesisId: string, tipo: TipoDocumento) {
-    aplicar(await solicitarRevisionApi(tesisId, tipo))
-  }
-
-  async function dictaminarTutor(
-    tesisId: string,
-    tipo: TipoDocumento,
-    decision: 'aprobado' | 'observado',
-    comment: string,
-  ) {
-    aplicar(await dictaminarTutorApi(tesisId, tipo, decision, comment))
+  /** Envía formalmente un avance (ya aprobado por el tutor) a los tribunales. */
+  async function enviarEtapa(tesisId: string, tipo: TipoDocumento, avanceId: string) {
+    aplicar(await enviarEtapaApi(tesisId, tipo, avanceId))
   }
 
   async function enviarAlJurado(tesisId: string, tipo: TipoDocumento) {
@@ -83,10 +82,11 @@ export const useDocumentosStore = defineStore('documentos', () => {
   async function dictaminarJurado(
     tesisId: string,
     tipo: TipoDocumento,
-    decision: 'aprobado' | 'rechazado',
+    decision: 'aprobado' | 'observado',
     comment: string,
+    checklist?: ItemChecklistApi[],
   ) {
-    const respuesta = await dictaminarJuradoApi(tesisId, tipo, decision, comment)
+    const respuesta = await dictaminarJuradoApi(tesisId, tipo, decision, comment, checklist)
     aplicar(respuesta.documentos)
     return respuesta.resultado
   }
@@ -94,6 +94,7 @@ export const useDocumentosStore = defineStore('documentos', () => {
   async function descargarAvance(avanceId: string) {
     return descargarAvanceApi(avanceId)
   }
+
 
   async function observar(
     tesisId: string,
@@ -116,6 +117,17 @@ export const useDocumentosStore = defineStore('documentos', () => {
     return observacion
   }
 
+  async function revisarAvance(
+    tesisId: string,
+    avanceId: string,
+    decision: 'revisado' | 'observado',
+    comment = '',
+  ) {
+    const avance = await revisarAvanceApi(avanceId, decision, comment)
+    await refrescar(tesisId)
+    return avance
+  }
+
   function reiniciar() {
     documentos.value = null
     error.value = ''
@@ -133,13 +145,13 @@ export const useDocumentosStore = defineStore('documentos', () => {
     listarAvances,
     documentoDe,
     subir,
-    solicitarRevision,
-    dictaminarTutor,
+    enviarEtapa,
     enviarAlJurado,
     dictaminarJurado,
     descargarAvance,
     observar,
     actualizarObservacion,
+    revisarAvance,
     reiniciar,
   }
 })

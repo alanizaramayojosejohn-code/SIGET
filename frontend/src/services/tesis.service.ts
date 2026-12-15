@@ -1,6 +1,11 @@
 import { http, listarTodo } from '@/services/http'
-import type { ActualizarTesisRequest, CrearTesisRequest, InformeApi, ListarTesisParams, TesisApiCompleta } from '@/models/tesis.model'
-import type { RondaApi } from '@/models/vistas.model'
+import type {
+  ActualizarTesisRequest,
+  CrearTesisRequest,
+  ListarTesisParams,
+  TemaRequest,
+  TesisApiCompleta,
+} from '@/models/tesis.model'
 
 export function listarTesis(params: ListarTesisParams = {}): Promise<TesisApiCompleta[]> {
   return listarTodo<TesisApiCompleta>('/theses', params)
@@ -18,33 +23,28 @@ export function actualizarTesis(id: string, datos: ActualizarTesisRequest): Prom
   return http.patch<TesisApiCompleta>(`/theses/${id}`, datos).then((r) => r.data)
 }
 
-/** Rondas de evaluación del jurado de una tesis. */
-export function listarEvaluaciones(tesisId: string): Promise<{ rounds: RondaApi[] }> {
-  return http
-    .get<{ rounds: RondaApi[] }>(`/theses/${tesisId}/evaluations`)
-    .then((r) => r.data)
-}
-
 /** Tesis del estudiante con sesión. */
 export function obtenerMiTesis(): Promise<TesisApiCompleta> {
   return http.get<TesisApiCompleta>('/theses/mine').then((r) => r.data)
 }
 
-/** Versiones del informe final, de la más reciente a la más antigua. */
-export function listarInformes(tesisId: string): Promise<InformeApi[]> {
-  return http.get<InformeApi[]>(`/theses/${tesisId}/report`).then((r) => r.data)
+/** El estudiante registra su tema: con eso nace su proyecto de grado. */
+export function registrarTema(datos: TemaRequest): Promise<TesisApiCompleta> {
+  return http.post<TesisApiCompleta>('/theses/mine', datos).then((r) => r.data)
 }
 
-export function subirInforme(tesisId: string, archivo: File, comentario: string): Promise<void> {
-  const form = new FormData()
-  form.append('file', archivo)
-  if (comentario) form.append('comment', comentario)
-  return http.post(`/theses/${tesisId}/report`, form).then(() => undefined)
+/** El estudiante corrige su tema mientras no esté aprobado. */
+export function actualizarMiTema(datos: Partial<TemaRequest>): Promise<TesisApiCompleta> {
+  return http.patch<TesisApiCompleta>('/theses/mine', datos).then((r) => r.data)
 }
 
-export async function descargarInforme(tesisId: string, informeId: string): Promise<Blob> {
-  const { data } = await http.get<Blob>(`/theses/${tesisId}/report/${informeId}/file`, {
-    responseType: 'blob',
-  })
-  return data
+/** El asesor aprueba u observa el tema propuesto. */
+export function dictaminarTema(
+  tesisId: string,
+  decision: 'aprobado' | 'observado',
+  comment = '',
+): Promise<TesisApiCompleta> {
+  return http
+    .post<TesisApiCompleta>(`/theses/${tesisId}/topic-decision`, { decision, comment })
+    .then((r) => r.data)
 }

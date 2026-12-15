@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import type { Crumb, IconName, TabItem } from '@/ui'
 import { advisorColumns, juryColumns } from './designaciones/designaciones.utils'
@@ -18,8 +18,16 @@ export function useDesignaciones() {
   const datos = useDesignacionesDatos()
   const { advisors, jurors, capacity, withoutQuota, pendingAdvisors, pendingJury, assignmentStudents } = datos
 
-  const sesion = useDesignacionesSesion()
+  // Historial y contador de hoy: salen de la Auditoría. Se leen cuando ya hay códigos de tesis para rotularlos.
+  const sesion = useDesignacionesSesion(datos.codigosTesis)
   const { history, sessionCount } = sesion
+  watch(
+    () => datos.loading.value,
+    (cargando) => {
+      if (!cargando) void sesion.cargarRecientes()
+    },
+    { immediate: true },
+  )
 
   /** Lo comparten los modales de asesor y de jurado: solo uno guarda a la vez. */
   const saving = ref(false)
@@ -66,6 +74,7 @@ export function useDesignaciones() {
     },
     {
       label: 'Designaciones de hoy',
+      hint: 'Según Auditoría',
       value: sessionCount.value,
       icon: 'check-circle' as IconName,
       tone: 'success' as const,

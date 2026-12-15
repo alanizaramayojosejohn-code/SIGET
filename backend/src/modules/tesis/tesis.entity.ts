@@ -1,8 +1,8 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, type Relation } from 'typeorm';
 import { BaseEntity } from '../../database/base.entity.js';
+import { DocumentoTesis } from '../documentos/documento.entity.js';
 import { User } from '../usuarios/usuario.entity.js';
 import { MODALIDADES_TESIS, ESTADOS_TESIS, type ModalidadTesis, type EstadoTesis } from './constantes.js';
-import { ThesisReport } from '../reportes/informe-tesis.entity.js';
 import { MiembroJurado } from './miembro-jurado.entity.js';
 import { TesisTutor } from './tesis-tutor.entity.js';
 
@@ -16,6 +16,14 @@ export class Tesis extends BaseEntity {
   titulo: string;
 
   /** Línea de investigación. */
+  /** Descripción del tema que propone el estudiante. */
+  @Column({ name: 'description', type: 'text', default: '' })
+  descripcion: string;
+
+  /** Motivo con el que el asesor observó el tema; vacío si no hay observación vigente. */
+  @Column({ name: 'topic_feedback', type: 'text', default: '' })
+  observacionTema: string;
+
   @Column({ name: 'line', type: 'varchar', length: 120 })
   linea: string;
 
@@ -43,6 +51,7 @@ export class Tesis extends BaseEntity {
   @OneToMany(() => MiembroJurado, (j) => j.tesis)
   jurado: MiembroJurado[];
 
-  @OneToMany(() => ThesisReport, (r) => r.thesis)
-  informes: ThesisReport[];
+  /** Documentos de etapa (perfil y proyecto): solo su estado, para saber en qué etapa va. */
+  @OneToMany(() => DocumentoTesis, (d) => d.thesis)
+  documentos: DocumentoTesis[];
 }

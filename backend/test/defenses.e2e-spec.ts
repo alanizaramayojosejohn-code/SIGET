@@ -65,7 +65,7 @@ describe('Defensas (e2e)', () => {
       await http()
         .put(`/api/theses/${id}/jury`)
         .set(bearer(T.admin))
-        .send({ presidentId: ids[jury[0]], secretaryId: ids[jury[1]], vocalId: ids[jury[2]] })
+        .send({ memberIds: [ids[jury[0]], ids[jury[1]], ids[jury[2]]] })
         .expect(200);
       await aprobarProyecto(db, id);
       await http().patch(`/api/theses/${id}`).set(bearer(T.admin)).send({ estado: 'sustentacion' }).expect(200);
@@ -93,7 +93,7 @@ describe('Defensas (e2e)', () => {
     db.query(`UPDATE defenses SET starts_at = now() - interval '1 hour' WHERE id = $1`, [defenseId]);
 
   describe('programar', () => {
-    it('programa la defensa y devuelve el jurado ordenado', async () => {
+    it('programa la defensa y devuelve el tribunal sin cargos, ordenado por nombre', async () => {
       const res = await schedule(thesis.diego, { note: 'Traer proyector' }).expect(201);
       expect(res.body).toMatchObject({
         status: 'programada',
@@ -104,10 +104,8 @@ describe('Defensas (e2e)', () => {
         student: { name: 'Diego Mamani Peralta' },
         thesis: { id: thesis.diego, status: 'sustentacion' },
       });
-      expect(res.body.jury.map((j: { role: string; name: string }) => [j.role, j.name])).toEqual([
-        ['presidente', 'Raúl Ticona'],
-        ['secretario', 'Sofía Ninaja'],
-        ['vocal', 'Hernán Cáceres'],
+      expect(res.body.jury.map((j: { name: string }) => j.name)).toEqual([
+        'Hernán Cáceres', 'Raúl Ticona', 'Sofía Ninaja',
       ]);
     });
 
@@ -130,7 +128,7 @@ describe('Defensas (e2e)', () => {
       await schedule(thesis.diego).expect(409);
 
       await http().patch(`/api/theses/${thesis.diego}`).set(admin()).send({ estado: 'sustentacion' }).expect(200);
-      await db.query(`DELETE FROM jury_members WHERE thesis_id = $1 AND role = 'vocal'`, [thesis.diego]);
+      await db.query(`DELETE FROM jury_members WHERE thesis_id = $1 AND juror_id = $2`, [thesis.diego, ids.hernan]);
       await schedule(thesis.diego).expect(409);
     });
 
@@ -230,17 +228,17 @@ describe('Defensas (e2e)', () => {
       await hold(T.raul).expect(409);
     });
 
-    it('el administrador o el presidente del jurado la dan por realizada', async () => {
+    it('el administrador o cualquier miembro del tribunal la dan por realizada', async () => {
       await pastDate(id);
-      const res = await hold(T.raul).expect(200); // Raúl es presidente
+      const res = await hold(T.raul).expect(200); // Raúl es del tribunal
       expect(res.body.status).toBe('realizada');
       expect(res.body.heldAt).toBeTruthy();
       await hold(T.admin).expect(409); // ya realizada
     });
 
-    it('otros miembros del jurado, el tutor y el estudiante no pueden', async () => {
+    it('el tutor, el estudiante y quien no es del tribunal no pueden', async () => {
       await pastDate(id);
-      for (const who of [T.sofia, T.hernan, T.carla, T.diego, T.lucia]) await hold(who).expect(403);
+      for (const who of [T.carla, T.diego, T.lucia]) await hold(who).expect(403);
       await hold(T.admin).expect(200);
     });
 

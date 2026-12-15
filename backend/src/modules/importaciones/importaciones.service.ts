@@ -1,13 +1,12 @@
-import { Repository } from 'typeorm';
 import type { AppConfig } from '../../config/env.js';
 import { AccountExistsError, type AccountProvisioner } from '../../core/auth/account-provisioner.js';
 import { AppError, BadRequestError } from '../../core/http/errors.js';
 import { logger } from '../../core/logger.js';
 import { studentEmailLocal } from './student-email.js';
-import { MODALIDADES_TESIS, type ModalidadTesis } from '../tesis/constantes.js';
-import type { TesisTutor } from '../tesis/tesis-tutor.entity.js';
+import type { TesisRepository } from '../tesis/tesis.repository.js';
 import type { User } from '../usuarios/usuario.entity.js';
-import type { FilaImportacionDto, ImportarEstudiantesDto } from './dto/importar-estudiantes.dto.js';
+import type { DocenteActivo, UsuariosRepository } from '../usuarios/usuarios.repository.js';
+import type { ImportarEstudiantesDto } from './dto/importar-estudiantes.dto.js';
 import type { TesisService } from '../tesis/tesis.service.js';
 
 /** La contraseña provisional es el carnet seguido de este texto; deben cambiarla al ingresar. */
@@ -18,21 +17,6 @@ const CARNET = /^[0-9A-Za-z-]{5,20}$/;
 
 const compactar = (texto: string | undefined) => (texto ?? '').trim().replace(/\s+/g, ' ');
 
-/** Minúsculas, sin tildes y con espacios simples, para reconocer la modalidad escrita a mano. */
-const clave = (texto: string) =>
-  texto
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-
-/** Acepta el identificador («trabajo_investigacion») y el nombre que se ve en pantalla («Trabajo de investigación»). */
-const MODALIDAD_POR_CLAVE: Record<string, ModalidadTesis> = {
-  ...Object.fromEntries(MODALIDADES_TESIS.map((m) => [clave(m), m])),
-  'trabajo de investigacion': 'trabajo_investigacion',
-};
-
 export type EstadoFilaImportacion = 'valid' | 'invalid' | 'created' | 'partial' | 'failed';
 
 export interface ResultadoFilaImportacion {
@@ -42,7 +26,9 @@ export interface ResultadoFilaImportacion {
   email: string;
   carnet: string;
   studentCode: string | null;
-  thesisTitle: string | null;
+  career: string | null;
+  mention: string | null;
+  /** Asesor que se le reserva; al registrar su tema pasa a su proyecto. */
   advisor: { id: string; name: string } | null;
   /** El correo ya existía con ese «nombre.apellido» y se le añadió un número. */
   emailAdjusted: boolean;
@@ -53,11 +39,14 @@ export interface ResultadoFilaImportacion {
 const mensajeDe = (error: unknown) =>
   error instanceof AppError ? error.message : 'Error inesperado, inténtalo de nuevo';
 
-/** Alta masiva de estudiantes: cuenta de Firebase, usuario y tesis opcional. */
+/**
+ * Alta masiva de estudiantes: cuenta de Firebase y usuario, con carrera, mención y un asesor
+ * reservado opcional. La tesis no se crea aquí: nace cuando el estudiante registra su tema.
+ */
 export class ImportacionesService {
   constructor(
-    private readonly usuarios: Repository<User>,
-    private readonly tutores: Repository<TesisTutor>,
+    private readonly usuarios: UsuariosRepository,
+    private readonly tesisRepo: TesisRepository,
     private readonly tesis: TesisService,
     private readonly cuentas: AccountProvisioner,
     private readonly config: AppConfig,
@@ -69,7 +58,7 @@ export class ImportacionesService {
 
     if (!dryRun) {
       for (const resultado of resultados) {
-        if (resultado.status === 'valid') await this.crear(resultado, dto);
+        if (resultado.status === 'valid') await this.crear(resultado);
       }
     }
     return { dryRun, summary: this.resumir(resultados), rows: resultados };
@@ -93,27 +82,17 @@ export class ImportacionesService {
     const dominio = this.config.INSTITUTIONAL_EMAIL_DOMAIN;
     const capacidad = this.config.ADVISOR_CAPACITY;
 
-    const existentes = await this.usuarios.find({ select: { email: true, studentCode: true } });
+    const existentes = await this.usuarios.listarCorreosYCodigos();
     const correosOcupados = new Set(existentes.map((u) => u.email));
     const codigosOcupados = new Set(existentes.flatMap((u) => (u.studentCode ? [u.studentCode] : [])));
 
-    const filasAsesores = await this.usuarios.find({
-      where: { role: 'docente', active: true },
-      select: { id: true, email: true, name: true },
-    });
+    const filasAsesores = await this.usuarios.listarDocentesActivos();
     const asesores = new Map(filasAsesores.map((a) => [a.email, a]));
-    const cargas = await this.tutores
-      .createQueryBuilder('tt')
-      .select('tt.tutorId', 'tutorId')
-      .addSelect('count(*)::int', 'n')
-      .where(`tt.rol = 'asesor'`)
-      .groupBy('tt.tutorId')
-      .getRawMany<{ tutorId: string; n: number }>();
-    const proyectada = new Map(cargas.map((c) => [c.tutorId, c.n]));
+    const proyectada = await this.tesisRepo.cargaPorAsesor();
 
-    let asesorPorDefecto: User | undefined;
+    let asesorPorDefecto: DocenteActivo | undefined;
     if (dto.defaultAdvisorId) {
-      asesorPorDefecto = filasAsesores.find((a) => a.id === dto.defaultAdvisorId) as User | undefined;
+      asesorPorDefecto = filasAsesores.find((a) => a.id === dto.defaultAdvisorId);
       if (!asesorPorDefecto) throw new BadRequestError('El asesor elegido no es un docente activo');
     }
 
@@ -159,32 +138,19 @@ export class ImportacionesService {
         errors.push('No se pudo formar el correo con ese nombre y apellido (usa letras)');
       }
 
-      // Tesis (opcional) y asesor.
-      const titulo = compactar(fila.titulo) || null;
+      // Carrera, mención y asesor (opcional: sin asesor el estudiante entrega directo).
+      const career = compactar(fila.carrera) || null;
+      const mention = compactar(fila.mencion) || null;
       const correoAsesor = compactar(fila.asesor).toLowerCase();
-      let thesisTitle: string | null = null;
       let advisor: { id: string; name: string } | null = null;
 
-      if (titulo) {
-        thesisTitle = titulo;
-        if (titulo.length < 5 || titulo.length > 500) errors.push('El título debe tener entre 5 y 500 caracteres');
-        const linea = compactar(fila.linea);
-        if (linea.length < 2 || linea.length > 120) errors.push('Indica la línea de investigación');
-        const modalidad = compactar(fila.modalidad);
-        if (modalidad && !MODALIDAD_POR_CLAVE[clave(modalidad)]) {
-          errors.push('Modalidad no válida (tesis, trabajo de investigación o suficiencia profesional)');
+      const elegido = correoAsesor ? asesores.get(correoAsesor) : asesorPorDefecto;
+      if (correoAsesor && !elegido) errors.push(`El asesor ${correoAsesor} no es un docente activo`);
+      if (elegido) {
+        advisor = { id: elegido.id, name: elegido.name };
+        if ((proyectada.get(elegido.id) ?? 0) >= capacidad) {
+          errors.push(`${elegido.name} ya alcanzó el máximo de ${capacidad} estudiantes`);
         }
-
-        const elegido = correoAsesor ? asesores.get(correoAsesor) : asesorPorDefecto;
-        if (correoAsesor && !elegido) errors.push(`El asesor ${correoAsesor} no es un docente activo`);
-        if (elegido) {
-          advisor = { id: elegido.id, name: elegido.name };
-          if ((proyectada.get(elegido.id) ?? 0) >= capacidad) {
-            errors.push(`${elegido.name} ya alcanzó el máximo de ${capacidad} tesis`);
-          }
-        }
-      } else if (correoAsesor) {
-        errors.push('Para asignar un asesor indica también el título de la tesis');
       }
 
       if (!errors.length) {
@@ -198,7 +164,8 @@ export class ImportacionesService {
         email,
         carnet,
         studentCode,
-        thesisTitle,
+        career,
+        mention,
         advisor,
         emailAdjusted,
         status: errors.length ? 'invalid' : 'valid',
@@ -209,9 +176,8 @@ export class ImportacionesService {
 
   // ── Creación ─────────────────────────────────────────────────
 
-  /** Crea la cuenta de Firebase, el usuario y (si hay título) la tesis. Un fallo no detiene a las demás filas. */
-  private async crear(resultado: ResultadoFilaImportacion, dto: ImportarEstudiantesDto) {
-    const fila: FilaImportacionDto = dto.rows[resultado.row - 1];
+  /** Crea la cuenta de Firebase, el usuario y su asesor reservado. Un fallo no detiene a las demás filas. */
+  private async crear(resultado: ResultadoFilaImportacion) {
     let uid: string | null = null;
     let usuario: User;
 
@@ -221,18 +187,18 @@ export class ImportacionesService {
         password: `${resultado.carnet}${SUFIJO_PASSWORD}`,
         name: resultado.name,
       });
-      usuario = await this.usuarios.save(
-        this.usuarios.create({
-          firebaseUid: uid,
-          email: resultado.email,
-          name: resultado.name,
-          role: 'universitario',
-          studentCode: resultado.studentCode,
-          area: null,
-          lastAccessAt: null,
-          mustChangePassword: true,
-        }),
-      );
+      usuario = await this.usuarios.crear({
+        firebaseUid: uid,
+        email: resultado.email,
+        name: resultado.name,
+        role: 'universitario',
+        studentCode: resultado.studentCode,
+        area: null,
+        career: resultado.career,
+        mention: resultado.mention,
+        lastAccessAt: null,
+        mustChangePassword: true,
+      });
     } catch (error) {
       if (uid) await this.cuentas.deleteAccount(uid).catch(() => undefined);
       resultado.status = 'failed';
@@ -247,24 +213,18 @@ export class ImportacionesService {
       return;
     }
 
-    if (!resultado.thesisTitle) {
+    if (!resultado.advisor) {
       resultado.status = 'created';
       return;
     }
 
     try {
-      await this.tesis.crear({
-        studentId: usuario.id,
-        title: resultado.thesisTitle,
-        line: compactar(fila.linea),
-        modality: MODALIDAD_POR_CLAVE[clave(compactar(fila.modalidad))] ?? 'tesis',
-        period: dto.period,
-        tutors: resultado.advisor ? [{ tutorId: resultado.advisor.id, role: 'asesor' }] : [],
-      });
+      await this.tesis.asignarTutorAEstudiante(usuario.id, resultado.advisor.id, 'asesor');
       resultado.status = 'created';
     } catch (error) {
       resultado.status = 'partial';
-      resultado.errors.push(`Usuario creado, pero no se pudo registrar la tesis: ${mensajeDe(error)}`);
+      resultado.errors.push(`Usuario creado, pero no se pudo reservar el asesor: ${mensajeDe(error)}`);
+      if (!(error instanceof AppError)) logger.error(`Fila ${resultado.row}: ${(error as Error).message}`);
     }
   }
 }

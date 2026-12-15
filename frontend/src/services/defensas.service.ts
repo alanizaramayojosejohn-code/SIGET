@@ -52,9 +52,11 @@ export function cancelarDefensa(id: string): Promise<void> {
   return http.delete(`/defenses/${id}`).then(() => undefined)
 }
 
-/** Coordinación cierra el acta cuando todo el jurado registró su nota. */
-export function cerrarActaDefensa(id: string): Promise<DefensaGestionApi> {
-  return http.post<DefensaGestionApi>(`/defenses/${id}/close`).then((r) => r.data)
+/** Registra la calificación final (0–100) de la defensa y cierra el acta. */
+export function calificarDefensaGestion(id: string, nota: number, observaciones?: string): Promise<DefensaGestionApi> {
+  const body: { score: number; observations?: string } = { score: nota }
+  if (observaciones) body.observations = observaciones
+  return http.put<DefensaGestionApi>(`/defenses/${id}/score`, body).then((r) => r.data)
 }
 
 export function marcarDefensaRealizada(id: string): Promise<DefensaGestionApi> {

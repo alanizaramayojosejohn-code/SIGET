@@ -40,7 +40,9 @@ export class AuditSubscriber implements EntitySubscriberInterface {
   }
 
   async afterRemove(event: RemoveEvent<ObjectLiteral>) {
-    const row = (event.databaseEntity ?? event.entity) as Row;
+    const row = (event.databaseEntity ?? event.entity) as Row | undefined;
+    // Un `delete` por criterio no trae la entidad: no hay qué auditar.
+    if (!row) return;
     const fields = event.metadata.columns.map((c) => c.propertyName);
     await this.write(event, 'delete', (event.entityId ?? row.id) as string, row, snapshotFields(fields, row, 'delete'));
   }

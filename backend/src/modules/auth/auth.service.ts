@@ -1,5 +1,6 @@
 import type { AccountProvisioner } from '../../core/auth/account-provisioner.js';
 import { BadRequestError } from '../../core/http/errors.js';
+import { rolesDe } from '../usuarios/rol-usuario.js';
 import type { User } from '../usuarios/usuario.entity.js';
 import type { UsuariosService } from '../usuarios/usuarios.service.js';
 
@@ -16,6 +17,7 @@ export class AuthService {
       name: usuario.name,
       email: usuario.email,
       role: usuario.role,
+      roles: rolesDe(usuario),
       mustChangePassword: usuario.mustChangePassword,
       studentCode: usuario.studentCode,
       area: usuario.area,

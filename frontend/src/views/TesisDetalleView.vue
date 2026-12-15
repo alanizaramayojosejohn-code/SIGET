@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import {
   UiAlert,
   UiAvatar,
@@ -9,7 +10,6 @@ import {
   UiDescriptionList,
   UiEmptyState,
   UiIcon,
-  UiIconButton,
   UiInput,
   UiModal,
   UiPageHeader,
@@ -17,23 +17,26 @@ import {
   UiSpinner,
   UiStatusBadge,
   UiStepper,
+  UiTextarea,
   UiTimeline,
-  formatBytes,
   formatDateTime,
   formatRelative,
   thesisStatusMeta,
 } from '@/ui'
+import { metaEstadoDocumento } from '@/models/documento.model'
+import CambiarAsesorModal from '@/components/CambiarAsesorModal.vue'
+import { asesorDe } from '@/models/tesis.mapper'
 import { useTesisDetalle } from '@/composables/useTesisDetalle'
 
 const {
   tesis,
-  informes,
-  rondas,
   sustentaciones,
   historial,
   cargando,
   error,
   crumbs,
+  origen,
+  documentosTo,
   datos,
   pasos,
   pasoActual,
@@ -46,6 +49,7 @@ const {
   opcionesEstado,
   abrirEstado,
   dictaminando,
+  comentarioTema,
   dictaminarTema,
   confirmarEstado,
   edicionAbierta,
@@ -58,13 +62,12 @@ const {
   opcionesLinea,
   abrirEdicion,
   confirmarEdicion,
-  descargando,
-  descargar,
-  ver,
-  nota,
-  dictamenMeta,
   cargoLabel,
+  cargar,
 } = useTesisDetalle()
+
+const cambiarAsesorAbierto = ref(false)
+const asesorActual = computed(() => (tesis.value ? asesorDe(tesis.value) : null))
 </script>
 
 
@@ -81,7 +84,7 @@ const {
         {{ error || 'Este expediente no existe.' }}
       </UiAlert>
       <div>
-        <UiButton variant="secondary" icon="arrow-left" to="/tesis">Volver a Tesis</UiButton>
+        <UiButton variant="secondary" icon="arrow-left" :to="origen.to">{{ origen.volver }}</UiButton>
       </div>
     </template>
 
@@ -95,19 +98,16 @@ const {
           </span>
         </template>
         <template #actions>
-          <UiButton
-            variant="secondary"
-            icon="file-text"
-            :to="{ name: 'documentos-etapa', params: { id: tesis.id } }"
-          >
-            Documentos de etapa
-          </UiButton>
+          <UiButton variant="secondary" icon="file-text" :to="documentosTo">Documentos de etapa</UiButton>
           <UiButton v-if="esAdmin" variant="secondary" icon="pencil" @click="abrirEdicion">Editar datos</UiButton>
+          <UiButton v-if="esAdmin" variant="secondary" icon="repeat" @click="cambiarAsesorAbierto = true">
+            Cambiar asesor
+          </UiButton>
           <UiButton
             v-if="esAdmin && puedeProgramar"
             variant="secondary"
             icon="calendar-check"
-            :to="{ path: '/cronograma', query: { tesis: tesis.id } }"
+            :to="{ path: '/gestion/sustentaciones', query: { tesis: tesis.id } }"
           >
             Programar defensa
           </UiButton>
@@ -116,36 +116,30 @@ const {
       </UiPageHeader>
 
       <UiAlert
-        v-if="esAdmin && (tesis.estado === 'propuesta' || (tesis.estado === 'observada' && !informes.length && !tesis.jurado.length))"
+        v-if="esAdmin && tesis.estado === 'propuesta'"
         tone="info"
         icon="file-check"
-        :title="tesis.estado === 'propuesta' ? 'Propuesta por dictaminar' : 'Propuesta observada'"
+        title="Tema por dictaminar"
       >
-        <p>
-          {{
-            tesis.estado === 'propuesta'
-              ? 'Revisa el tema y decide si se aprueba o se devuelve con observaciones.'
-              : 'Cuando el estudiante corrija el tema, apruébalo para que pase a desarrollo.'
-          }}
-        </p>
+        <p>Revisa el tema y decide si se aprueba o se devuelve con observaciones.</p>
+        <UiTextarea v-model="comentarioTema" class="mt-3" label="Comentario" hint="Obligatorio al observar." :rows="2" :maxlength="1000" />
         <div class="mt-3 flex flex-wrap gap-2">
           <UiButton
             size="sm"
             icon="check-circle"
-            :loading="dictaminando === 'tema_aprobado'"
+            :loading="dictaminando === 'aprobado'"
             :disabled="guardando"
-            @click="dictaminarTema('tema_aprobado')"
+            @click="dictaminarTema('aprobado')"
           >
             Aprobar tema
           </UiButton>
           <UiButton
-            v-if="tesis.estado === 'propuesta'"
             size="sm"
             variant="secondary"
             icon="alert-triangle"
-            :loading="dictaminando === 'observada'"
+            :loading="dictaminando === 'observado'"
             :disabled="guardando"
-            @click="dictaminarTema('observada')"
+            @click="dictaminarTema('observado')"
           >
             Observar
           </UiButton>
@@ -164,79 +158,25 @@ const {
             <UiDescriptionList :items="datos" :columns="2" />
           </UiCard>
 
-          <!-- ── Informe final ─────────────────────────── -->
-          <UiCard title="Informe final" description="Versiones que subió el estudiante, la más reciente primero." icon="file-text">
-            <ul v-if="informes.length" class="divide-y divide-border-subtle">
-              <li v-for="(inf, i) in informes" :key="inf.id" class="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-                <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-3 text-text-muted">
-                  <UiIcon name="file-text" :size="17" />
-                </span>
-                <div class="min-w-0 flex-1">
-                  <p class="flex flex-wrap items-center gap-2 text-[13.5px] font-medium text-text">
-                    <span class="truncate">{{ inf.nombreOriginal }}</span>
-                    <UiBadge size="sm" :tone="i === 0 ? 'primary' : 'neutral'">v{{ inf.version }}</UiBadge>
-                  </p>
-                  <p class="mt-0.5 text-[12px] text-text-subtle" :title="formatDateTime(inf.enviadoEn)">
-                    {{ formatRelative(inf.enviadoEn) }} · {{ formatBytes(inf.tamanoBytes) }}
-                  </p>
-                  <p v-if="inf.comentario" class="mt-1.5 text-[12.5px] text-text-muted">{{ inf.comentario }}</p>
-                </div>
-                <UiIconButton
-                  icon="eye"
-                  label="Ver en el navegador"
-                  size="sm"
-                  :loading="descargando === inf.id"
-                  @click="ver(inf)"
-                />
-                <UiIconButton
-                  icon="download"
-                  label="Descargar"
-                  size="sm"
-                  :loading="descargando === inf.id"
-                  @click="descargar(inf)"
-                />
-              </li>
-            </ul>
-            <UiEmptyState v-else icon="inbox" title="Sin informe final" description="El estudiante aún no sube ninguna versión." />
+          <!-- ── Tema y etapas ────────────────────────── -->
+          <UiCard title="Tema" icon="book-open">
+            <p class="whitespace-pre-line text-[13.5px] leading-relaxed text-text-muted">{{ tesis.descripcion || 'Sin descripción.' }}</p>
+            <UiAlert v-if="tesis.observacionTema" tone="warning" icon="message-square" class="mt-3" title="Observación al tema">
+              {{ tesis.observacionTema }}
+            </UiAlert>
           </UiCard>
 
-          <!-- ── Evaluaciones del jurado ───────────────── -->
-          <UiCard v-if="rondas" title="Evaluaciones del jurado" description="Por versión del informe." icon="scale">
-            <div v-if="rondas.length" class="flex flex-col gap-5">
-              <section v-for="ronda in rondas" :key="ronda.reportVersion">
-                <p class="mb-2 text-[11px] font-semibold tracking-[0.06em] text-text-subtle uppercase">
-                  Informe v{{ ronda.reportVersion }}
-                </p>
-                <ul class="flex flex-col gap-2.5">
-                  <li v-for="ev in ronda.evaluations" :key="ev.id" class="rounded-xl border border-border bg-surface-2 p-3.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <p class="flex items-center gap-2 text-[13.5px] font-medium text-text">
-                        <UiAvatar :name="ev.juror.name" size="sm" />{{ ev.juror.name }}
-                      </p>
-                      <div class="flex items-center gap-2">
-                        <span v-if="ev.finalScore !== undefined" class="text-[12.5px] font-semibold tabular-nums text-text">
-                          {{ nota(ev.finalScore ?? ev.partialScore) }}
-                        </span>
-                        <UiBadge v-if="ev.verdict" size="sm" :tone="dictamenMeta[ev.verdict].tone">
-                          {{ dictamenMeta[ev.verdict].label }}
-                        </UiBadge>
-                        <UiBadge v-else size="sm" tone="neutral">En evaluación</UiBadge>
-                      </div>
-                    </div>
-                    <ul v-if="ev.observations.length" class="mt-2.5 flex flex-col gap-1.5">
-                      <li
-                        v-for="o in ev.observations"
-                        :key="o.id"
-                        class="flex gap-2 text-[12.5px] text-text-muted"
-                      >
-                        <UiIcon name="message-square" :size="13" class="mt-0.5 shrink-0" />{{ o.detail }}
-                      </li>
-                    </ul>
-                  </li>
-                </ul>
-              </section>
-            </div>
-            <UiEmptyState v-else icon="scale" title="Sin evaluaciones todavía" />
+          <UiCard title="Etapas documentales" description="Cada etapa se habilita al aprobar la anterior." icon="file-text">
+            <ul v-if="tesis.documentos.length" class="divide-y divide-border-subtle">
+              <li v-for="d in tesis.documentos" :key="d.tipo" class="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                <span class="min-w-0 flex-1 text-[13.5px] font-medium capitalize text-text">{{ d.tipo }}</span>
+                <UiBadge :tone="metaEstadoDocumento(d.estado).tono" dot>{{ metaEstadoDocumento(d.estado).label }}</UiBadge>
+              </li>
+            </ul>
+            <UiEmptyState v-else icon="lock" title="Sin etapas abiertas" description="El perfil se abre al aprobar el tema." />
+            <template #footer>
+              <UiButton variant="secondary" size="sm" icon="file-text" :to="documentosTo">Ver documentos</UiButton>
+            </template>
           </UiCard>
 
           <!-- ── Historial ─────────────────────────────── -->
@@ -266,7 +206,7 @@ const {
                 <UiAvatar :name="j.nombre" size="md" />
                 <div class="min-w-0">
                   <p class="truncate text-[13.5px] font-medium text-text">{{ j.nombre }}</p>
-                  <p class="truncate text-[12px] text-text-subtle">{{ cargoLabel[j.rol] ?? j.rol }}</p>
+                  <p class="truncate text-[12px] text-text-subtle">{{ j.area || 'Tribunal' }}</p>
                 </div>
               </li>
             </ul>
@@ -287,7 +227,7 @@ const {
                     {{ s.status === 'realizada' ? 'Realizada' : 'Programada' }}
                   </UiBadge>
                   <UiBadge v-if="s.acta.closed && s.acta.result" size="sm" :tone="s.acta.result === 'aprobado' ? 'success' : 'danger'">
-                    Acta: {{ s.acta.result }} · {{ nota(s.acta.finalScore) }}
+                    Acta: {{ s.acta.result }} · {{ s.acta.finalScore ?? '—' }} / 100
                   </UiBadge>
                 </div>
               </div>
@@ -336,5 +276,15 @@ const {
         </UiButton>
       </template>
     </UiModal>
+
+    <CambiarAsesorModal
+      v-if="esAdmin && tesis"
+      v-model:open="cambiarAsesorAbierto"
+      :tesis-id="tesis.id"
+      :codigo="tesis.codigo"
+      :asesor-id="asesorActual?.id"
+      :asesor-nombre="asesorActual?.nombre"
+      @done="cargar"
+    />
   </div>
 </template>

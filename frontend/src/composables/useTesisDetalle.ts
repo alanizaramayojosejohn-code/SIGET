@@ -1,27 +1,19 @@
-import type { InformeApi, ModalidadApi, TesisApiCompleta } from '@/models/tesis.model'
+import type { ModalidadApi, TesisApiCompleta } from '@/models/tesis.model'
 import { modalidadLabel } from '@/models/tesis.mapper'
-import { abrirArchivo, guardarArchivo } from '@/lib/archivos'
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, type RouteLocationRaw } from 'vue-router'
 import { apiErrorMessage, errorStatus } from '@/lib/apiErrorMessage'
 import { aLineaDeTiempo } from '@/lib/historial'
 import { listarLineas } from '@/services/catalogos.service'
 import { useAuthStore } from '@/stores/auth'
 import { listarHistorialTesis } from '@/services/auditoria.service'
 import { listarDefensasDeTesis } from '@/services/defensas.service'
-import {
-  actualizarTesis,
-  descargarInforme,
-  listarEvaluaciones,
-  listarInformes,
-  obtenerTesis,
-} from '@/services/tesis.service'
+import { actualizarTesis, dictaminarTema as dictaminarTemaApi, obtenerTesis } from '@/services/tesis.service'
 import {
   formatDateTime,
   thesisFlow,
   thesisStatusMeta,
   useToast,
-  type BadgeTone,
   type Crumb,
   type DescriptionItem,
   type SelectOption,
@@ -29,30 +21,20 @@ import {
   type EstadoTesis,
   type TimelineItem,
 } from '@/ui'
-import type { RondaApi, SustentacionTesisApi } from '@/models/vistas.model'
-import type { Dictamen } from '@/models/jurado.model'
+import type { SustentacionTesisApi } from '@/models/vistas.model'
 
 /** Estados que el asesor puede fijar por su cuenta, y desde cuáles ya no (igual que en el backend). */
 const ESTADOS_ASESOR: EstadoTesis[] = ['observada', 'en_desarrollo', 'en_revision']
 const ESTADOS_POST_JURADO: EstadoTesis[] = ['jurado', 'sustentacion', 'aprobada', 'desaprobada', 'archivada']
 
-const dictamenMeta: Record<Dictamen, { label: string; tone: BadgeTone }> = {
-  aprobado: { label: 'Aprobado', tone: 'success' },
-  observado: { label: 'Observado', tone: 'warning' },
-  desaprobado: { label: 'Desaprobado', tone: 'danger' },
-}
-
 const cargoLabel: Record<string, string> = {
   asesor: 'Asesor principal',
   coasesor: 'Co-asesor',
   metodologo: 'Metodólogo',
-  presidente: 'Presidente',
-  secretario: 'Secretario',
-  vocal: 'Vocal',
 }
 
 /**
- * Detalle del expediente: datos, tutores, jurado, informe, evaluaciones, defensa e historial;
+ * Detalle del expediente: datos, tutores, tribunal, etapas, defensa e historial;
  * cambio de estado, dictamen del tema y edición de datos.
  */
 export function useTesisDetalle() {
@@ -63,35 +45,22 @@ export function useTesisDetalle() {
   // ── Carga ──────────────────────────────────────────────────
 
   const tesis = ref<TesisApiCompleta | null>(null)
-  const informes = ref<InformeApi[]>([])
-  const rondas = ref<RondaApi[] | null>(null)
   const sustentaciones = ref<SustentacionTesisApi[]>([])
   const historial = ref<TimelineItem[]>([])
   const cargando = ref(true)
   const error = ref('')
-
-  /** 403 en las evaluaciones: un jurado-docente no ve las de sus colegas. */
-  const opcional = <T,>(p: Promise<T>) =>
-    p.catch((e) => {
-      if (errorStatus(e) === 403) return null
-      throw e
-    })
 
   async function cargar() {
     const id = String(route.params.id)
     cargando.value = true
     error.value = ''
     try {
-      const [t, inf, ev, sus, his] = await Promise.all([
+      const [t, sus, his] = await Promise.all([
         obtenerTesis(id),
-        listarInformes(id),
-        opcional(listarEvaluaciones(id)),
         listarDefensasDeTesis(id),
         listarHistorialTesis(id, { limite: 100 }),
       ])
       tesis.value = t
-      informes.value = inf
-      rondas.value = ev?.rounds ?? null
       sustentaciones.value = sus
       historial.value = aLineaDeTiempo(his)
     } catch (e) {
@@ -111,11 +80,39 @@ export function useTesisDetalle() {
 
   // ── Lecturas derivadas ─────────────────────────────────────
 
-  const crumbs = computed<Crumb[]>(() => [
-    { label: 'Panel', to: `/${auth.user?.role ?? 'administrador'}`, icon: 'layout-dashboard' },
-    { label: 'Tesis', to: '/tesis' },
-    { label: tesis.value?.codigo ?? 'Expediente' },
-  ])
+  const rol = computed(() => auth.user?.role ?? 'administrador')
+
+  /**
+   * De dónde viene cada rol al expediente. El asesor no tiene lista de tesis: llega desde el panel de su
+   * estudiante y vuelve a él; el jurado desde sus proyectos asignados; coordinación desde la lista de tesis.
+   */
+  const origen = computed(() => {
+    if (rol.value === 'docente') return { to: `/mis-estudiantes/${route.params.id}`, volver: 'Volver al estudiante' }
+    if (rol.value === 'jurado') return { to: '/tesis-asignadas', volver: 'Volver a Proyectos asignados' }
+    return { to: '/tesis', volver: 'Volver a Tesis' }
+  })
+
+  /** Los documentos de etapa: el asesor los revisa en el panel de su estudiante; los demás, en su pantalla. */
+  const documentosTo = computed<RouteLocationRaw>(() =>
+    rol.value === 'docente'
+      ? { name: 'estudiante-panel', params: { id: String(route.params.id) }, query: { seccion: 'documentos' } }
+      : { name: 'documentos-etapa', params: { id: String(route.params.id) } },
+  )
+
+  const crumbs = computed<Crumb[]>(() => {
+    const panel: Crumb = { label: 'Panel', to: `/${rol.value}`, icon: 'layout-dashboard' }
+    const expediente: Crumb = { label: tesis.value?.codigo ?? 'Expediente' }
+    if (rol.value === 'docente') {
+      return [
+        panel,
+        { label: 'Mis estudiantes', to: '/mis-estudiantes' },
+        { label: tesis.value?.estudiante.nombre ?? 'Estudiante', to: origen.value.to },
+        expediente,
+      ]
+    }
+    if (rol.value === 'jurado') return [panel, { label: 'Proyectos asignados', to: origen.value.to }, expediente]
+    return [panel, { label: 'Proyectos de grado', to: origen.value.to }, expediente]
+  })
 
   const datos = computed<DescriptionItem[]>(() => {
     const t = tesis.value
@@ -197,13 +194,27 @@ export function useTesisDetalle() {
     }
   }
 
-  /** Dictamen del tema de una propuesta: coordinación la aprueba o la observa. */
-  const dictaminando = ref<'tema_aprobado' | 'observada' | null>(null)
+  /** Dictamen del tema de una propuesta: coordinación la aprueba o la observa (con un motivo). */
+  const dictaminando = ref<'aprobado' | 'observado' | null>(null)
+  const comentarioTema = ref('')
 
-  async function dictaminarTema(status: 'tema_aprobado' | 'observada') {
-    dictaminando.value = status
-    await guardarCambios({ estado: status }, status === 'tema_aprobado' ? 'Tema aprobado' : 'Propuesta observada')
-    dictaminando.value = null
+  async function dictaminarTema(decision: 'aprobado' | 'observado') {
+    if (!tesis.value) return
+    if (decision === 'observado' && comentarioTema.value.trim().length < 3) {
+      toast.error('Indica qué debe corregir el estudiante')
+      return
+    }
+    dictaminando.value = decision
+    try {
+      tesis.value = await dictaminarTemaApi(tesis.value.id, decision, comentarioTema.value.trim())
+      comentarioTema.value = ''
+      historial.value = aLineaDeTiempo(await listarHistorialTesis(tesis.value.id, { limite: 100 }))
+      toast.success(decision === 'aprobado' ? 'Tema aprobado' : 'Tema observado', { description: tesis.value.codigo, icon: 'check-circle' })
+    } catch (e) {
+      toast.error('No se pudo registrar el dictamen', { description: apiErrorMessage(e) })
+    } finally {
+      dictaminando.value = null
+    }
   }
 
   async function confirmarEstado() {
@@ -261,53 +272,16 @@ export function useTesisDetalle() {
     if (ok) edicionAbierta.value = false
   }
 
-  // ── Descarga del informe ───────────────────────────────────
-
-  const descargando = ref<string | null>(null)
-
-  async function descargar(informe: InformeApi) {
-    descargando.value = informe.id
-    try {
-      const data = await descargarInforme(tesis.value!.id, informe.id)
-      guardarArchivo(data, informe.nombreOriginal)
-    } catch (e) {
-      toast.error('No se pudo descargar', { description: apiErrorMessage(e) })
-    } finally {
-      descargando.value = null
-    }
-  }
-
-  /** Muestra la versión del informe en una pestaña nueva si es PDF o imagen; si no, la descarga. */
-  async function ver(informe: InformeApi) {
-    descargando.value = informe.id
-    try {
-      const data = await descargarInforme(tesis.value!.id, informe.id)
-      const resultado = abrirArchivo(data, informe.nombreOriginal)
-      if (resultado === 'descargado') {
-        toast.info('Se descargó el archivo', { description: 'Este tipo de archivo no se puede mostrar en el navegador.' })
-      } else if (resultado === 'bloqueado') {
-        toast.warning('No se pudo abrir', {
-          description: 'El navegador bloqueó la pestaña nueva. Permite las ventanas emergentes para este sitio.',
-        })
-      }
-    } catch (e) {
-      toast.error('No se pudo abrir', { description: apiErrorMessage(e) })
-    } finally {
-      descargando.value = null
-    }
-  }
-
-  const nota = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toFixed(1))
-
   return {
+    cargar,
     tesis,
-    informes,
-    rondas,
     sustentaciones,
     historial,
     cargando,
     error,
     crumbs,
+    origen,
+    documentosTo,
     datos,
     pasos,
     pasoActual,
@@ -320,6 +294,7 @@ export function useTesisDetalle() {
     opcionesEstado,
     abrirEstado,
     dictaminando,
+    comentarioTema,
     dictaminarTema,
     confirmarEstado,
     edicionAbierta,
@@ -332,11 +307,6 @@ export function useTesisDetalle() {
     opcionesLinea,
     abrirEdicion,
     confirmarEdicion,
-    descargando,
-    descargar,
-    ver,
-    nota,
-    dictamenMeta,
     cargoLabel,
   }
 }

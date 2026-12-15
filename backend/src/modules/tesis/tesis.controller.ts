@@ -6,11 +6,15 @@ import { uuidParam } from '../../core/http/uuid-param.js';
 import { validateBody, validateQuery } from '../../core/http/validate.js';
 import type { User } from '../usuarios/usuario.entity.js';
 import {
+  ActualizarTemaDto,
   ActualizarTesisDto,
   ConsultaTesis,
   CrearTesisDto,
   DesignarJuradoDto,
+  DictamenTemaDto,
   FijarRolTutorDto,
+  ReasignarAsesorDto,
+  RegistrarTemaDto,
 } from './dto/tesis.dto.js';
 import type { JuradoService } from './jurado.service.js';
 import type { TesisService } from './tesis.service.js';
@@ -38,6 +42,25 @@ export class TesisController {
     router.get('/:id', uuidParam('id'), async (req, res) => {
       res.json(await this.tesis.obtener(req.user as User, String(req.params.id)));
     });
+
+    // El estudiante registra y corrige su tema; registrarlo crea su proyecto de grado.
+    router.post('/mine', authorize('universitario'), validateBody(RegistrarTemaDto), async (req, res) => {
+      res.status(201).json(await this.tesis.registrarTema(req.user as User, req.body as RegistrarTemaDto));
+    });
+
+    router.patch('/mine', authorize('universitario'), validateBody(ActualizarTemaDto), async (req, res) => {
+      res.json(await this.tesis.actualizarTema(req.user as User, req.body as ActualizarTemaDto));
+    });
+
+    router.post(
+      '/:id/topic-decision',
+      authorize('administrador', 'docente'),
+      uuidParam('id'),
+      validateBody(DictamenTemaDto),
+      async (req, res) => {
+        res.json(await this.tesis.dictaminarTema(req.user as User, String(req.params.id), req.body as DictamenTemaDto));
+      },
+    );
 
     router.post('/', authorize('administrador'), validateBody(CrearTesisDto), async (req, res) => {
       res.status(201).json(await this.tesis.crear(req.body as CrearTesisDto));
@@ -68,6 +91,16 @@ export class TesisController {
             (req.body as FijarRolTutorDto).role,
           ),
         );
+      },
+    );
+
+    router.put(
+      '/:id/advisor',
+      authorize('administrador'),
+      uuidParam('id'),
+      validateBody(ReasignarAsesorDto),
+      async (req, res) => {
+        res.json(await this.tesis.reasignarAsesor(String(req.params.id), (req.body as ReasignarAsesorDto).tutorId));
       },
     );
 

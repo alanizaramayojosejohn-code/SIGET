@@ -7,21 +7,33 @@ import {
   UiAlert,
   UiBadge,
   UiButton,
-  UiCard,
   UiCheckbox,
-  UiEmptyState,
   UiIconButton,
   UiInput,
   UiModal,
   UiPageHeader,
-  UiSkeleton,
+  UiTable,
   UiSwitch,
   UiTooltip,
   formatDate,
   useToast,
+  type TableColumn,
 } from '@/ui'
 
 const toast = useToast()
+
+const colLineas: TableColumn[] = [
+  { key: 'nombre', label: 'Línea' },
+  { key: 'tesis', label: 'Tesis', width: '7rem' },
+  { key: 'activo', label: 'Estado', width: '10rem' },
+  { key: 'actions', label: '', width: '6.5rem', align: 'right' },
+]
+const colPeriodos: TableColumn[] = [
+  { key: 'codigo', label: 'Periodo', width: '10rem' },
+  { key: 'fechas', label: 'Fechas' },
+  { key: 'vigente', label: 'Vigencia', width: '9rem' },
+  { key: 'actions', label: '', width: '6.5rem', align: 'right' },
+]
 
 const {
   lineas,
@@ -65,6 +77,7 @@ async function guardarLinea() {
       const actual = lineaEditando.value
       const data = await actualizarLinea(actual.id, { nombre })
       Object.assign(actual, data)
+      lineas.value = [...lineas.value].sort((a, b) => a.nombre.localeCompare(b.nombre))
       toast.success('Línea actualizada', {
         description: actual.tesis ? `También se renombró en ${actual.tesis} tesis.` : nombre,
         icon: 'check-circle',
@@ -154,6 +167,7 @@ async function guardarPeriodo() {
       const p = periodoEditando.value
       const data = await actualizarPeriodo(p.id, body)
       Object.assign(p, data)
+      periodos.value = [...periodos.value].sort((a, b) => b.iniciaEn.localeCompare(a.iniciaEn))
       if (data.vigente) marcarVigenteLocal(p.id)
       toast.success('Periodo actualizado', { description: p.codigo, icon: 'check-circle' })
     } else {
@@ -195,66 +209,95 @@ async function hacerVigente(p: PeriodoApi) {
       <button type="button" class="ml-1 font-medium underline" @click="cargar">Reintentar</button>
     </UiAlert>
 
-    <div class="grid items-start gap-5 lg:grid-cols-2">
-      <!-- ── Líneas ─────────────────────────────────────── -->
-      <UiCard title="Líneas de investigación" description="Una línea con tesis no se borra: se desactiva." icon="tag">
-        <template #actions>
-          <UiButton size="sm" icon="plus" @click="nuevaLinea">Nueva</UiButton>
-        </template>
-        <div v-if="cargando" class="flex flex-col gap-2">
-          <UiSkeleton v-for="n in 4" :key="n" class="h-12 rounded-xl" />
+    <!-- ── Líneas ─────────────────────────────────────── -->
+    <section class="flex flex-col gap-3">
+      <div class="flex items-end justify-between gap-3">
+        <div>
+          <h2 class="text-[15px] font-semibold text-text">Líneas de investigación</h2>
+          <p class="text-[12.5px] text-text-muted">Una línea con tesis no se borra: se desactiva.</p>
         </div>
-        <ul v-else-if="lineas.length" class="divide-y divide-border-subtle">
-          <li v-for="l in lineas" :key="l.id" class="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-            <div class="min-w-0 flex-1">
-              <p :class="['truncate text-[13.5px] font-medium', l.activo ? 'text-text' : 'text-text-subtle line-through']">
-                {{ l.nombre }}
-              </p>
-              <p class="text-[12px] text-text-subtle">{{ l.tesis }} tesis</p>
-            </div>
-            <UiTooltip :content="l.activo ? 'Activa' : 'Inactiva'">
-              <UiSwitch :model-value="l.activo" size="sm" @update:model-value="(v: boolean) => alternarLinea(l, v)" />
+        <UiButton size="sm" icon="plus" @click="nuevaLinea">Nueva</UiButton>
+      </div>
+      <UiTable
+        :columns="colLineas"
+        :rows="lineas"
+        :loading="cargando"
+        fixed
+        min-width="38rem"
+        empty-icon="tag"
+        empty-title="Sin líneas registradas"
+        empty-description="Crea la primera para ofrecerla al registrar tesis."
+      >
+        <template #cell-nombre="{ row }">
+          <p :class="['truncate text-[13px] font-medium', row.activo ? 'text-text' : 'text-text-subtle line-through']">
+            {{ row.nombre }}
+          </p>
+        </template>
+        <template #cell-tesis="{ row }">
+          <span class="text-[12.5px] tabular-nums text-text-muted">{{ row.tesis }}</span>
+        </template>
+        <template #cell-activo="{ row }">
+          <div class="flex items-center gap-2">
+            <UiSwitch :model-value="row.activo" size="sm" @update:model-value="(v: boolean) => alternarLinea(row, v)" />
+            <span class="text-[12px] text-text-muted">{{ row.activo ? 'Activa' : 'Inactiva' }}</span>
+          </div>
+        </template>
+        <template #cell-actions="{ row }">
+          <div class="flex items-center justify-end gap-1">
+            <UiTooltip content="Renombrar">
+              <UiIconButton icon="pencil" label="Renombrar" size="sm" @click="editarLinea(row)" />
             </UiTooltip>
-            <UiIconButton icon="pencil" label="Renombrar" size="sm" @click="editarLinea(l)" />
-            <UiIconButton
-              icon="trash"
-              label="Eliminar"
-              size="sm"
-              :disabled="l.tesis > 0"
-              :title="l.tesis > 0 ? 'Tiene tesis: desactívala' : undefined"
-              @click="borrarLinea(l)"
-            />
-          </li>
-        </ul>
-        <UiEmptyState v-else icon="tag" title="Sin líneas registradas" description="Crea la primera para ofrecerla al registrar tesis." />
-      </UiCard>
-
-      <!-- ── Periodos ───────────────────────────────────── -->
-      <UiCard title="Periodos académicos" description="El vigente se propone por defecto en las tesis nuevas." icon="calendar">
-        <template #actions>
-          <UiButton size="sm" icon="plus" @click="nuevoPeriodo">Nuevo</UiButton>
+            <UiTooltip :content="row.tesis > 0 ? 'Tiene tesis: desactívala' : 'Eliminar'">
+              <UiIconButton icon="trash" label="Eliminar" size="sm" :disabled="row.tesis > 0" @click="borrarLinea(row)" />
+            </UiTooltip>
+          </div>
         </template>
-        <div v-if="cargando" class="flex flex-col gap-2">
-          <UiSkeleton v-for="n in 3" :key="n" class="h-12 rounded-xl" />
+      </UiTable>
+    </section>
+
+    <!-- ── Periodos ───────────────────────────────────── -->
+    <section class="flex flex-col gap-3">
+      <div class="flex items-end justify-between gap-3">
+        <div>
+          <h2 class="text-[15px] font-semibold text-text">Periodos académicos</h2>
+          <p class="text-[12.5px] text-text-muted">El vigente se propone por defecto en las tesis nuevas.</p>
         </div>
-        <ul v-else-if="periodos.length" class="divide-y divide-border-subtle">
-          <li v-for="p in periodos" :key="p.id" class="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-            <div class="min-w-0 flex-1">
-              <p class="flex items-center gap-2 text-[13.5px] font-medium text-text">
-                {{ p.codigo }}
-                <UiBadge v-if="p.vigente" tone="success" size="sm" icon="check-circle">Vigente</UiBadge>
-              </p>
-              <p class="text-[12px] text-text-subtle">
-                {{ formatDate(`${p.iniciaEn}T12:00:00`) }} — {{ formatDate(`${p.terminaEn}T12:00:00`) }}
-              </p>
-            </div>
-            <UiButton v-if="!p.vigente" size="xs" variant="secondary" @click="hacerVigente(p)">Hacer vigente</UiButton>
-            <UiIconButton icon="pencil" label="Editar fechas" size="sm" @click="editarPeriodo(p)" />
-          </li>
-        </ul>
-        <UiEmptyState v-else icon="calendar" title="Sin periodos registrados" />
-      </UiCard>
-    </div>
+        <UiButton size="sm" icon="plus" @click="nuevoPeriodo">Nuevo</UiButton>
+      </div>
+      <UiTable
+        :columns="colPeriodos"
+        :rows="periodos"
+        :loading="cargando"
+        fixed
+        min-width="38rem"
+        empty-icon="calendar"
+        empty-title="Sin periodos registrados"
+        empty-description="Crea el primer periodo académico."
+      >
+        <template #cell-codigo="{ row }">
+          <span class="text-[13px] font-medium text-text">{{ row.codigo }}</span>
+        </template>
+        <template #cell-fechas="{ row }">
+          <span class="text-[12.5px] text-text-muted">
+            {{ formatDate(`${row.iniciaEn}T12:00:00`) }} — {{ formatDate(`${row.terminaEn}T12:00:00`) }}
+          </span>
+        </template>
+        <template #cell-vigente="{ row }">
+          <UiBadge v-if="row.vigente" tone="success" size="sm" icon="check-circle">Vigente</UiBadge>
+          <span v-else class="text-[12px] text-text-subtle">—</span>
+        </template>
+        <template #cell-actions="{ row }">
+          <div class="flex items-center justify-end gap-1">
+            <UiTooltip v-if="!row.vigente" content="Hacer vigente">
+              <UiIconButton icon="check-circle" label="Hacer vigente" size="sm" @click="hacerVigente(row)" />
+            </UiTooltip>
+            <UiTooltip content="Editar fechas">
+              <UiIconButton icon="pencil" label="Editar fechas" size="sm" @click="editarPeriodo(row)" />
+            </UiTooltip>
+          </div>
+        </template>
+      </UiTable>
+    </section>
 
     <UiModal
       v-model:open="lineaModal"

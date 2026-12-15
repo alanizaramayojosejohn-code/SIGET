@@ -7,7 +7,7 @@ export type { ParsedStudents, StudentRowInput } from '@/models/planilla.model'
 /** Contraseña provisional de las cuentas creadas en lote: carnet + este texto (igual que en el backend). */
 export const PASSWORD_SUFFIX = 'sisINF'
 
-export const TEMPLATE_HEADERS = ['nombres', 'apellidos', 'carnet', 'codigo', 'titulo', 'linea', 'modalidad', 'asesor']
+export const TEMPLATE_HEADERS = ['nombres', 'apellidos', 'carnet', 'codigo', 'carrera', 'mencion', 'asesor']
 
 /** Quita tildes, signos y mayúsculas para reconocer los encabezados escritos a mano. */
 const plain = (text: string) =>
@@ -24,9 +24,8 @@ const ALIASES: Record<keyof StudentRowInput, string[]> = {
   apellidos: ['apellidos', 'apellido'],
   carnet: ['carnet', 'ci', 'cedula', 'carnet de identidad'],
   codigo: ['codigo', 'codigo universitario', 'cod universitario'],
-  titulo: ['titulo', 'tesis', 'titulo de la tesis', 'tema'],
-  linea: ['linea', 'linea de investigacion'],
-  modalidad: ['modalidad'],
+  carrera: ['carrera', 'programa'],
+  mencion: ['mencion', 'especialidad'],
   asesor: ['asesor', 'correo asesor', 'correo del asesor', 'asesor correo'],
 }
 
@@ -103,9 +102,8 @@ export function tableToStudents(table: string[][]): ParsedStudents {
       apellidos: value('apellidos'),
       carnet: value('carnet'),
       codigo: value('codigo'),
-      titulo: value('titulo'),
-      linea: value('linea'),
-      modalidad: value('modalidad'),
+      carrera: value('carrera'),
+      mencion: value('mencion'),
       asesor: value('asesor'),
     })
   }
@@ -131,7 +129,7 @@ export function downloadCsv(filename: string, rows: string[][]) {
 export function downloadStudentsTemplate() {
   downloadCsv('plantilla-estudiantes.csv', [
     TEMPLATE_HEADERS,
-    ['Diego Andrés', 'Mamani Peralta', '7777777', '2019-45088', 'Modelo predictivo de deserción universitaria', 'Ciencia de datos', 'Tesis', 'carla.meneses@sistemas.edu.bo'],
-    ['Ana María', 'Quispe Rojas', '8888888', '', '', '', '', ''],
+    ['Diego Andrés', 'Mamani Peralta', '7777777', '2019-45088', 'Ingeniería de Sistemas', 'Desarrollo de software', 'carla.meneses@sistemas.edu.bo'],
+    ['Ana María', 'Quispe Rojas', '8888888', '', 'Ingeniería de Sistemas', '', ''],
   ])
 }

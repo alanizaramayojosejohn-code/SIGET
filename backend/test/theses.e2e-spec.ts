@@ -308,4 +308,70 @@ describe('Tesis y tutores (e2e)', () => {
       await http().patch(`/api/users/${ids.mariana}`).set(bearer(T.admin)).send({ studentCode: '2019-45088' }).expect(409);
     });
   });
+
+  describe('tema del estudiante (crea su proyecto de grado)', () => {
+    const tema = (over: Record<string, unknown> = {}) => ({
+      title: 'Detección temprana de deserción',
+      description: 'Modelo que anticipa el abandono con datos académicos del primer año.',
+      line: 'Ciencia de datos',
+      modality: 'tesis',
+      ...over,
+    });
+    const registrar = (who = T.diego, over: Record<string, unknown> = {}) =>
+      http().post('/api/theses/mine').set(bearer(who)).send(tema(over));
+
+    it('sin asesor, el tema queda aprobado y se abre el perfil', async () => {
+      const res = await registrar().expect(201);
+      expect(res.body).toMatchObject({
+        titulo: 'Detección temprana de deserción',
+        descripcion: expect.stringContaining('abandono'),
+        estado: 'tema_aprobado',
+        tutores: [],
+      });
+      expect(res.body.periodo).toMatch(/^\d{4}-(I|II)$/);
+
+      const docs = await http().get(`/api/theses/${res.body.id}/documents`).set(bearer(T.diego)).expect(200);
+      expect(docs.body.perfil).toMatchObject({ tipo: 'perfil', estado: 'en_desarrollo' });
+    });
+
+    it('con asesor reservado, queda a la espera de su aprobación y lo toma para su tesis', async () => {
+      await http().put(`/api/users/${ids.diego}/advisors/${ids.carla}`).set(bearer(T.admin)).send({ role: 'asesor' }).expect(200);
+      const res = await registrar().expect(201);
+      expect(res.body.estado).toBe('propuesta');
+      expect(res.body.tutores).toMatchObject([{ id: ids.carla, rol: 'asesor' }]);
+    });
+
+    it('un estudiante registra un solo tema; los demás roles no lo hacen', async () => {
+      await registrar().expect(201);
+      await registrar().expect(409);
+      await registrar(T.carla).expect(403);
+      await registrar(T.mariana, { title: 'x' }).expect(400);
+    });
+
+    it('el asesor observa el tema, el estudiante lo corrige y el asesor lo aprueba', async () => {
+      await http().put(`/api/users/${ids.diego}/advisors/${ids.carla}`).set(bearer(T.admin)).send({ role: 'asesor' }).expect(200);
+      const id = (await registrar().expect(201)).body.id as string;
+      const decidir = (who: string, body: object) =>
+        http().post(`/api/theses/${id}/topic-decision`).set(bearer(who)).send(body);
+
+      await decidir(T.hernan, { decision: 'aprobado' }).expect(403);
+      await decidir(T.carla, { decision: 'observado' }).expect(400);
+      const observado = await decidir(T.carla, { decision: 'observado', comment: 'Acota la población de estudio' }).expect(200);
+      expect(observado.body).toMatchObject({ estado: 'observada', observacionTema: 'Acota la población de estudio' });
+
+      const corregido = await http()
+        .patch('/api/theses/mine')
+        .set(bearer(T.diego))
+        .send({ description: 'Estudiantes de primer año de Ingeniería de Sistemas, cohortes 2022-2024.' })
+        .expect(200);
+      expect(corregido.body).toMatchObject({ estado: 'propuesta', observacionTema: '' });
+
+      const aprobado = await decidir(T.carla, { decision: 'aprobado' }).expect(200);
+      expect(aprobado.body.estado).toBe('tema_aprobado');
+
+      // Aprobado el tema ya no se edita, y tampoco se vuelve a dictaminar.
+      await http().patch('/api/theses/mine').set(bearer(T.diego)).send({ title: 'Otro título distinto' }).expect(409);
+      await decidir(T.carla, { decision: 'aprobado' }).expect(409);
+    });
+  });
 });

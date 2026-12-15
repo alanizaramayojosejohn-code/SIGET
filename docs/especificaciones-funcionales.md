@@ -267,7 +267,7 @@
   2. Valida que el documento `proyecto` esté aprobado por el jurado y la tesis en `sustentacion`
   3. Crea registro de defensa
   4. Retorna defensa creada con código
-- **Validaciones:** fecha futura, jurado completo (presidente, secretario y vocal), proyecto aprobado por el jurado
+- **Validaciones:** fecha futura, tribunal completo (tres miembros, sin cargos), proyecto aprobado por el jurado
 - **Estado:** `E2E` (crear/reprogramar/cancelar y precondición de proyecto `aprobado_jurado`; cubierto en `test/documents.e2e-spec.ts`)
 
 ### 2. Listar defensas
@@ -297,23 +297,23 @@
 - **Validaciones:** solo coordinación puede cancelar, no si ya hay acta cerrada
 - **Estado:** `PLANEADO`
 
-### 5. Dar nota a defensa
-- **Actor:** Jurado
+### 5. Calificar la defensa
+- **Actor:** Cualquier miembro del tribunal o coordinación
 - **Flujo principal:**
-  1. PUT `/defenses/:id/score` con nota y observaciones
-  2. Guarda nota individual del jurado
-  3. Calcula nota final promedio
-- **Validaciones:** nota dentro de rango 0-100, jurado debe estar asignado
+  1. PUT `/defenses/:id/score` con la calificación final (0–100) y observaciones
+  2. Guarda la nota final única y quién la registró; se aprueba con 51 o más
+  3. Cierra el acta y fija el resultado de la tesis
+- **Validaciones:** nota dentro de rango 0-100 (un decimal), quien califica debe ser del tribunal o coordinación
 - **Estado:** `PARCIAL` (servicio existe en backend)
 
 ### 6. Cerrar acta de sustentación
-- **Actor:** Coordinación
+- **Actor:** (automático al calificar; ya no existe `/close`)
 - **Flujo principal:**
-  1. PATCH `/defenses/:id/close` para finalizar acta
+  1. Al registrar la calificación final el acta queda cerrada
   2. Fija nota final, cierra convocatoria
   3. Dispara generación de acta PDF
   4. Actualiza estado de tesis a `archivada` o `sustentada`
-- **Validaciones:** todas las notas ingresadas, coordinación autorizada, tesis en estado correcto
+- **Validaciones:** tesis en estado `sustentacion`, acta abierta
 - **Estado:** `PLANEADO` (solo crear, no cerrar)
 
 ---

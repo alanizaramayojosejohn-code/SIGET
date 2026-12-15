@@ -1,5 +1,5 @@
 import { http } from '@/services/http'
-import type { LineaApi, PeriodoApi, ListarLineasParams } from '@/models/catalogo.model'
+import type { CarreraApi, LineaApi, PeriodoApi, ListarLineasParams } from '@/models/catalogo.model'
 
 // ── Líneas de investigación ──────────────────────────────────
 
@@ -41,4 +41,10 @@ export function crearPeriodo(datos: DatosPeriodo & { codigo: string }): Promise<
 
 export function actualizarPeriodo(id: string, datos: DatosPeriodo): Promise<PeriodoApi> {
   return http.patch<PeriodoApi>(`/catalogs/periods/${id}`, datos).then((r) => r.data)
+}
+
+// ── Carreras y menciones ─────────────────────────────────────
+
+export function listarCarreras(): Promise<CarreraApi[]> {
+  return http.get<CarreraApi[]>('/catalogs/careers').then((r) => r.data)
 }

@@ -38,7 +38,7 @@ async function submit() {
   try {
     await auth.changePassword(password.value)
     toast.success('Contraseña actualizada', { description: 'Ya puedes usar SIGET.', icon: 'check-circle' })
-    router.replace(`/${auth.user!.role}`)
+    router.replace(auth.homePath)
   } catch (error) {
     serverError.value = apiErrorMessage(error, 'No se pudo cambiar la contraseña. Inténtalo de nuevo.')
   } finally {

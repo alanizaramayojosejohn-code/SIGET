@@ -140,12 +140,12 @@ Rutas portadas en esta fase:
 
 | Módulo | Rutas |
 | --- | --- |
-| theses | `GET /api/theses`, `GET /api/theses/mine`, `GET /api/theses/:id`, `POST /api/theses`, `PATCH /api/theses/:id`, `PUT/DELETE /api/theses/:id/tutors/:tutorId`, `PUT/DELETE /api/theses/:id/jury` |
+| theses | `GET /api/theses`, `GET /api/theses/mine`, `GET /api/theses/:id`, `POST /api/theses`, `PATCH /api/theses/:id`, `PUT/DELETE /api/theses/:id/tutors/:tutorId`, `PUT /api/theses/:id/advisor` (admin: cambia el asesor en una transacción, respeta el cupo; body `{ tutorId }`), `PUT/DELETE /api/theses/:id/jury` |
 | advisors | `GET /api/advisors/load` |
 | assignments | `GET/POST /api/assignments`, `GET/PATCH/DELETE /api/assignments/:id`, `POST/DELETE /api/assignments/:id/materials[/:materialId]` |
 | tasks | `GET /api/tasks`, `GET /api/tasks/:id`, `POST /api/tasks/:id/submissions`, `GET /api/tasks/:id/submissions/:submissionId/file`, `GET /api/tasks/:id/materials/:materialId/file` |
 | reviews | `POST /api/tasks/:id/review`, `GET /api/observations`, `POST /api/observations/:id/resolve` |
-| defenses | `GET /api/defenses`, `GET /api/defenses/:id`, `POST /api/defenses`, `PATCH/DELETE /api/defenses/:id`, `POST /api/defenses/:id/hold`, `PUT /api/defenses/:id/score`, `POST /api/defenses/:id/close` |
+| defenses | `GET /api/defenses`, `GET /api/defenses/:id`, `POST /api/defenses`, `PATCH/DELETE /api/defenses/:id`, `POST /api/defenses/:id/hold`, `PUT /api/defenses/:id/score` (registra la calificación final 0–100 y cierra el acta; ya no existe `/close`) |
 | imports | `POST /api/imports/students` (admin; responde 200) |
 | reports | `GET/POST /api/theses/:id/report`, `GET /api/theses/:id/report/:reportId/file` |
 | audit | `GET /api/theses/:id/history`, `GET /api/audit` (admin) |
@@ -244,7 +244,7 @@ Docker solo corre el smoke test.
 - **Contrato HTTP de tesis (mixto, tal como lo consume el frontend)**: las
   *peticiones* de creación/tutores/jurado van en inglés (`studentId`, `title`,
   `line`, `modality`, `period`, `tutors: [{ tutorId, role }]`, `{ role }`,
-  `{ presidentId, secretaryId, vocalId }`). Las *respuestas*, el `PATCH` y la
+  `{ memberIds: [id, id, id] }`: el tribunal son tres personas sin cargos). Las *respuestas*, el `PATCH` y la
   *query* van en español (`codigo`, `titulo`, `estado`, `tutores`, `jurado`,
   `pagina`, `limite`, `estado`, `sinAsesor`, `sinJurado`; `PATCH`
   `titulo/linea/modalidad/estado`). El filtro de usuarios es `?rol=` y
@@ -286,3 +286,42 @@ Docker solo corre el smoke test.
 - Sin PostgreSQL no se validan consultas TypeORM; la paridad real se confirma en
   la fase 3 con base de datos.
 - No tocar el árbol git sucio con cambios ajenos (backend/frontend ya modificados).
+
+### Rediseño del proceso del proyecto de grado (migración `1730000021000`)
+
+El proceso pasa a ser lineal: **tema → perfil → proyecto → defensa**, y todo lo que sube el
+estudiante es un **avance** de su documento de etapa (libre o ligado a una entrega programada).
+En la interfaz «tesis» se muestra como «proyecto de grado» y «jurado» como «tribunal»; en la API,
+las tablas y el código los nombres no cambian.
+
+Reglas:
+- El estudiante registra su tema (`POST /api/theses/mine`) y eso crea su tesis. Con asesor
+  reservado queda en `propuesta` hasta que el asesor lo dictamine; sin asesor pasa directo a
+  `tema_aprobado` y se abre el perfil.
+- Con asesor, el perfil y el proyecto pasan primero por él; aprobar equivale a habilitar el envío.
+  Sin asesor, el estudiante envía directo.
+- El perfil aprobado queda `en_designacion`: coordinación designa 3 tribunales (`PUT
+  /theses/:id/jury`) y lo envía (`POST .../send-to-jury`). Se puede reemplazar a un miembro
+  mientras el documento está con el tribunal; solo cuentan los votos de los miembros vigentes.
+- El tribunal vota `aprobado`/`observado`; se aprueba por **unanimidad** y un voto observado
+  devuelve el documento (`observado_jurado`). El estudiante corrige y reenvía directo al tribunal.
+  El administrador no vota. Aprobar el perfil abre el proyecto; aprobar el proyecto habilita la defensa.
+
+Rutas nuevas o cambiadas:
+
+| Módulo | Rutas |
+| --- | --- |
+| theses | `POST /api/theses/mine` (estudiante: registra el tema), `PATCH /api/theses/mine` (corrige el tema mientras no esté aprobado), `POST /api/theses/:id/topic-decision` (asesor/admin: `aprobado` u `observado`) |
+| documents | `POST /api/theses/advances/:advanceId/review` (tutor/admin: `revisado` u `observado`; actualiza la entrega programada del avance), `POST .../jury-decision` ahora admite `docente`/`jurado` y no al administrador |
+| users | `career` y `mention` en el estudiante (`PATCH /api/users/:id`, alta e importación) |
+| users | `PATCH /api/users/:id` acepta `email` (dominio institucional, único; 409 si está en uso o si la cuenta ya se vinculó a Firebase con su primer ingreso) |
+| imports | `POST /api/imports/students` ya no crea tesis ni recibe `period`: filas con `carrera`, `mencion` y `asesor` (se reserva hasta que registre su tema) |
+| tasks | `POST /api/tasks/:id/submissions` y `GET .../submissions/:id/file` se eliminan: se entrega con `POST /api/theses/:id/documents/:type/advances` (campo `taskId`) y se descarga con `GET /api/theses/advances/:advanceId/file`. La vista de la tarea expone `advances`, `latestAdvance` y `observations` |
+
+Rutas eliminadas: `POST /api/tasks/:id/review`, `GET /api/observations`, `POST
+/api/observations/:id/resolve`, todo `reports` (`/api/theses/:id/report…`) y todo `evaluations`
+(`/api/rubric`, `/api/evaluations/mine`, `/api/theses/:id/evaluation…`). Las tablas `submissions`,
+`reviews`, `observations`, `thesis_reports`, `evaluations` y `evaluation_observations` se borran
+(migración irreversible; los datos eran de prueba).
+
+Estados nuevos del documento: `en_designacion` y `observado_jurado` (reemplaza a `rechazado_jurado`).

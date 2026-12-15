@@ -11,6 +11,8 @@ declare module 'vue-router' {
     bare?: boolean
     /** Panel propio de este rol: solo accesible si coincide con el rol de la sesión. */
     role?: UserRole
+    /** Pantalla compartida por varios roles: solo accesible para los que se listan. */
+    roles?: UserRole[]
   }
 }
 
@@ -32,6 +34,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Cambiar contraseña', bare: true },
   },
   {
+    path: '/elegir-rol',
+    name: 'elegir-rol',
+    component: () => import('@/views/ElegirRolView.vue'),
+    meta: { title: 'Elegir rol', bare: true },
+  },
+  {
     path: '/universitario',
     name: 'panel-universitario',
     component: () => import('@/views/PanelEstudianteView.vue'),
@@ -47,7 +55,7 @@ const routes: RouteRecordRaw[] = [
     path: '/jurado',
     name: 'panel-jurado',
     component: () => import('@/views/PanelJuradoView.vue'),
-    meta: { title: 'Panel del jurado', role: 'jurado' },
+    meta: { title: 'Panel del tribunal', role: 'jurado' },
   },
   {
     path: '/administrador',
@@ -59,43 +67,42 @@ const routes: RouteRecordRaw[] = [
     path: '/tesis',
     name: 'tesis',
     component: () => import('@/views/TesisListView.vue'),
-    meta: { title: 'Tesis' },
+    meta: { title: 'Proyectos de grado', roles: ['administrador'] },
   },
   {
     path: '/tesis/:id',
     name: 'tesis-detalle',
     component: () => import('@/views/TesisDetalleView.vue'),
-    meta: { title: 'Expediente' },
+    meta: { title: 'Expediente', roles: ['docente', 'jurado', 'administrador'] },
   },
   {
     path: '/tesis/:id/documentos',
     name: 'documentos-etapa',
     component: () => import('@/views/DocumentosEtapaView.vue'),
-    meta: { title: 'Documentos de etapa' },
+    meta: { title: 'Documentos de etapa', roles: ['jurado', 'administrador'] },
   },
   {
     path: '/gestion/sustentaciones',
     name: 'gestion-sustentaciones',
     component: () => import('@/views/SustentacionesGestionView.vue'),
-    meta: { title: 'Defensas' },
+    meta: { title: 'Defensas', roles: ['administrador'] },
   },
   {
     path: '/gestion/actas',
     name: 'gestion-actas',
     component: () => import('@/views/SustentacionesGestionView.vue'),
-    meta: { title: 'Actas' },
+    meta: { title: 'Actas', roles: ['administrador'] },
   },
   {
     path: '/designaciones',
     name: 'designaciones',
     component: () => import('@/views/DesignacionesView.vue'),
-    meta: { title: 'Designaciones' },
+    meta: { title: 'Designaciones', role: 'administrador' },
   },
   {
+    // La vista Cronograma se fusionó en Defensas: se conserva la URL antigua y el `?tesis`.
     path: '/cronograma',
-    name: 'cronograma',
-    component: () => import('@/views/CronogramaView.vue'),
-    meta: { title: 'Cronograma' },
+    redirect: (to) => ({ path: '/gestion/sustentaciones', query: to.query }),
   },
   {
     path: '/agenda',
@@ -107,7 +114,7 @@ const routes: RouteRecordRaw[] = [
     path: '/tareas',
     name: 'tareas',
     component: () => import('@/views/TareasEstudianteView.vue'),
-    meta: { title: 'Mis tareas', role: 'universitario' },
+    meta: { title: 'Avances', role: 'universitario' },
   },
   {
     path: '/tareas/:id',
@@ -116,22 +123,10 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Detalle de la tarea', role: 'universitario' },
   },
   {
-    path: '/informe-final',
-    name: 'informe-final',
-    component: () => import('@/views/InformeFinalView.vue'),
-    meta: { title: 'Informe final', role: 'universitario' },
-  },
-  {
-    path: '/tutores',
-    name: 'tutores',
-    component: () => import('@/views/TutoresView.vue'),
-    meta: { title: 'Mis tutores', role: 'universitario' },
-  },
-  {
-    path: '/tutores/:id',
-    name: 'tutor-panel',
-    component: () => import('@/views/TutorPanelView.vue'),
-    meta: { title: 'Panel del tutor', role: 'universitario' },
+    path: '/mi-proyecto',
+    name: 'mi-proyecto',
+    component: () => import('@/views/MiProyectoView.vue'),
+    meta: { title: 'Mi proyecto', role: 'universitario' },
   },
   {
     path: '/mis-estudiantes',
@@ -149,25 +144,13 @@ const routes: RouteRecordRaw[] = [
     path: '/tesis-asignadas',
     name: 'tesis-asignadas',
     component: () => import('@/views/TesisJuradoView.vue'),
-    meta: { title: 'Tesis asignadas', role: 'jurado' },
-  },
-  {
-    path: '/evaluaciones/:id',
-    name: 'evaluacion',
-    component: () => import('@/views/EvaluacionJuradoView.vue'),
-    meta: { title: 'Evaluación', role: 'jurado' },
+    meta: { title: 'Proyectos asignados', role: 'jurado' },
   },
   {
     path: '/sustentaciones',
     name: 'sustentaciones',
     component: () => import('@/views/SustentacionesJuradoView.vue'),
     meta: { title: 'Defensas', role: 'jurado' },
-  },
-  {
-    path: '/actas',
-    name: 'actas',
-    component: () => import('@/views/ActasJuradoView.vue'),
-    meta: { title: 'Actas', role: 'jurado' },
   },
   {
     path: '/entregas',
@@ -185,7 +168,7 @@ const routes: RouteRecordRaw[] = [
     path: '/usuarios',
     name: 'usuarios',
     component: () => import('@/views/UsuariosView.vue'),
-    meta: { title: 'Usuarios y roles' },
+    meta: { title: 'Usuarios y roles', roles: ['administrador'] },
   },
   {
     path: '/reportes',
@@ -215,7 +198,7 @@ const routes: RouteRecordRaw[] = [
     path: '/ui',
     name: 'ui-showcase',
     component: () => import('@/views/ShowcaseView.vue'),
-    meta: { title: 'Sistema de diseño' },
+    meta: { title: 'Sistema de diseño', roles: ['administrador'] },
   },
 ]
 
@@ -230,7 +213,7 @@ router.beforeEach(async (to) => {
   await auth.init()
 
   if (to.meta.public) {
-    if (auth.isAuthenticated && to.name === 'login') return { path: `/${auth.user!.role}` }
+    if (auth.isAuthenticated && to.name === 'login') return { path: auth.homePath }
     return true
   }
 
@@ -239,10 +222,16 @@ router.beforeEach(async (to) => {
   // Con contraseña provisional solo se puede cambiarla; después, esa pantalla ya no tiene sentido.
   const pending = Boolean(auth.user!.mustChangePassword)
   if (pending && to.name !== 'cambiar-clave') return { name: 'cambiar-clave' }
-  if (!pending && to.name === 'cambiar-clave') return { path: `/${auth.user!.role}` }
+  if (!pending && to.name === 'cambiar-clave') return { path: auth.homePath }
+
+  // Con varios roles, nada se abre hasta elegir con cuál se actúa; con uno solo, el selector sobra.
+  if (auth.needsRoleSelection && to.name !== 'elegir-rol') return { name: 'elegir-rol' }
+  if (!auth.needsRoleSelection && to.name === 'elegir-rol' && auth.user!.roles.length < 2) return { path: auth.homePath }
 
   // El panel de cada rol solo es visible para la sesión de ese mismo rol.
   if (to.meta.role && to.meta.role !== auth.user!.role) return { path: `/${auth.user!.role}` }
+  // Las pantallas compartidas solo se abren a los roles que las usan (p. ej. el estudiante no ve el cronograma).
+  if (to.meta.roles && !to.meta.roles.includes(auth.user!.role)) return { path: `/${auth.user!.role}` }
 
   return true
 })

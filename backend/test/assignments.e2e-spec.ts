@@ -71,6 +71,10 @@ describe('Entregas, tareas y archivos (e2e)', () => {
       ).body.id as string;
     thesis.diego = await mk('diego', 'carla');
     thesis.mariana = await mk('mariana', 'hernan');
+    // Con el tema aprobado se abre el perfil, donde caen los avances de cada entrega.
+    for (const id of Object.values(thesis)) {
+      await http().patch(`/api/theses/${id}`).set(bearer(T.admin)).send({ estado: 'tema_aprobado' }).expect(200);
+    }
   });
 
   afterAll(async () => {
@@ -90,10 +94,19 @@ describe('Entregas, tareas y archivos (e2e)', () => {
     return { assignmentId: res.body.id as string, taskId: res.body.tasks[0].id as string };
   }
 
+  /** El estudiante responde a la entrega programada con un avance de su perfil. */
   const submit = (taskId: string, who = T.diego, file: Buffer = pdf(), name = 'avance.pdf', comment?: string) => {
-    const req = http().post(`/api/tasks/${taskId}/submissions`).set(bearer(who)).attach('file', file, name);
+    const req = http()
+      .post(`/api/theses/${thesis.diego}/documents/perfil/advances`)
+      .set(bearer(who))
+      .attach('file', file, name)
+      .field('taskId', taskId);
     return comment ? req.field('comment', comment) : req;
   };
+
+  /** El tutor cierra su revisión del avance. */
+  const review = (advanceId: string, decision: 'revisado' | 'observado', comment?: string, who = T.carla) =>
+    http().post(`/api/theses/advances/${advanceId}/review`).set(bearer(who)).send({ decision, comment });
 
   describe('crear entregas (docente)', () => {
     it('crea la entrega y una tarea pendiente por estudiante', async () => {
@@ -181,7 +194,7 @@ describe('Entregas, tareas y archivos (e2e)', () => {
         .expect(403);
     });
 
-    it('eliminar borra tareas y archivos del disco', async () => {
+    it('eliminar borra las tareas pero conserva los avances ya subidos', async () => {
       const { assignmentId, taskId } = await diegoTask();
       await submit(taskId).expect(201);
       expect(await filesOnDisk()).toBe(1);
@@ -189,9 +202,10 @@ describe('Entregas, tareas y archivos (e2e)', () => {
       await http().delete(`/api/assignments/${assignmentId}`).set(bearer(T.hernan)).expect(403);
       await http().delete(`/api/assignments/${assignmentId}`).set(bearer(T.carla)).expect(204);
 
-      expect(await filesOnDisk()).toBe(0);
+      // El avance pertenece al perfil del estudiante: sigue ahí, ya sin entrega asociada.
+      expect(await filesOnDisk()).toBe(1);
       await http().get(`/api/tasks/${taskId}`).set(bearer(T.admin)).expect(404);
-      expect(await db.query('SELECT count(*)::int AS n FROM "submissions"')).toEqual([{ n: 0 }]);
+      expect(await db.query('SELECT task_id FROM "document_advances"')).toEqual([{ task_id: null }]);
     });
   });
 
@@ -244,8 +258,8 @@ describe('Entregas, tareas y archivos (e2e)', () => {
     });
   });
 
-  describe('subir archivos', () => {
-    it('sube un PDF: versión 1, tarea en revisión, archivo en disco', async () => {
+  describe('subir avances', () => {
+    it('sube un PDF: versión 1, entrega en revisión, archivo en disco', async () => {
       const { taskId } = await diegoTask();
       const res = await submit(taskId, T.diego, pdf(), 'avance.pdf', 'Primera versión').expect(201);
       expect(res.body).toMatchObject({
@@ -253,23 +267,31 @@ describe('Entregas, tareas y archivos (e2e)', () => {
         originalName: 'avance.pdf',
         mimeType: 'application/pdf',
         comment: 'Primera versión',
-        late: false,
+        origen: 'programada',
+        taskId,
+        reviewStatus: 'pendiente',
       });
       expect(await filesOnDisk()).toBe(1);
 
       const task = await http().get(`/api/tasks/${taskId}`).set(bearer(T.diego));
       expect(task.body.status).toBe('entregado');
-      expect(task.body.latestSubmission.version).toBe(1);
+      expect(task.body.latestAdvance).toMatchObject({ version: 1, stage: 'perfil', late: false });
     });
 
-    it('acepta DOCX y ZIP, y conserva nombres con tildes y ñ', async () => {
+    it('un avance libre no necesita una entrega programada', async () => {
+      const res = await http()
+        .post(`/api/theses/${thesis.diego}/documents/perfil/advances`)
+        .set(bearer(T.diego))
+        .attach('file', pdf(), 'libre.pdf')
+        .expect(201);
+      expect(res.body).toMatchObject({ origen: 'libre', taskId: null });
+    });
+
+    it('acepta DOCX y conserva nombres con tildes y ñ', async () => {
       const a = await diegoTask();
       const docx = await submit(a.taskId, T.diego, zip(), 'Informe final ñandú.docx').expect(201);
       expect(docx.body.originalName).toBe('Informe final ñandú.docx');
       expect(docx.body.mimeType).toBe(DOCX);
-
-      const b = await diegoTask({ title: 'Código' });
-      await submit(b.taskId, T.diego, zip(), 'codigo.zip').expect(201);
     });
 
     it('rechaza tipos no permitidos y contenido que no coincide con la extensión', async () => {
@@ -277,7 +299,8 @@ describe('Entregas, tareas y archivos (e2e)', () => {
       await submit(taskId, T.diego, Buffer.from('MZ binario'), 'virus.exe').expect(400);
       await submit(taskId, T.diego, Buffer.from('esto no es un pdf'), 'falso.pdf').expect(400);
       await submit(taskId, T.diego, Buffer.alloc(0), 'vacio.pdf').expect(400);
-      await http().post(`/api/tasks/${taskId}/submissions`).set(bearer(T.diego)).expect(400);
+      await submit(taskId, T.diego, zip(), 'codigo.zip').expect(400);
+      await http().post(`/api/theses/${thesis.diego}/documents/perfil/advances`).set(bearer(T.diego)).expect(400);
       expect(await filesOnDisk()).toBe(0);
     });
 
@@ -287,38 +310,50 @@ describe('Entregas, tareas y archivos (e2e)', () => {
       expect(await filesOnDisk()).toBe(0);
     });
 
-    it('solo el estudiante dueño sube', async () => {
+    it('solo el estudiante dueño sube, y la entrega debe ser suya', async () => {
       const { taskId } = await diegoTask();
       await submit(taskId, T.mariana).expect(403);
       await submit(taskId, T.carla).expect(403);
       await submit(taskId, T.admin).expect(403);
-      await submit('0190a1b2-0000-7000-8000-000000000000').expect(404);
+      await submit('0190a1b2-0000-7000-8000-000000000000').expect(400);
+      expect(await filesOnDisk()).toBe(0);
     });
 
-    it('no admite una segunda subida mientras está en revisión', async () => {
+    it('no admite otro avance sobre la misma entrega mientras está en revisión', async () => {
       const { taskId } = await diegoTask();
       await submit(taskId).expect(201);
       await submit(taskId).expect(409);
       expect(await filesOnDisk()).toBe(1);
     });
 
-    it('permite corregir cuando la tarea queda observada (versión 2) y bloquea si se aprueba', async () => {
+    it('el tutor observa: se puede corregir (versión 2); al revisarlo queda aprobada y se bloquea', async () => {
       const { taskId } = await diegoTask();
-      await submit(taskId).expect(201);
+      const v1 = await submit(taskId).expect(201);
 
-      await db.query(`UPDATE tasks SET status = 'observado' WHERE id = $1`, [taskId]);
+      // Solo los tutores de la tesis revisan.
+      await review(v1.body.id, 'observado', 'Falta la metodología', T.hernan).expect(403);
+      await review(v1.body.id, 'observado').expect(400);
+      await review(v1.body.id, 'observado', 'Falta la metodología').expect(200);
+      expect((await http().get(`/api/tasks/${taskId}`).set(bearer(T.diego))).body.status).toBe('observado');
+
       const v2 = await submit(taskId, T.diego, pdf('corregido'), 'avance-v2.pdf').expect(201);
       expect(v2.body.version).toBe(2);
+      expect((await http().get(`/api/tasks/${taskId}`).set(bearer(T.diego))).body.status).toBe('entregado');
 
-      await db.query(`UPDATE tasks SET status = 'aprobado' WHERE id = $1`, [taskId]);
+      // La observación general de la v1 sigue abierta, pero la v2 está limpia: se da por revisada.
+      const revisado = await review(v2.body.id, 'revisado').expect(200);
+      expect(revisado.body).toMatchObject({ reviewStatus: 'revisado' });
+      expect((await http().get(`/api/tasks/${taskId}`).set(bearer(T.diego))).body.status).toBe('aprobado');
+
       await submit(taskId).expect(409);
       expect(await filesOnDisk()).toBe(2);
     });
 
-    it('marca como tardía la entrega posterior a la fecha límite', async () => {
+    it('marca como tardío el avance posterior a la fecha límite', async () => {
       const { taskId } = await diegoTask({ dueAt: days(-1) });
-      const res = await submit(taskId).expect(201);
-      expect(res.body.late).toBe(true);
+      await submit(taskId).expect(201);
+      const task = await http().get(`/api/tasks/${taskId}`).set(bearer(T.diego));
+      expect(task.body.latestAdvance.late).toBe(true);
     });
 
     it('dos subidas simultáneas: una entra y la otra recibe 409, sin archivos huérfanos', async () => {
@@ -326,23 +361,23 @@ describe('Entregas, tareas y archivos (e2e)', () => {
       const [a, b] = await Promise.all([submit(taskId), submit(taskId)]);
       expect([a.status, b.status].sort((x, y) => x - y)).toEqual([201, 409]);
       expect(await filesOnDisk()).toBe(1);
-      expect(await db.query('SELECT count(*)::int AS n FROM "submissions"')).toEqual([{ n: 1 }]);
+      expect(await db.query('SELECT count(*)::int AS n FROM "document_advances"')).toEqual([{ n: 1 }]);
     });
   });
 
   describe('descargar archivos', () => {
     let taskId: string;
-    let submissionId: string;
+    let advanceId: string;
 
     beforeEach(async () => {
       ({ taskId } = await diegoTask());
-      submissionId = (await submit(taskId, T.diego, pdf('mi contenido'), 'Informe ñ.pdf').expect(201)).body.id;
+      advanceId = (await submit(taskId, T.diego, pdf('mi contenido'), 'Informe ñ.pdf').expect(201)).body.id;
     });
 
-    const download = (who: string, task = taskId, sub = submissionId) =>
-      http().get(`/api/tasks/${task}/submissions/${sub}/file`).set(bearer(who)).buffer(true);
+    const download = (who: string, advance = advanceId) =>
+      http().get(`/api/theses/advances/${advance}/file`).set(bearer(who)).buffer(true);
 
-    it('el estudiante y su tutor descargan el contenido exacto', async () => {
+    it('el estudiante, su tutor y coordinación descargan el contenido exacto', async () => {
       for (const who of [T.diego, T.carla, T.admin]) {
         const res = await download(who).expect(200);
         expect(res.headers['content-type']).toContain('application/pdf');
@@ -359,15 +394,10 @@ describe('Entregas, tareas y archivos (e2e)', () => {
     });
 
     it('404 si el archivo no existe o ya no está en disco', async () => {
-      await download(T.diego, taskId, '0190a1b2-0000-7000-8000-000000000000').expect(404);
-      const [{ storage_key }] = await db.query<{ storage_key: string }[]>(`SELECT storage_key FROM submissions`);
+      await download(T.diego, '0190a1b2-0000-7000-8000-000000000000').expect(404);
+      const [{ storage_key }] = await db.query<{ storage_key: string }[]>(`SELECT storage_key FROM document_advances`);
       await rm(join(process.env.UPLOADS_DIR!, storage_key));
       await download(T.diego).expect(404);
-    });
-
-    it('no se puede pedir el archivo de una versión por la tarea equivocada', async () => {
-      const other = await diegoTask({ title: 'Otra' });
-      await download(T.diego, other.taskId, submissionId).expect(404);
     });
   });
 

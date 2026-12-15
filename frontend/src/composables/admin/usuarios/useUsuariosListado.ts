@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { useListado } from '@/composables/useListado'
 import { listarTesis } from '@/services/tesis.service'
-import { listarUsuarios } from '@/services/usuarios.service'
+import { listarCargaDocente, listarUsuarios } from '@/services/usuarios.service'
 import type { SelectOption, TabItem, IconName } from '@/ui'
 import type { UserRole } from '@/models/usuario.model'
 import type { TesisApiCompleta } from '@/models/tesis.model'
@@ -31,9 +31,14 @@ export function useUsuariosListado() {
 
   const listado = useListado<UserRow>({
     cargar: async () => {
-      const [users, theses] = await Promise.all([listarUsuarios(), listarTesis()])
+      const [users, theses, carga] = await Promise.all([
+        listarUsuarios(),
+        listarTesis(),
+        // La capacidad es configuración del servidor; si falla, se usa el valor por defecto.
+        listarCargaDocente().catch(() => null),
+      ])
       thesesCache.value = theses
-      return users.map((u) => toRow(u, theses))
+      return users.map((u) => toRow(u, theses, carga?.capacidad))
     },
     coincide: (row, termino) =>
       [row.name, row.email, row.code].some((field) => field && field.toLowerCase().includes(termino)),
@@ -113,6 +118,7 @@ export function useUsuariosListado() {
     const pending = rows.value.filter((row) => row.status === 'pendiente').length
     const staff = rows.value.filter((row) => row.role !== 'universitario')
     const withoutQuota = staff.filter((row) => row.capacity !== null && row.load >= row.capacity).length
+    const tope = staff.find((row) => row.capacity !== null)?.capacity ?? null
 
     return [
       { label: 'Usuarios registrados', value: total, icon: 'users' as IconName, tone: 'primary' as const },
@@ -129,7 +135,7 @@ export function useUsuariosListado() {
         value: withoutQuota,
         icon: 'user-check' as IconName,
         tone: withoutQuota ? 'danger' as const : 'neutral' as const,
-        hint: 'Tope de 8 tesis por docente',
+        hint: tope ? `Tope de ${tope} tesis por docente` : undefined,
       },
     ]
   })

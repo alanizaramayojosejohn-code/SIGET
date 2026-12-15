@@ -17,7 +17,7 @@ export function statusOf(u: Pick<UserApi, 'active' | 'firebaseUid'>): AccountSta
   return u.firebaseUid === null ? 'pendiente' : 'activo'
 }
 
-export function toRow(u: UserApi, theses: TesisApiCompleta[]): UserRow {
+export function toRow(u: UserApi, theses: TesisApiCompleta[], capacidad: number = TUTOR_CAPACITY): UserRow {
   const advising = theses.filter((t) => t.tutores.some((tutor) => tutor.id === u.id)).length
   const ownThesis = theses.filter((t) => t.estudiante.id === u.id).length
   const isTutor = u.role === 'docente'
@@ -27,12 +27,14 @@ export function toRow(u: UserApi, theses: TesisApiCompleta[]): UserRow {
     name: u.name,
     email: u.email,
     role: u.role,
-    secondaryRoles: [],
+    secondaryRoles: u.extraRoles ?? [],
     code: u.studentCode,
     area: u.area ?? '—',
+    career: u.career ?? null,
+    mention: u.mention ?? null,
     status: statusOf(u),
     load: isTutor ? advising : ownThesis,
-    capacity: isTutor ? TUTOR_CAPACITY : null,
+    capacity: isTutor ? capacidad : null,
     lastAccess: u.lastAccessAt,
     createdAt: u.createdAt ?? null,
   }
@@ -45,7 +47,7 @@ export const columns: TableColumn[] = [
   { key: 'status', label: 'Estado', width: '7.5rem' },
   { key: 'load', label: 'Carga', width: '8rem', hideOnMobile: true },
   { key: 'lastAccess', label: 'Último acceso', width: '8rem', align: 'right' },
-  { key: 'actions', label: '', width: '3.5rem', align: 'right' },
+  { key: 'actions', label: '', width: '6.5rem', align: 'right' },
 ]
 
 export const statusMeta: Record<AccountStatus, { label: string; tone: BadgeTone; icon: IconName }> = {

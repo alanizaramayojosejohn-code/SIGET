@@ -74,18 +74,15 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
     switch (table) {
       case 'tasks':
         return this.onTask(m, row);
-      case 'submissions':
-        return this.onSubmission(m, row);
-      case 'reviews':
-        return this.onReview(m, row);
       case 'thesis_tutors':
         return this.onTutor(m, row);
       case 'jury_members':
         return this.onJuror(m, row);
-      case 'thesis_reports':
-        return this.onReport(m, row);
       case 'document_advances':
         return this.onAdvance(m, row);
+      case 'formal_submissions':
+        // Un envío nuevo avisa a coordinación (falta designar) o a los tribunales (ya están designados).
+        return this.onDocumentStatus(m, { id: row.documentId, estado: row.estado });
       case 'advance_observations':
         return this.onAdvanceObservation(m, row);
       case 'defenses':
@@ -111,11 +108,16 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
           return this.onDefense(m, row, 'Defensa reprogramada');
         }
         return;
-      case 'evaluations':
-        if (changed(before, after, 'verdict') && row.verdict) return this.onVerdict(m, row);
+      case 'document_advances':
+        if (changed(before, after, 'reviewStatus') && row.reviewStatus !== 'pendiente') {
+          return this.onAdvanceReviewed(m, row);
+        }
         return;
-      case 'thesis_documents':
-        if (changed(before, after, 'estado')) return this.onDocumentStatus(m, row);
+      case 'formal_submissions':
+        if (changed(before, after, 'estado')) {
+          const estado = row.estado === 'aprobado' ? 'aprobado_jurado' : row.estado === 'observado' ? 'observado_jurado' : row.estado;
+          return this.onDocumentStatus(m, { id: row.documentId, estado });
+        }
         return;
     }
   }
@@ -143,6 +145,11 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
       role ? [thesisId, role] : [thesisId],
     );
     return rows.map((r) => r.tutor_id);
+  }
+
+  private async admins(m: EntityManager): Promise<string[]> {
+    const rows = await m.query<{ id: string }[]>(`SELECT id FROM users WHERE (role = 'administrador' OR 'administrador' = ANY(extra_roles)) AND active`);
+    return rows.map((r) => r.id);
   }
 
   private async jurors(m: EntityManager, thesisId: string): Promise<{ id: string; role: string }[]> {
@@ -189,37 +196,18 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
     });
   }
 
-  private async onSubmission(m: EntityManager, row: Row) {
-    const [r] = await m.query<{ created_by: string; title: string; student: string }[]>(
-      `SELECT a.created_by, a.title, u.name AS student
-         FROM tasks k JOIN assignments a ON a.id = k.assignment_id
-         JOIN theses t ON t.id = k.thesis_id JOIN users u ON u.id = t.student_id
-        WHERE k.id = $1`,
-      [row.taskId],
-    );
-    if (!r) return;
-    await this.send(m, [r.created_by], {
-      kind: 'entrega',
-      title: 'Nueva entrega por revisar',
-      detail: `${r.student} · ${r.title} (v${String(row.version ?? 1)})`,
-      link: '/revision',
-    });
-  }
-
-  private async onReview(m: EntityManager, row: Row) {
-    const [r] = await m.query<{ student_id: string; title: string }[]>(
-      `SELECT t.student_id, a.title
-         FROM tasks k JOIN assignments a ON a.id = k.assignment_id JOIN theses t ON t.id = k.thesis_id
-        WHERE k.id = $1`,
-      [row.taskId],
-    );
-    if (!r) return;
-    const aprobado = row.decision === 'aprobado';
-    await this.send(m, [r.student_id], {
+  /** El tutor cerró su revisión de un avance: se avisa al estudiante una sola vez. */
+  private async onAdvanceReviewed(m: EntityManager, row: Row) {
+    const d = await this.document(m, row.documentId);
+    if (!d) return;
+    const t = await this.thesis(m, d.thesis_id);
+    if (!t) return;
+    const aprobado = row.reviewStatus === 'revisado';
+    await this.send(m, [t.student_id], {
       kind: 'revision',
-      title: aprobado ? 'Entrega aprobada' : 'Entrega con observaciones',
-      detail: r.title,
-      link: `/tareas/${row.taskId as string}`,
+      title: aprobado ? `Tu avance del ${d.type} fue revisado` : `Tu avance del ${d.type} tiene observaciones`,
+      detail: `${t.code} · v${String(row.version as number)}`,
+      link: '/mi-proyecto',
     });
   }
 
@@ -241,19 +229,8 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
       kind: 'jurado',
       title: 'Te designaron miembro del jurado',
       detail: `${t.code} · ${t.title}`,
-      link: '/designaciones',
+      link: '/tesis-asignadas',
     });
-  }
-
-  private async onReport(m: EntityManager, row: Row) {
-    const t = await this.thesis(m, row.thesisId);
-    if (!t) return;
-    const aviso = { kind: 'informe', title: `Nuevo informe final (v${String(row.version)})`, detail: `${t.code} · ${t.student}` };
-    await this.send(m, await this.tutors(m, t.id, 'asesor'), { ...aviso, link: `/tesis/${t.id}` });
-    const jurors = await this.jurors(m, t.id);
-    for (const j of jurors) {
-      await this.send(m, [j.id], { ...aviso, link: j.role === 'jurado' ? `/evaluaciones/${t.id}` : `/tesis/${t.id}` });
-    }
   }
 
   /** Documento de etapa al que pertenece un avance u observación. */
@@ -274,7 +251,7 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
       kind: 'entrega',
       title: `Nuevo avance del ${d.type}`,
       detail: `${t.student} · v${String(row.version as number)}`,
-      link: `/tesis/${t.id}/documentos`,
+      link: `/mis-estudiantes/${t.id}`,
     });
   }
 
@@ -287,7 +264,7 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
       kind: 'revision',
       title: `Nueva observación en tu ${d.type}`,
       detail: String(row.detail as string),
-      link: `/tesis/${t.id}/documentos`,
+      link: '/mi-proyecto',
     });
   }
 
@@ -296,51 +273,35 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
     if (!d) return;
     const t = await this.thesis(m, d.thesis_id);
     if (!t) return;
-    const link = `/tesis/${t.id}/documentos`;
     const detalle = `${t.code} · ${t.student}`;
+    const alEstudiante = '/mi-proyecto';
+    const alTutor = `/mis-estudiantes/${t.id}`;
     switch (row.estado) {
-      case 'en_revision_tutor':
-        return this.send(m, await this.tutors(m, t.id), {
-          kind: 'entrega',
-          title: `El ${d.type} está listo para revisar`,
+      case 'en_designacion':
+        return this.send(m, await this.admins(m), {
+          kind: 'jurado',
+          title: `El ${d.type} espera la designación del tribunal`,
           detail: detalle,
-          link,
-        });
-      case 'observado_tutor':
-        return this.send(m, [t.student_id], {
-          kind: 'revision',
-          title: `El tutor observó tu ${d.type}`,
-          detail: t.code,
-          link,
-        });
-      case 'aprobado_tutor':
-        return this.send(m, [t.student_id], {
-          kind: 'revision',
-          title: `El tutor aprobó tu ${d.type}`,
-          detail: t.code,
-          link,
+          link: '/designaciones',
         });
       case 'en_revision_jurado':
         return this.send(m, (await this.jurors(m, t.id)).map((j) => j.id), {
           kind: 'jurado',
           title: `El ${d.type} está listo para dictaminar`,
           detail: detalle,
-          link,
+          link: '/tesis-asignadas',
         });
       case 'aprobado_jurado':
-        return this.send(m, [t.student_id, ...(await this.tutors(m, t.id))], {
+      case 'observado_jurado': {
+        const aprobado = row.estado === 'aprobado_jurado';
+        const aviso = {
           kind: 'dictamen',
-          title: `El jurado aprobó el ${d.type}`,
+          title: `El tribunal ${aprobado ? 'aprobó' : 'observó'} el ${d.type}`,
           detail: t.code,
-          link,
-        });
-      case 'rechazado_jurado':
-        return this.send(m, [t.student_id, ...(await this.tutors(m, t.id))], {
-          kind: 'dictamen',
-          title: `El jurado rechazó el ${d.type}`,
-          detail: t.code,
-          link,
-        });
+        };
+        await this.send(m, [t.student_id], { ...aviso, link: alEstudiante });
+        return this.send(m, await this.tutors(m, t.id), { ...aviso, link: alTutor });
+      }
     }
   }
 
@@ -388,16 +349,9 @@ export class NotificationsSubscriber implements EntitySubscriberInterface {
       kind: 'estado',
       title: `Tu tesis pasó a «${STATUS_LABEL[row.estado as string] ?? String(row.estado)}»`,
       detail: t.code,
-      link: '/informe-final',
+      link: '/mi-proyecto',
     });
   }
 
-  private async onVerdict(m: EntityManager, row: Row) {
-    const t = await this.thesis(m, row.thesisId);
-    if (!t) return;
-    const aviso = { kind: 'dictamen', title: `Dictamen del jurado: ${String(row.verdict)}`, detail: t.code };
-    await this.send(m, [t.student_id], { ...aviso, link: '/informe-final' });
-    await this.send(m, await this.tutors(m, t.id, 'asesor'), { ...aviso, link: `/tesis/${t.id}` });
-  }
 }
 

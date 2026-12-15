@@ -7,7 +7,7 @@
 ### 1. Crear sustentación
 - **Actor:** Coordinación, administrador
 - **Precondiciones:** Documento `proyecto` en `aprobado_jurado` (tesis en `sustentacion`), jurado
-  completo (presidente, secretario y vocal), fecha futura
+  completo (tres tribunales, sin cargos), fecha futura
 - **Flujo principal:**
   1. POST `/defenses` con `thesisId`, `date`, `time`, `room`, `juryMembers` (lista de IDs de jurados)
   2. Valida que el proyecto esté aprobado por el jurado y que la tesis esté en `sustentacion`
@@ -66,28 +66,27 @@
 - **Validaciones:** solo coordinación puede cancelar, no si ya hay acta cerrada associated
 - **Estado:** `COMPLETO` (DELETE `/defenses/:id` cancela y libera la tesis; POST `/defenses/:id/hold` da la defensa por realizada; ambos notifican)
 
-### 5. Dar nota a defensa
-- **Actor:** Jurado
-- **Precondiciones:** Jurado asignado a la defensa, defensa en estado `programada` o `sustentación en curso`
+### 5. Calificar la defensa (nota final del tribunal)
+- **Actor:** Cualquier miembro del tribunal o coordinación
+- **Precondiciones:** Defensa dada por realizada (la marca cualquier miembro del tribunal o coordinación, `POST /defenses/:id/hold`), acta abierta, tesis en `sustentacion`
 - **Flujo principal:**
-  1. PUT `/defense/:id/score` con `note` (0-100) y `observations` (texto opcional)
-  2. Guarda nota individual del jurado para esa defensa
-  3. Calcula nota preliminar (promedio de jurados participantes)
-  4. Si todas las notas fueron ingresadas, marca que "todas las notas completadas"
-  5. Retorna defensa con nota actualizada
+  1. PUT `/defenses/:id/score` con `score` (0–100, un decimal como máximo) y `observations` (texto opcional)
+  2. Guarda la calificación final única del tribunal y quién la registró
+  3. Con 51 o más el resultado es `aprobado` (tesis `aprobada`); con menos, `desaprobado` (tesis `desaprobada`)
+  4. Cierra el acta de inmediato y retorna la defensa con la nota final
 - **Flujos alternativos:**
   - Jurado no asignado a esta defensa → 403 `No tiene permiso para calificar esta defensa`
   - Nota fuera de rango (0-100) → 400 `Nota debe estar entre 0 y 100`
   - Defensa en estado `sustentada` o `cancelada` → 409 `No se pueden agregar notas a defensa finalizada`
 - **Validaciones:** nota numérica decimal o entero en rango 0-100, observaciones máximo 500 caracteres, cada jurado solo puede ingresar una nota por defensa
-- **Estado:** `COMPLETO` (PUT `/defenses/:id/score` con nota 0–20 —escala vigesimal del sistema— y observaciones; integrado en la vista de Actas del jurado)
+- **Estado:** `COMPLETO` (PUT `/defenses/:id/score` con nota final 0–100 y observaciones; integrado en la vista de Defensas del tribunal y en la gestión de coordinación)
 
 ### 6. Cerrar acta de sustentación
-- **Actor:** Coordinación
-- **Precondiciones:** Todas las notas del jurado fueron ingresadas, defensa en estado `sustentación en curso`
+- **Actor:** (se hace sola al calificar; ya no hay un paso aparte de cierre)
+- **Precondiciones:** Calificación final registrada (ver punto 5)
 - **Flujo principal:**
-  1. PATCH `/defense/:id/close` → cierra la acta definitivamente
-  2. Fija nota final (promedio ponderado de todas las notas del jurado)
+  1. Al registrar la nota final el acta queda cerrada definitivamente
+  2. Fija la nota final (0–100) y el resultado
   3. Genera y asocia acta PDF a la defensa
   4. Actualiza estado de tesis a `sustentada` o `archivada` según resultado
   5. Dispara notificaciones automáticas a estudiante y asesor con enlace a acta
@@ -97,6 +96,6 @@
   - Defensa ya cerrada → 409 `La acta ya fue cerrada previamente`
   - Tesis ya en estado `sustentada` → 409 `Tesis ya tiene acta de sustentación registrada`
 - **Validaciones:** todas las notas del jurado deben estar en el sistema (count = total jurados), coordinación autorizada, tesis en estado `sustentacion` (proyecto previamente aprobado por el jurado) para poder cerrar
-- **Estado:** `COMPLETO` (POST `/defenses/:id/close`: promedio, resultado de la tesis, acta imprimible/PDF desde el navegador y notificaciones)
+- **Estado:** `COMPLETO` (PUT `/defenses/:id/score` cierra el acta: resultado de la tesis, acta imprimible/PDF desde el navegador y notificaciones)
 
 ---

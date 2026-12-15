@@ -62,7 +62,7 @@ async function submit() {
   try {
     await auth.signInWithEmail(email.value.trim(), password.value)
     toast.success('Bienvenido de nuevo', { description: auth.user?.name, icon: 'check-circle' })
-    router.push(`/${auth.user!.role}`)
+    router.push(auth.homePath)
   } catch (error) {
     const message = failureMessage(error)
     if (message) passwordError.value = message
@@ -78,7 +78,7 @@ async function loginWithGoogle() {
   try {
     await auth.signInWithGoogle()
     toast.success('Sesión iniciada con Google', { description: auth.user?.name, icon: 'check-circle' })
-    router.push(`/${auth.user!.role}`)
+    router.push(auth.homePath)
   } catch (error) {
     const message = failureMessage(error)
     if (message) toast.error('No se pudo iniciar sesión', { description: message })
@@ -90,7 +90,7 @@ async function loginWithGoogle() {
 /** Contenido del panel de marca. */
 const features: { icon: IconName; text: string }[] = [
   { icon: 'clipboard-list', text: 'Tareas y entregas con revisión y observaciones' },
-  { icon: 'scale', text: 'Evaluación del jurado con rúbrica ponderada' },
+  { icon: 'scale', text: 'Perfil y proyecto aprobados por tribunales del área' },
   { icon: 'award', text: 'Defensas y actas con nota final' },
 ]
 const flow = ['Propuesta', 'Desarrollo', 'Jurado', 'Defensa']

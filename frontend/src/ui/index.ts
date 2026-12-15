@@ -53,12 +53,15 @@ export { default as UiDrawer } from './UiDrawer.vue'
 export { default as UiAlert } from './UiAlert.vue'
 export { default as UiTooltip } from './UiTooltip.vue'
 export { default as UiToaster } from './UiToaster.vue'
+export { default as UiConfirmDialog } from './UiConfirmDialog.vue'
 export { default as UiThemeToggle } from './UiThemeToggle.vue'
 
 // ── Composables y utilidades ───────────────────────────────
 export { useTheme } from './useTheme'
 export type { ThemeMode } from './useTheme'
 export { useToast } from './useToast'
+export { useConfirm, confirmar } from './useConfirm'
+export type { ConfirmOptions } from './useConfirm'
 export { useCountUp, useReveal, prefersReducedMotion } from './useChartMotion'
 export type { Toast, ToastOptions, ToastTone } from './useToast'
 export { cn, uid, formatDate, formatDateTime, formatRelative, initials, formatBytes } from './utils'
@@ -70,8 +73,6 @@ export {
   roleMeta,
   tareaEstadoMeta,
   eventoTipoMeta,
-  dictamenMeta,
-  evalEstadoMeta,
 } from './status'
 export type { EstadoTesis, MetaEstado, UserRole, RoleMeta } from './status'
 export type * from './types'

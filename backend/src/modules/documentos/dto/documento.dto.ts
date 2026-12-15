@@ -1,5 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -11,7 +13,9 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
+import { VALORES_CHECKLIST, type ValorChecklist } from '../checklist-perfil.js';
 import {
   ESTADOS_OBSERVACION,
   type DecisionDictamen,
@@ -94,19 +98,49 @@ export class ActualizarObservacionAvanceDto {
   comment?: string;
 }
 
-export class DictamenTutorDto {
+/** El estudiante envía formalmente uno de sus avances (perfil o proyecto) a los tribunales. */
+export class EnviarEtapaDto {
+  @IsUUID()
+  advanceId: string;
+}
+
+/** Valoración de un componente del perfil en el formulario de evaluación. */
+export class ItemChecklistDto {
+  @IsString()
+  @MaxLength(60)
+  item: string;
+
+  @IsIn(VALORES_CHECKLIST)
+  valor: ValorChecklist;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  sugerencia?: string;
+}
+
+export class DictamenJuradoDto {
   @IsIn(['aprobado', 'observado'] satisfies DecisionDictamen[])
-  decision: Extract<DecisionDictamen, 'aprobado' | 'observado'>;
+  decision: DecisionDictamen;
 
   @IsOptional()
   @IsString()
   @MaxLength(1000)
   comment?: string;
+
+  /** Formulario de evaluación; obligatorio al votar el perfil. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(60)
+  @ValidateNested({ each: true })
+  @Type(() => ItemChecklistDto)
+  checklist?: ItemChecklistDto[];
 }
 
-export class DictamenJuradoDto {
-  @IsIn(['aprobado', 'rechazado'] satisfies DecisionDictamen[])
-  decision: Extract<DecisionDictamen, 'aprobado' | 'rechazado'>;
+/** Cierre de la revisión del tutor sobre un avance. */
+export class RevisarAvanceDto {
+  @IsIn(['revisado', 'observado'])
+  decision: 'revisado' | 'observado';
 
   @IsOptional()
   @IsString()

@@ -1,15 +1,18 @@
 import type { Entrega, Material, Observacion, Tarea } from '@/models/estudiante.model'
-import type { ObservacionApi, TareaApi } from '@/models/tarea.model'
+import type { ObservacionDeTareaApi, TareaApi } from '@/models/tarea.model'
 
-export function aObservacion(o: ObservacionApi): Observacion {
+export function aObservacion(o: ObservacionDeTareaApi, tareaId: string): Observacion {
   return {
     id: o.id,
-    tareaId: o.task.id,
+    tareaId,
     tutorId: o.author.id,
     autorNombre: o.author.name,
     detalle: o.detail,
     at: o.createdAt,
-    resuelta: o.resolved,
+    resuelta: o.status !== 'abierta',
+    estado: o.status,
+    avanceId: o.advanceId,
+    pagina: o.page,
   }
 }
 
@@ -29,23 +32,18 @@ export function aTarea(t: TareaApi): Tarea {
       tipo: m.kind,
       tamano: m.sizeBytes,
     })),
-    entregas: t.submissions.map<Entrega>((s) => ({
-      id: s.id,
-      archivo: s.originalName,
-      comentario: s.comment,
-      at: s.submittedAt,
+    entregas: t.advances.map<Entrega>((a) => ({
+      id: a.id,
+      archivo: a.originalName,
+      comentario: a.comment,
+      at: a.submittedAt,
+      version: a.version,
+      tardia: a.late,
+      revision: a.reviewStatus,
     })),
   }
 }
 
 export function aObservaciones(t: TareaApi): Observacion[] {
-  return (t.observations ?? []).map((o) => ({
-    id: o.id,
-    tareaId: t.id,
-    tutorId: o.author.id,
-    autorNombre: o.author.name,
-    detalle: o.detail,
-    at: o.createdAt,
-    resuelta: o.resolved,
-  }))
+  return (t.observations ?? []).map((o) => aObservacion(o, t.id))
 }

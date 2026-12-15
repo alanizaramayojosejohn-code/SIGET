@@ -1,7 +1,8 @@
 import { DataSource, EntityManager, In } from 'typeorm';
+import { PeriodoAcademico } from '../catalogos/periodo-academico.entity.js';
 import { User } from '../usuarios/usuario.entity.js';
 import { StudentAdvisor } from '../usuarios/asesoria-estudiante.entity.js';
-import type { RolJurado, RolTutor } from './constantes.js';
+import type { RolTutor } from './constantes.js';
 import type { ConsultaTesis } from './dto/tesis.dto.js';
 import { MiembroJurado } from './miembro-jurado.entity.js';
 import { TesisTutor } from './tesis-tutor.entity.js';
@@ -12,11 +13,13 @@ const RELACIONES = {
   estudiante: true,
   tutores: { tutor: true },
   jurado: { jurado: true },
-  informes: true,
+  documentos: true,
 } as const;
 
 export interface DatosNuevaTesis {
   titulo: string;
+  descripcion?: string;
+  estado?: Tesis['estado'];
   linea: string;
   modalidad: Tesis['modalidad'];
   periodo: string;
@@ -58,7 +61,7 @@ export class TesisRepository {
       .leftJoinAndSelect('tt.tutor', 'tu')
       .leftJoinAndSelect('t.jurado', 'jm')
       .leftJoinAndSelect('jm.jurado', 'ju')
-      .leftJoinAndSelect('t.informes', 'rp');
+      .leftJoinAndSelect('t.documentos', 'td');
 
     // Un docente ve las tesis que asesora y también aquellas donde fue designado jurado.
     const comoJurado = 't.id IN (SELECT thesis_id FROM jury_members WHERE juror_id = :uid)';
@@ -110,6 +113,42 @@ export class TesisRepository {
     return this.manager.countBy(Tesis, { id: In(ids) });
   }
 
+  /** Membresías de jurado del usuario, con la tesis y su estudiante. */
+  membresiasDe(juradoId: string): Promise<MiembroJurado[]> {
+    return this.manager.find(MiembroJurado, { where: { juradoId }, relations: { tesis: { estudiante: true } } });
+  }
+
+  /** Cuántas tesis usan una línea de investigación (la tesis guarda el nombre, no el id). */
+  contarPorLinea(nombre: string): Promise<number> {
+    return this.manager
+      .getRepository(Tesis)
+      .createQueryBuilder('t')
+      .where('lower(btrim(t.linea)) = lower(btrim(:nombre))', { nombre })
+      .getCount();
+  }
+
+  /** Cantidad de tesis por línea, indexada por el nombre en minúsculas. */
+  async contarPorLineaAgrupado(): Promise<Map<string, number>> {
+    const conteos: { line: string; n: number }[] = await this.manager
+      .getRepository(Tesis)
+      .createQueryBuilder('t')
+      .select('lower(btrim(t.linea))', 'line')
+      .addSelect('count(*)::int', 'n')
+      .groupBy('lower(btrim(t.linea))')
+      .getRawMany();
+    return new Map(conteos.map((conteo) => [conteo.line, conteo.n]));
+  }
+
+  /** Cambia el nombre de la línea en todas las tesis que la usan. */
+  async renombrarLinea(anterior: string, nuevo: string): Promise<void> {
+    await this.manager
+      .createQueryBuilder()
+      .update(Tesis)
+      .set({ linea: nuevo })
+      .where('lower(btrim(line)) = lower(btrim(:old))', { old: anterior })
+      .execute();
+  }
+
   existePorId(id: string): Promise<boolean> {
     return this.manager.existsBy(Tesis, { id });
   }
@@ -130,6 +169,12 @@ export class TesisRepository {
 
   guardar(tesis: Tesis): Promise<Tesis> {
     return this.manager.save(tesis);
+  }
+
+  /** Nombre del periodo académico vigente, o `null` si el catálogo no marca ninguno. */
+  async periodoVigente(): Promise<string | null> {
+    const periodo = await this.manager.findOne(PeriodoAcademico, { where: { vigente: true } });
+    return periodo?.codigo ?? null;
   }
 
   /** Toma la tesis con candado de escritura (dos designaciones simultáneas no se mezclan). */
@@ -248,6 +293,19 @@ export class TesisRepository {
     return filas[0]?.n ?? 0;
   }
 
+  /** Cuántas tesis asesora cada docente como asesor principal, indexado por id del docente. */
+  async cargaPorAsesor(): Promise<Map<string, number>> {
+    const cargas = await this.manager
+      .getRepository(TesisTutor)
+      .createQueryBuilder('tt')
+      .select('tt.tutorId', 'tutorId')
+      .addSelect('count(*)::int', 'n')
+      .where(`tt.rol = 'asesor'`)
+      .groupBy('tt.tutorId')
+      .getRawMany<{ tutorId: string; n: number }>();
+    return new Map(cargas.map((c) => [c.tutorId, c.n]));
+  }
+
   /** Carga (tesis y reservas) de cada docente activo como asesor. */
   cargaDeAsesores(): Promise<FilaCargaAsesor[]> {
     return this.manager
@@ -262,7 +320,7 @@ export class TesisRepository {
         `(SELECT count(*)::int FROM student_advisors sa WHERE sa.tutor_id = u.id AND sa.role = 'asesor')`,
         'reserved',
       )
-      .where(`u.role = 'docente' AND u.active = true`)
+      .where(`(u.role = 'docente' OR 'docente' = ANY(u.extraRoles)) AND u.active = true`)
       .groupBy('u.id')
       .orderBy('count(tt.id)', 'DESC')
       .addOrderBy('u.name', 'ASC')
@@ -290,10 +348,10 @@ export class TesisRepository {
   }
 
   /** Reemplaza el jurado completo de la tesis. */
-  async reemplazarJurado(tesisId: string, miembros: [RolJurado, string][]): Promise<void> {
+  async reemplazarJurado(tesisId: string, juradoIds: string[]): Promise<void> {
     await this.quitarJurado(tesisId);
-    for (const [rol, juradoId] of miembros) {
-      await this.manager.save(this.manager.create(MiembroJurado, { tesisId, juradoId, rol }));
+    for (const juradoId of juradoIds) {
+      await this.manager.save(this.manager.create(MiembroJurado, { tesisId, juradoId }));
     }
   }
 }

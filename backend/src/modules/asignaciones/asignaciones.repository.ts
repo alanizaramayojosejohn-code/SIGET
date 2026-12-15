@@ -2,7 +2,6 @@ import { DataSource, EntityManager } from 'typeorm';
 import type { User } from '../usuarios/usuario.entity.js';
 import { Assignment } from './asignacion.entity.js';
 import type { ConsultaTareas } from './dto/asignacion.dto.js';
-import { Submission } from './entrega.entity.js';
 import { AssignmentMaterial } from './material-asignacion.entity.js';
 import { Task } from './tarea.entity.js';
 
@@ -10,9 +9,7 @@ import { Task } from './tarea.entity.js';
 const RELACIONES_TAREA = {
   assignment: { creator: true, materials: true },
   thesis: { estudiante: true },
-  submissions: true,
-  reviews: { reviewer: true, submission: true },
-  observations: { review: { reviewer: true, submission: true } },
+  avances: { document: true, observations: { author: true } },
 } as const;
 
 /**
@@ -47,7 +44,7 @@ export class AsignacionesRepository {
   buscarAsignacion(id: string): Promise<Assignment | null> {
     return this.manager.findOne(Assignment, {
       where: { id },
-      relations: { creator: true, materials: true, tasks: { thesis: { estudiante: true }, submissions: true } },
+      relations: { creator: true, materials: true, tasks: { thesis: { estudiante: true }, avances: true } },
     });
   }
 
@@ -83,18 +80,9 @@ export class AsignacionesRepository {
     await this.manager.remove(tareas);
   }
 
-  /** Tarea con entrega, materiales, estudiante, envíos, revisiones y observaciones, o `null`. */
+  /** Tarea con entrega, materiales, estudiante y avances con sus observaciones, o `null`. */
   buscarTarea(id: string): Promise<Task | null> {
     return this.manager.findOne(Task, { where: { id }, relations: RELACIONES_TAREA });
-  }
-
-  /** Toma la tarea con candado de escritura (dos subidas no toman la misma versión). */
-  bloquearTarea(id: string): Promise<Task | null> {
-    return this.manager.findOne(Task, { where: { id }, lock: { mode: 'pessimistic_write' } });
-  }
-
-  guardarTarea(tarea: Task): Promise<Task> {
-    return this.manager.save(tarea);
   }
 
   /** Página de tareas visibles según el rol del usuario, con los filtros de la consulta. */
@@ -108,7 +96,10 @@ export class AsignacionesRepository {
       .leftJoinAndSelect('a.materials', 'mat')
       .innerJoinAndSelect('k.thesis', 't')
       .innerJoinAndSelect('t.estudiante', 's')
-      .leftJoinAndSelect('k.submissions', 'sub');
+      .leftJoinAndSelect('k.avances', 'av')
+      .leftJoinAndSelect('av.document', 'avd')
+      .leftJoinAndSelect('av.observations', 'avo')
+      .leftJoinAndSelect('avo.author', 'avoa');
 
     if (usuario.role === 'universitario') qb.andWhere('t.estudianteId = :uid', { uid: usuario.id });
     else if (usuario.role === 'docente') {
@@ -127,24 +118,41 @@ export class AsignacionesRepository {
       .getManyAndCount();
   }
 
-  /** Observaciones sin resolver de cada tarea (tabla de revisiones), en una sola consulta. */
-  async contarObservacionesAbiertas(tareaIds: string[]): Promise<Map<string, number>> {
-    if (!tareaIds.length) return new Map();
-    const filas = await this.manager.query<{ task_id: string; n: number }[]>(
-      `SELECT task_id, count(*)::int AS n FROM observations
-       WHERE resolved = false AND task_id = ANY($1) GROUP BY task_id`,
-      [tareaIds],
-    );
-    return new Map(filas.map((fila) => [fila.task_id, fila.n]));
+  // ── Para el cronograma ───────────────────────────────────────
+
+  /** Tareas del estudiante aún abiertas cuya fecha límite cae en el rango. */
+  tareasAbiertasDeEstudiante(estudianteId: string, estados: string[], desde: Date, hasta: Date): Promise<Task[]> {
+    return this.manager
+      .getRepository(Task)
+      .createQueryBuilder('k')
+      .innerJoinAndSelect('k.assignment', 'a')
+      .innerJoinAndSelect('k.thesis', 't')
+      .innerJoinAndSelect('t.estudiante', 's')
+      .innerJoinAndSelect('a.creator', 'c')
+      .where('t.estudianteId = :uid', { uid: estudianteId })
+      .andWhere('k.status IN (:...open)', { open: estados })
+      .andWhere('a.dueAt BETWEEN :from AND :to', { from: desde, to: hasta })
+      .getMany();
   }
 
-  // ── Envíos ───────────────────────────────────────────────────
-
-  async ultimaVersionEnvio(tareaId: string): Promise<number> {
-    return (await this.manager.maximum(Submission, 'version', { taskId: tareaId })) ?? 0;
-  }
-
-  crearEnvio(datos: Partial<Submission>): Promise<Submission> {
-    return this.manager.save(this.manager.create(Submission, datos));
+  /** Entregas del docente con fecha límite en el rango, con cuántas tareas siguen abiertas. */
+  entregasConPendientes(
+    creadorId: string,
+    estados: string[],
+    desde: Date,
+    hasta: Date,
+  ): Promise<{ id: string; title: string; dueAt: Date; pending: number }[]> {
+    return this.manager
+      .getRepository(Assignment)
+      .createQueryBuilder('a')
+      .innerJoin('a.tasks', 'k', 'k.status IN (:...open)', { open: estados })
+      .select('a.id', 'id')
+      .addSelect('a.title', 'title')
+      .addSelect('a.dueAt', 'dueAt')
+      .addSelect('count(k.id)::int', 'pending')
+      .where('a.createdBy = :uid', { uid: creadorId })
+      .andWhere('a.dueAt BETWEEN :from AND :to', { from: desde, to: hasta })
+      .groupBy('a.id')
+      .getRawMany<{ id: string; title: string; dueAt: Date; pending: number }>();
   }
 }

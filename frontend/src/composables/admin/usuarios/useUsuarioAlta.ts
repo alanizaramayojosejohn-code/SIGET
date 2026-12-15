@@ -1,8 +1,9 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { apiErrorMessage } from '@/lib/apiErrorMessage'
 import { crearUsuario } from '@/services/usuarios.service'
 import { roleMeta, useToast, type SelectOption } from '@/ui'
 import type { UserRole } from '@/models/usuario.model'
+import { useCarreras } from './useCarreras'
 import { errorCodigo } from './usuarios.utils'
 
 interface Deps {
@@ -23,11 +24,33 @@ export function useUsuarioAlta({ loadUsers }: Deps) {
   const createRole = ref<string | number | null>('universitario')
   const createCode = ref('')
   const createArea = ref('')
+  const createCareer = ref<string | number | null>('')
+  const createMention = ref<string | number | null>('')
+  const createExtraRoles = ref<UserRole[]>([])
+
+  const { carreraOptions, mencionOptions } = useCarreras()
+  const createMentionOptions = mencionOptions(createCareer)
+
+  // La mención depende de la carrera: al cambiarla se descarta la anterior.
+  watch(createCareer, () => {
+    createMention.value = ''
+  })
+  // Un universitario no combina roles, y el rol principal no puede repetirse como adicional.
+  watch(createRole, (rol) => {
+    createExtraRoles.value = rol === 'universitario' ? [] : createExtraRoles.value.filter((r) => r !== rol)
+  })
 
   const roleOptions: SelectOption[] = (Object.keys(roleMeta) as UserRole[]).map((role) => ({
     value: role,
     label: roleMeta[role].label,
   }))
+
+  /** Roles que se pueden sumar al principal (el estudiante no combina roles). */
+  const createExtraRoleOptions = computed(() =>
+    (Object.keys(roleMeta) as UserRole[])
+      .filter((role) => role !== 'universitario' && role !== createRole.value)
+      .map((role) => ({ value: role, label: roleMeta[role].label })),
+  )
 
   const createEmailError = computed(() => {
     const email = createEmail.value.trim()
@@ -50,6 +73,9 @@ export function useUsuarioAlta({ loadUsers }: Deps) {
     createRole.value = 'universitario'
     createCode.value = ''
     createArea.value = ''
+    createCareer.value = ''
+    createMention.value = ''
+    createExtraRoles.value = []
     createOpen.value = true
   }
 
@@ -60,6 +86,8 @@ export function useUsuarioAlta({ loadUsers }: Deps) {
     const email = createEmail.value.trim().toLowerCase()
     const code = createCode.value.trim()
     const area = createArea.value.trim()
+    const career = String(createCareer.value ?? '')
+    const mention = String(createMention.value ?? '')
 
     createSaving.value = true
     try {
@@ -69,6 +97,9 @@ export function useUsuarioAlta({ loadUsers }: Deps) {
         role,
         ...(code && role === 'universitario' ? { studentCode: code } : {}),
         ...(area ? { area } : {}),
+        ...(role === 'universitario' && career ? { career } : {}),
+        ...(role === 'universitario' && career && mention ? { mention } : {}),
+        ...(role !== 'universitario' && createExtraRoles.value.length ? { extraRoles: createExtraRoles.value } : {}),
       })
     } catch (error) {
       toast.error('No se pudo crear el usuario', { description: apiErrorMessage(error), icon: 'x-circle' })
@@ -94,6 +125,12 @@ export function useUsuarioAlta({ loadUsers }: Deps) {
     createRole,
     createCode,
     createArea,
+    createCareer,
+    createMention,
+    createExtraRoles,
+    carreraOptions,
+    createMentionOptions,
+    createExtraRoleOptions,
     roleOptions,
     createEmailError,
     createCodeError,

@@ -45,8 +45,10 @@ function toRow(t: TesisApiCompleta): TesisRow {
     studentCode: t.estudiante.codigoEstudiante ?? '—',
     advisor: asesorDe(t)?.nombre ?? null,
     progress: avanceDe(t.estado),
-    // La API todavía no resume las observaciones abiertas por tesis.
-    openObservations: 0,
+    // La API no resume las observaciones por tesis: se infiere del estado del expediente
+    // (tema observado) y del de cada documento (observado por el tribunal).
+    openObservations:
+      (t.estado === 'observada' ? 1 : 0) + t.documentos.filter((d) => d.estado === 'observado_jurado').length,
     updatedAt: t.actualizadoEn,
   }
 }
@@ -62,8 +64,6 @@ export function useTesisListado() {
   const { xlsx, imprimir } = useExportar()
 
   // ── Registro de propuesta (solo coordinación) ──────────────
-  const proposalOpen = ref(false)
-  const canRegister = computed(() => auth.user?.role === 'administrador')
 
   // ── Filtros ────────────────────────────────────────────────
 
@@ -192,15 +192,20 @@ export function useTesisListado() {
     { key: 'student', label: 'Estudiante y asesor', width: '15rem', sortable: true, hideOnMobile: true },
     { key: 'progress', label: 'Avance', width: '7.5rem', sortable: true, hideOnMobile: true },
     { key: 'updatedAt', label: 'Movimiento', width: '8.5rem', align: 'right', sortable: true },
-    { key: 'actions', label: '', width: '5rem', align: 'right' },
+    { key: 'actions', label: '', width: '6.5rem', align: 'right' },
   ]
+
+  /** Fila a la que se le cambia el asesor (modal `CambiarAsesorModal`). */
+  const changeAdvisorRow = ref<TesisRow | null>(null)
+  const changeAdvisorOpen = ref(false)
 
   const rowMenu = computed<DropdownItem[]>(() => [
     { header: 'Expediente' },
     { label: 'Abrir expediente', icon: 'external-link', value: 'open' },
     ...(auth.user?.role === 'administrador'
       ? [
-          { label: 'Designar jurado', icon: 'scale' as const, value: 'jury' },
+          { label: 'Cambiar asesor', icon: 'repeat' as const, value: 'advisor' },
+          { label: 'Designar tribunal', icon: 'scale' as const, value: 'jury' },
           { label: 'Programar defensa', icon: 'calendar-check' as const, value: 'defense' },
         ]
       : []),
@@ -214,13 +219,16 @@ export function useTesisListado() {
 
   function onRowMenu(row: TesisRow, item: DropdownItem) {
     if (item.value === 'open') openThesis(row)
-    else if (item.value === 'jury') router.push('/designaciones')
-    else if (item.value === 'defense') router.push({ path: '/cronograma', query: { tesis: row.id } })
+    else if (item.value === 'advisor') {
+      changeAdvisorRow.value = row
+      changeAdvisorOpen.value = true
+    } else if (item.value === 'jury') router.push('/designaciones')
+    else if (item.value === 'defense') router.push({ path: '/gestion/sustentaciones', query: { tesis: row.id } })
   }
 
   const crumbs = computed<Crumb[]>(() => [
     { label: 'Panel', to: `/${auth.user?.role ?? 'administrador'}`, icon: 'layout-dashboard' },
-    { label: 'Tesis' },
+    { label: 'Proyectos de grado' },
   ])
 
   // ── Exportaciones ──────────────────────────────────────────
@@ -341,11 +349,12 @@ export function useTesisListado() {
   }
 
   return {
+    changeAdvisorRow,
+    changeAdvisorOpen,
+    loadTheses,
     rows,
     loading,
     loadError,
-    proposalOpen,
-    canRegister,
     scope,
     search,
     status,

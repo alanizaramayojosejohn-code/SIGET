@@ -17,14 +17,23 @@ export interface Observacion {
   autorNombre?: string
   detalle: string
   at: string
+  /** Ya no espera acción del estudiante: la atendió o el tutor la cerró. */
   resuelta: boolean
+  estado?: 'abierta' | 'atendida' | 'resuelta' | 'descartada'
+  /** Versión del avance sobre la que se hizo. */
+  avanceId?: string
+  pagina?: number | null
 }
 
+/** Un avance del estudiante que responde a una entrega programada. */
 export interface Entrega {
   id: string
   archivo: string
   comentario: string
   at: string
+  version?: number
+  tardia?: boolean
+  revision?: 'pendiente' | 'revisado' | 'observado'
 }
 
 /** Archivo de ayuda que el creador de la tarea adjunta (guía, plantilla, imagen de ejemplo). */

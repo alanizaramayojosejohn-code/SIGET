@@ -4,17 +4,16 @@ import type { User } from '../usuarios/usuario.entity.js';
 import { DURACION_DEFENSA_MINUTOS } from './constantes.js';
 import { Defense } from './defensa.entity.js';
 import type { ListarDefensasDto } from './dto/defensa.dto.js';
-import { DefenseScore } from './puntaje-defensa.entity.js';
 
 /** Relaciones que acompañan a una defensa en cualquier lectura de la API. */
 const RELACIONES = {
   scheduler: true,
-  scores: true,
+  grader: true,
   thesis: { estudiante: true, tutores: true, jurado: { jurado: true } },
 } as const;
 
 /**
- * Acceso a datos de defensas y de las notas de su acta. La tesis y su jurado se piden al
+ * Acceso a datos de defensas y de su acta. La tesis y su jurado se piden al
  * `TesisRepository`, que comparte la transacción cuando hace falta.
  */
 export class DefensasRepository {
@@ -40,7 +39,7 @@ export class DefensasRepository {
       .leftJoinAndSelect('t.tutores', 'tt')
       .leftJoinAndSelect('t.jurado', 'jm')
       .leftJoinAndSelect('jm.jurado', 'ju')
-      .leftJoinAndSelect('d.scores', 'ds')
+      .leftJoinAndSelect('d.grader', 'gr')
       .innerJoinAndSelect('d.scheduler', 'sc');
 
     const comoJurado = 't.id IN (SELECT thesis_id FROM jury_members WHERE juror_id = :uid)';
@@ -77,7 +76,29 @@ export class DefensasRepository {
       .getManyAndCount();
   }
 
-  /** Defensa con tesis, estudiante, tutores, jurado, notas y quien la programó, o `null`. */
+  /** Defensas programadas en el rango, de las tesis a las que el rol del usuario tiene acceso. */
+  programadasVisibles(usuario: User, desde: Date, hasta: Date, limite: number): Promise<Defense[]> {
+    const qb = this.manager
+      .getRepository(Defense)
+      .createQueryBuilder('d')
+      .innerJoinAndSelect('d.thesis', 't')
+      .innerJoinAndSelect('t.estudiante', 's')
+      .where(`d.status = 'programada'`)
+      .andWhere('d.startsAt BETWEEN :from AND :to', { from: desde, to: hasta });
+
+    const comoJurado = 't.id IN (SELECT thesis_id FROM jury_members WHERE juror_id = :uid)';
+    if (usuario.role === 'universitario') qb.andWhere('t.estudianteId = :uid', { uid: usuario.id });
+    else if (usuario.role === 'docente') {
+      qb.andWhere(`(t.id IN (SELECT thesis_id FROM thesis_tutors WHERE tutor_id = :uid) OR ${comoJurado})`, {
+        uid: usuario.id,
+      });
+    } else if (usuario.role === 'jurado') qb.andWhere(comoJurado, { uid: usuario.id });
+    else if (usuario.role !== 'administrador') return Promise.resolve([]);
+
+    return qb.orderBy('d.startsAt', 'ASC').take(limite).getMany();
+  }
+
+  /** Defensa con tesis, estudiante, tutores, jurado y quien la programó, o `null`. */
   buscarCompleta(id: string): Promise<Defense | null> {
     return this.manager.findOne(Defense, { where: { id }, relations: RELACIONES });
   }
@@ -130,30 +151,5 @@ export class DefensasRepository {
       [tesisId, inicio, exceptoId ?? null, DURACION_DEFENSA_MINUTOS],
     );
     return choque.length > 0;
-  }
-
-  // ── Notas del acta ───────────────────────────────────────────
-
-  listarNotas(defensaId: string): Promise<DefenseScore[]> {
-    return this.manager.findBy(DefenseScore, { defenseId: defensaId });
-  }
-
-  /** Registra la nota del miembro o, si ya la había puesto, la corrige. */
-  async fijarNota(defensaId: string, juradoId: string, score: number, observaciones?: string): Promise<void> {
-    const existente = await this.manager.findOneBy(DefenseScore, { defenseId: defensaId, jurorId: juradoId });
-    if (existente) {
-      existente.score = score;
-      if (observaciones !== undefined) existente.observations = observaciones;
-      await this.manager.save(existente);
-    } else {
-      await this.manager.save(
-        this.manager.create(DefenseScore, {
-          defenseId: defensaId,
-          jurorId: juradoId,
-          score,
-          observations: observaciones ?? '',
-        }),
-      );
-    }
   }
 }

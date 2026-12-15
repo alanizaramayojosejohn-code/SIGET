@@ -1,11 +1,42 @@
+import type { EstadoRevisionAvance } from './documento.model'
 import type { TareaEstado } from './estudiante.model'
+
+/** Avance del estudiante que responde a una entrega programada. */
+export interface AvanceDeTareaApi {
+  id: string
+  version: number
+  /** Etapa del documento al que pertenece el avance. */
+  stage: 'perfil' | 'proyecto' | null
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  comment: string
+  late: boolean
+  submittedAt: string
+  reviewStatus: EstadoRevisionAvance
+  openObservations: number
+}
+
+/** Observación hecha sobre un avance de la entrega. */
+export interface ObservacionDeTareaApi {
+  id: string
+  detail: string
+  status: 'abierta' | 'atendida' | 'resuelta' | 'descartada'
+  blocking: boolean
+  page: number | null
+  reply: string
+  createdAt: string
+  advanceId: string
+  advanceVersion: number
+  author: { id: string; name: string }
+}
 
 /** Forma de una tarea tal como la devuelve `GET /tasks` y `GET /tasks/:id`. */
 export interface TareaApi {
   id: string
   status: TareaEstado
   dueAt: string
-  openObservations: number
+  overdue: boolean
   assignment: {
     id: string
     title: string
@@ -16,24 +47,10 @@ export interface TareaApi {
   tutor: { id: string; name: string }
   thesis: { id: string; code: string }
   student: { id: string; name: string; studentCode: string | null }
-  submissions: { id: string; originalName: string; comment: string; submittedAt: string }[]
-  observations?: {
-    id: string
-    detail: string
-    resolved: boolean
-    createdAt: string
-    author: { id: string; name: string }
-  }[]
-}
-
-/** Observación tal como la devuelve `GET /observations`. */
-export interface ObservacionApi {
-  id: string
-  detail: string
-  resolved: boolean
-  createdAt: string
-  author: { id: string; name: string }
-  task: { id: string; title: string }
+  advances: AvanceDeTareaApi[]
+  latestAdvance: AvanceDeTareaApi | null
+  openObservations: number
+  observations: ObservacionDeTareaApi[]
 }
 
 /** Parámetros de listado de tareas (`GET /tasks`). */
@@ -43,14 +60,4 @@ export type ListarTareasParams = {
   estado?: TareaEstado
   tesisId?: string
   creadoPor?: string
-}
-
-/** Parámetros de listado de observaciones (`GET /observations`). */
-export type ListarObservacionesParams = {
-  page?: number
-  limit?: number
-  resolved?: boolean
-  thesisId?: string
-  taskId?: string
-  createdBy?: string
 }

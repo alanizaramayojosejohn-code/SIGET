@@ -1,8 +1,24 @@
 import type { RequestHandler } from 'express';
 import type { AppConfig } from '../../config/env.js';
+import { CABECERA_ROL_ACTIVO, rolesDe, type UserRole } from '../../modules/usuarios/rol-usuario.js';
+import type { User } from '../../modules/usuarios/usuario.entity.js';
 import { ForbiddenError, UnauthorizedError } from '../http/errors.js';
 import type { TokenVerifier } from './token-verifier.js';
 import type { DirectorioUsuarios } from './types.js';
+
+/**
+ * Con varios roles, el cliente indica con cuál actúa (`X-Active-Role`). Devuelve una copia del usuario
+ * cuyo `role` es el activo, de modo que el resto de la API siga trabajando con un único rol. Es una
+ * copia: la entidad cargada no se toca, así que el rol principal guardado nunca cambia.
+ */
+function conRolActivo(usuario: User, solicitado: string | string[] | undefined): User {
+  const activo = Array.isArray(solicitado) ? solicitado[0] : solicitado;
+  if (!activo || activo === usuario.role) return usuario;
+  if (!rolesDe(usuario).includes(activo as UserRole)) {
+    throw new ForbiddenError('No tienes el rol con el que intentas actuar');
+  }
+  return Object.assign(Object.create(Object.getPrototypeOf(usuario)) as User, usuario, { role: activo as UserRole });
+}
 
 export interface AuthenticateDeps {
   verifier: TokenVerifier;
@@ -45,7 +61,7 @@ export function authenticate(deps: AuthenticateDeps, options: AuthenticateOption
       }
 
       await deps.usuarios.registrarAcceso(usuario);
-      req.user = usuario;
+      req.user = conRolActivo(usuario, req.headers[CABECERA_ROL_ACTIVO]);
       next();
     } catch (error) {
       next(error);

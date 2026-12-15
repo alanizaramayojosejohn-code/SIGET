@@ -1,4 +1,4 @@
-import { aObservacion, aTarea } from '@/models/tarea.mapper'
+import { aObservaciones, aTarea } from '@/models/tarea.mapper'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { AppError } from '@/lib/apiErrorMessage'
@@ -10,20 +10,19 @@ import {
   subirMaterialAsignacion,
 } from '@/services/asignaciones.service'
 import { listarAgenda } from '@/services/agenda.service'
-import { listarObservaciones } from '@/services/observaciones.service'
-import {
-  descargarEntrega as descargarEntregaApi,
-  listarTareas,
-  revisarTarea,
-} from '@/services/tareas.service'
+import { descargarAvance as descargarAvanceApi, obtenerDocumentos } from '@/services/documentos.service'
+import { listarTareas } from '@/services/tareas.service'
 import { listarTesis } from '@/services/tesis.service'
 import type {
   Asignacion,
   DatosMaestra,
+  EstadoEntrega,
   Estudiante,
   EventoAsesor,
   Maestra,
+  PorRevisar,
 } from '@/models/asesor.model'
+import type { TesisDocumentosApi } from '@/models/documento.model'
 import type { Observacion, Tarea } from '@/models/estudiante.model'
 import type { EstadoTesis } from '@/models/tesis.model'
 
@@ -32,6 +31,9 @@ export const useAsesorStore = defineStore('asesor', () => {
   const maestras = ref<Maestra[]>([])
   const observacionesLocales = ref<Observacion[]>([])
   const eventosFijos = ref<EventoAsesor[]>([])
+
+  /** Documentos de etapa de cada estudiante (por id de tesis): perfil y proyecto con sus avances. */
+  const documentos = ref<Record<string, TesisDocumentosApi>>({})
 
   /** Con backend, las tareas de mis entregas (una por estudiante) llegan de la API. */
   const tareasApi = ref<Asignacion[]>([])
@@ -49,19 +51,60 @@ export const useAsesorStore = defineStore('asesor', () => {
 
   const ultimaEntrega = (t: Tarea) => t.entregas[t.entregas.length - 1]
 
-  /** Entregas esperando revisión, la más antigua primero. */
-  const porRevisar = computed(() =>
-    asignaciones.value
-      .filter((a) => a.tarea.estado === 'entregado' && ultimaEntrega(a.tarea))
-      .sort((a, b) => new Date(ultimaEntrega(a.tarea).at).getTime() - new Date(ultimaEntrega(b.tarea).at).getTime()),
-  )
+  /** Título de la entrega programada con esa tarea, si existe. */
+  const tareaPorId = (id: string | null | undefined) =>
+    id ? tareasApi.value.find((t) => t.tarea.id === id)?.tarea : undefined
+
+  const documentosDe = (estudianteId: string) => documentos.value[estudianteId]
+
+  /** Estudiantes con un tema propuesto que espera la decisión del asesor. */
+  const temasPorAprobar = computed(() => estudiantes.value.filter((e) => e.etapa === 'propuesta'))
+
+  /**
+   * Bandeja única, el más antiguo primero y un ítem por estudiante y documento: su avance pendiente más
+   * reciente (libre o programado), con cuántos anteriores siguen sin revisar, y los temas que esperan su
+   * decisión.
+   */
+  const porRevisar = computed<PorRevisar[]>(() => {
+    const lista: PorRevisar[] = temasPorAprobar.value.map((e) => ({
+      estudianteId: e.id,
+      estudiante: e.nombre,
+      tipo: 'tema',
+      anterioresPendientes: 0,
+      fecha: e.registrado,
+    }))
+    for (const e of estudiantes.value) {
+      const docs = documentos.value[e.id]
+      if (!docs) continue
+      for (const doc of [docs.perfil, docs.proyecto]) {
+        // Solo se revisa lo de una etapa que se sigue trabajando.
+        if (!doc || !['en_desarrollo', 'observado_jurado'].includes(doc.estado)) continue
+        const pendientes = doc.avances
+          .filter((a) => a.reviewStatus === 'pendiente')
+          .sort((x, y) => new Date(x.uploadedAt).getTime() - new Date(y.uploadedAt).getTime())
+        const ultimo = pendientes[pendientes.length - 1]
+        if (!ultimo) continue
+        lista.push({
+          estudianteId: e.id,
+          estudiante: e.nombre,
+          tipo: doc.tipo,
+          avance: ultimo,
+          estadoDocumento: doc.estado,
+          entrega: tareaPorId(ultimo.taskId)?.titulo,
+          anterioresPendientes: pendientes.length - 1,
+          fecha: ultimo.uploadedAt,
+        })
+      }
+    }
+    return lista.sort((x, y) => new Date(x.fecha).getTime() - new Date(y.fecha).getTime())
+  })
+
+  /** Una tarea sin entregar cuya fecha límite ya pasó. */
+  const estaVencida = (t: Tarea) =>
+    (t.estado === 'pendiente' || t.estado === 'observado') && new Date(t.limite).getTime() < Date.now()
 
   /** Tareas vencidas que el estudiante aún no entrega. */
-  const vencidas = computed(() =>
-    asignaciones.value.filter(
-      (a) => (a.tarea.estado === 'pendiente' || a.tarea.estado === 'observado') && new Date(a.tarea.limite).getTime() < Date.now(),
-    ),
-  )
+  const vencidas = computed(() => asignaciones.value.filter((a) => estaVencida(a.tarea)))
 
   const observacionesDe = (estudianteId: string): Observacion[] => {
     const ids = new Set(asignacionesDe(estudianteId).map((a) => a.tarea.id))
@@ -70,11 +113,7 @@ export const useAsesorStore = defineStore('asesor', () => {
       .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
   }
 
-  const avanceDe = (estudianteId: string) => {
-    const lista = asignacionesDe(estudianteId)
-    return lista.length ? Math.round((lista.filter((a) => a.tarea.estado === 'aprobado').length / lista.length) * 100) : 0
-  }
-
+  /** Cuántos ítems de la bandeja son de este estudiante. */
   const porRevisarDe = (estudianteId: string) => porRevisar.value.filter((a) => a.estudianteId === estudianteId).length
 
   const proximosEventos = computed(() =>
@@ -161,21 +200,25 @@ export const useAsesorStore = defineStore('asesor', () => {
     return asignaciones.value.filter((a) => a.tarea.maestraId === id && a.tarea.entregas.length > 0).length
   }
 
-  // ── Revisión de entregas ─────────────────────────────────────
-
-  async function aprobar(a: Asignacion) {
-    await revisarTarea(a.tarea.id, 'aprobado')
-    await cargar()
+  /** Quién entregó, quién falta y quién está atrasado en una entrega maestra. */
+  function estadoEntregaDe(id: string): EstadoEntrega {
+    const estado: EstadoEntrega = { entregaron: [], faltan: [], atrasados: [] }
+    for (const a of asignaciones.value) {
+      if (a.tarea.maestraId !== id) continue
+      const e = estudiantePorId(a.estudianteId)
+      if (!e) continue
+      if (a.tarea.entregas.length > 0) estado.entregaron.push(e)
+      else if (new Date(a.tarea.limite).getTime() < Date.now()) estado.atrasados.push(e)
+      else estado.faltan.push(e)
+    }
+    return estado
   }
 
-  async function observar(a: Asignacion, detalle: string) {
-    await revisarTarea(a.tarea.id, 'observado', [detalle])
-    await cargar()
-  }
+  // ── Archivos ─────────────────────────────────────────────────
 
-  /** Descarga (con el token) el archivo que subió el estudiante. */
-  async function descargarEntrega(tareaId: string, entregaId: string): Promise<Blob> {
-    return descargarEntregaApi(tareaId, entregaId)
+  /** Descarga (con el token) el archivo de un avance. */
+  async function descargarAvance(avanceId: string): Promise<Blob> {
+    return descargarAvanceApi(avanceId)
   }
 
   // ── Carga desde la API ───────────────────────────────────────
@@ -188,10 +231,9 @@ export const useAsesorStore = defineStore('asesor', () => {
     cargando.value = true
     errorCarga.value = ''
     try {
-      const [tesis, tareas, observaciones, agenda] = await Promise.all([
+      const [tesis, tareas, agenda] = await Promise.all([
         listarTesis(),
         listarTareas({ creadoPor: docenteId }),
-        listarObservaciones({ createdBy: docenteId }),
         listarAgenda(),
       ])
 
@@ -214,6 +256,8 @@ export const useAsesorStore = defineStore('asesor', () => {
           codigo: t.estudiante.codigoEstudiante ?? '',
           tesis: t.titulo,
           etapa: t.estado as EstadoTesis,
+          registrado: t.creadoEn,
+          observacionTema: t.observacionTema || undefined,
         }))
 
       // Una «entrega maestra» agrupa las tareas que comparten entrega.
@@ -239,7 +283,14 @@ export const useAsesorStore = defineStore('asesor', () => {
       )
 
       tareasApi.value = tareas.map((t) => ({ estudianteId: t.thesis.id, tarea: aTarea(t) }))
-      observacionesLocales.value = observaciones.map(aObservacion)
+      observacionesLocales.value = tareas.flatMap(aObservaciones)
+
+      // Documentos de etapa de cada estudiante con tema aprobado (alimentan «por revisar»).
+      const conDocumentos = estudiantes.value.filter((e) => !['propuesta', 'observada'].includes(e.etapa))
+      const respuestas = await Promise.allSettled(conDocumentos.map((e) => obtenerDocumentos(e.id)))
+      documentos.value = Object.fromEntries(
+        respuestas.flatMap((r, i) => (r.status === 'fulfilled' ? [[conDocumentos[i].id, r.value] as const] : [])),
+      )
     } catch {
       errorCarga.value = 'No pudimos cargar tus estudiantes y entregas. Inténtalo de nuevo.'
     } finally {
@@ -255,14 +306,8 @@ export const useAsesorStore = defineStore('asesor', () => {
     tareasApi.value = []
     observacionesLocales.value = []
     eventosFijos.value = []
+    documentos.value = {}
   }
-
-  /** Entregas ya revisadas (aprobadas u observadas), la más reciente primero. */
-  const revisadas = computed(() =>
-    asignaciones.value
-      .filter((a) => (a.tarea.estado === 'aprobado' || a.tarea.estado === 'observado') && a.tarea.entregas.length)
-      .sort((a, b) => new Date(ultimaEntrega(b.tarea).at).getTime() - new Date(ultimaEntrega(a.tarea).at).getTime()),
-  )
 
   return {
     estudiantes,
@@ -273,19 +318,21 @@ export const useAsesorStore = defineStore('asesor', () => {
     asignacionesDe,
     ultimaEntrega,
     porRevisar,
+    temasPorAprobar,
+    documentos,
+    documentosDe,
+    tareaPorId,
     vencidas,
+    estaVencida,
     observacionesDe,
-    avanceDe,
     porRevisarDe,
     proximosEventos,
     crearMaestra,
     editarMaestra,
     eliminarMaestra,
     entregadosDe,
-    aprobar,
-    observar,
-    descargarEntrega,
-    revisadas,
+    estadoEntregaDe,
+    descargarAvance,
     cargando,
     errorCarga,
     cargar,

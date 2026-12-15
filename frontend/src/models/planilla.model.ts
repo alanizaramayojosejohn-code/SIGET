@@ -3,9 +3,8 @@ export interface StudentRowInput {
   apellidos: string
   carnet: string
   codigo?: string
-  titulo?: string
-  linea?: string
-  modalidad?: string
+  carrera?: string
+  mencion?: string
   asesor?: string
 }
 

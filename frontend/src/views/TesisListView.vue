@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import RegistrarPropuestaModal from '@/components/RegistrarPropuestaModal.vue'
 import {
   UiAlert,
   UiAvatar,
@@ -24,14 +23,13 @@ import {
   formatRelative,
   type DropdownItem,
 } from '@/ui'
+import CambiarAsesorModal from '@/components/CambiarAsesorModal.vue'
 import { useTesisListado } from '@/composables/admin/useTesisListado'
 
 const {
   rows,
   loading,
   loadError,
-  proposalOpen,
-  canRegister,
   scope,
   search,
   status,
@@ -52,6 +50,9 @@ const {
   sort,
   columns,
   rowMenu,
+  changeAdvisorRow,
+  changeAdvisorOpen,
+  loadTheses,
   openThesis,
   onRowMenu,
   crumbs,
@@ -93,10 +94,6 @@ const {
             </UiButton>
           </template>
         </UiDropdown>
-
-        <UiButton v-if="canRegister" icon="plus" @click="proposalOpen = true">
-          Nueva propuesta
-        </UiButton>
       </template>
     </UiPageHeader>
 
@@ -170,7 +167,7 @@ const {
           Asignar asesor
         </UiButton>
         <UiButton size="xs" variant="secondary" icon="scale" to="/designaciones">
-          Designar jurado
+          Designar tribunal
         </UiButton>
         <UiButton size="xs" variant="secondary" icon="download" @click="exportRows(rows.filter((r) => selected.includes(r.id)), 'xlsx')">
           Exportar
@@ -329,9 +326,13 @@ const {
       </template>
     </UiModal>
 
-    <RegistrarPropuestaModal
-      v-model:open="proposalOpen"
-      @created="openThesis"
+    <CambiarAsesorModal
+      v-if="changeAdvisorRow"
+      v-model:open="changeAdvisorOpen"
+      :tesis-id="changeAdvisorRow.id"
+      :codigo="changeAdvisorRow.code"
+      :asesor-nombre="changeAdvisorRow.advisor"
+      @done="loadTheses(true)"
     />
   </div>
 </template>

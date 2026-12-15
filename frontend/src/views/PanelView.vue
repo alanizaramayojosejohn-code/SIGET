@@ -362,7 +362,7 @@ const activity: TimelineItem[] = [
   {
     id: 3,
     title: 'Jurado designado · EXP-2026-0176',
-    description: 'Dr. Quispe (presidente), Dr. Cáceres (secretario), Mg. Meneses (vocal).',
+    description: 'Dr. Quispe, Dr. Cáceres y Mg. Meneses.',
     date: inDays(-3, 18, 30),
     actor: 'Mg. José Alaniz Ramayo',
     actorRole: 'Coordinación',

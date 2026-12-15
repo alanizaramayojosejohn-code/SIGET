@@ -17,9 +17,8 @@ export const entidadLabel: Record<string, string> = {
   observations: 'Observaciones',
   thesis_reports: 'Informe final',
   evaluations: 'Evaluaciones',
-  evaluation_observations: 'Observaciones del jurado',
+  evaluation_observations: 'Observaciones del tribunal',
   defenses: 'Defensas',
-  defense_scores: 'Notas del acta',
   events: 'Cronograma',
   users: 'Usuarios',
   research_lines: 'Líneas de investigación',
@@ -36,9 +35,6 @@ const cargos: Record<string, string> = {
   asesor: 'Asesor principal',
   coasesor: 'Co-asesor',
   metodologo: 'Metodólogo',
-  presidente: 'Presidente',
-  secretario: 'Secretario',
-  vocal: 'Vocal',
 }
 const cargo = (v: unknown) => cargos[String(v)] ?? texto(v)
 const estado = (v: unknown) => thesisStatusMeta[v as EstadoTesis]?.etiqueta ?? String(v)
@@ -72,8 +68,8 @@ function frase(e: AuditoriaApi): FraseHistorial {
       if (e.action === 'delete') return { title: 'Tutor retirado', icon: 'user-check', tone: 'warning' }
       return { title: e.action === 'create' ? 'Tutor asignado' : 'Rol de tutor cambiado', description: cargo(to('role')), icon: 'user-check', tone: 'primary' }
     case 'jury_members':
-      if (e.action === 'delete') return { title: 'Miembro del jurado retirado', icon: 'scale', tone: 'warning' }
-      return { title: 'Jurado designado', description: cargo(to('role')), icon: 'scale', tone: 'primary' }
+      if (e.action === 'delete') return { title: 'Miembro del tribunal retirado', icon: 'scale', tone: 'warning' }
+      return { title: 'Tribunal designado', description: cargo(to('role')), icon: 'scale', tone: 'primary' }
     case 'tasks':
       if (e.action === 'create') return { title: 'Tarea asignada', icon: 'clipboard-list', tone: 'neutral' }
       if (c.status) return { title: `Tarea: ${texto(c.status.to)}`, icon: 'clipboard-list', tone: 'neutral' }
@@ -93,8 +89,8 @@ function frase(e: AuditoriaApi): FraseHistorial {
     case 'thesis_reports':
       return { title: `Informe final v${texto(to('version'))}`, description: texto(to('originalName')), icon: 'file-text', tone: 'primary' }
     case 'evaluations':
-      if (c.verdict?.to) return { title: `Dictamen del jurado: ${texto(c.verdict.to)}`, icon: 'award', tone: 'primary' }
-      return { title: 'Evaluación del jurado actualizada', icon: 'scale', tone: 'neutral' }
+      if (c.verdict?.to) return { title: `Voto del tribunal: ${texto(c.verdict.to)}`, icon: 'award', tone: 'primary' }
+      return { title: 'Voto del tribunal actualizado', icon: 'scale', tone: 'neutral' }
     case 'defenses':
       if (e.action === 'create') return { title: 'Defensa programada', description: texto(to('place')), icon: 'calendar-check', tone: 'accent' }
       if (e.action === 'delete') return { title: 'Defensa cancelada', icon: 'calendar', tone: 'danger' }

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import RegistrarPropuestaModal from '@/components/RegistrarPropuestaModal.vue'
 import {
   UiAlert,
   UiAvatar,
@@ -14,6 +13,7 @@ import {
   UiIconButton,
   UiPageHeader,
   UiProgress,
+  UiSelect,
   UiStatCard,
   UiStatusBadge,
   UiTable,
@@ -26,7 +26,6 @@ import {
 import { usePanelAdministrador } from '@/composables/admin/usePanelAdministrador'
 
 const {
-  proposalOpen,
   loading,
   loadError,
   lastUpdated,
@@ -49,8 +48,12 @@ const {
   activity,
   exportMenu,
   onExport,
-  irACronograma,
-  irAActas,
+  defensesOverdue,
+  advisorCapacity,
+  funnelPeriod,
+  funnelTitle,
+  periodOptions,
+  irADefensas,
   irAAuditoria,
 } = usePanelAdministrador()
 </script>
@@ -88,10 +91,6 @@ const {
             </UiButton>
           </template>
         </UiDropdown>
-
-        <UiButton icon="plus" @click="proposalOpen = true">
-          Nueva propuesta
-        </UiButton>
       </template>
     </UiPageHeader>
 
@@ -117,11 +116,12 @@ const {
 
     <!-- ── Embudo del flujo ─────────────────────────────── -->
     <UiCard
-      title="Embudo del periodo"
-      description="Expedientes en cada etapa del flujo, según el último movimiento registrado."
+      :title="funnelTitle"
+      description="Expedientes en cada etapa del flujo, según su estado actual."
       icon="workflow"
     >
       <template #actions>
+        <UiSelect v-model="funnelPeriod" :options="periodOptions" size="sm" icon="calendar" class="w-48" />
         <UiButton variant="link" size="sm" to="/tesis">
           Ver detalle
         </UiButton>
@@ -223,11 +223,11 @@ const {
 
       <UiCard
         class="min-w-0 lg:col-span-2"
-        title="Dictámenes del jurado"
-        description="Resultado de las evaluaciones registradas."
+        title="Documentos y tribunales"
+        description="Perfiles y proyectos según su paso por los tribunales."
         icon="scale"
       >
-        <UiDonutChart :items="verdicts" label="Dictámenes del jurado en el periodo" center-label="Dictámenes" :size="152" />
+        <UiDonutChart :items="verdicts" label="Perfiles y proyectos frente a los tribunales" center-label="Documentos" :size="152" />
       </UiCard>
     </div>
 
@@ -237,18 +237,30 @@ const {
         <template #actions>
           <UiIconButton
             icon="calendar"
-            label="Ver cronograma"
+            label="Ver defensas"
             size="sm"
-            @click="irACronograma"
+            @click="irADefensas"
           />
         </template>
-  
+
+        <p
+          v-if="defensesOverdue"
+          class="mb-3 flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[12.5px] text-warning-soft-fg"
+        >
+          <UiIcon name="alert-triangle" :size="14" class="shrink-0" />
+          <span class="flex-1">
+            {{ defensesOverdue }} defensa{{ defensesOverdue === 1 ? '' : 's' }} con fecha vencida
+            {{ defensesOverdue === 1 ? 'espera' : 'esperan' }} darse por realizada{{ defensesOverdue === 1 ? '' : 's' }}.
+          </span>
+          <UiButton variant="link" size="xs" @click="irADefensas">Revisar</UiButton>
+        </p>
+
         <UiEmptyState
           v-if="!defenses.length"
           size="sm"
           icon="calendar-check"
-          title="Sin defensas programadas"
-          description="Cuando se agende una sustentación aparecerá en esta lista."
+          title="Sin defensas próximas"
+          description="Cuando se programe una defensa aparecerá en esta lista."
         />
 
         <ul v-else class="flex flex-col gap-3">
@@ -301,9 +313,9 @@ const {
               <UiButton
                 variant="link"
                 size="xs"
-                @click="irAActas"
+                @click="irADefensas"
               >
-                Ver acta
+                Ver detalle
               </UiButton>
             </div>
           </li>
@@ -312,7 +324,11 @@ const {
 
       <UiCard
         title="Carga de asesores"
-        description="Tesis a cargo frente al tope reglamentario de ocho por docente."
+        :description="
+          advisorCapacity
+            ? `Los docentes con más carga frente al tope de ${advisorCapacity} tesis por docente.`
+            : 'Los docentes con más carga frente al tope por docente.'
+        "
         icon="user-check"
       >
         <UiEmptyState
@@ -324,7 +340,7 @@ const {
         />
 
         <ul v-else class="flex flex-col gap-3.5">
-          <li v-for="advisor in advisorLoad" :key="advisor.nombre">
+          <li v-for="advisor in advisorLoad" :key="advisor.id">
             <div class="mb-1.5 flex items-center justify-between gap-3">
               <div class="flex min-w-0 items-center gap-2">
                 <UiAvatar :name="advisor.nombre" size="xs" />
@@ -355,8 +371,8 @@ const {
           <p class="flex-1 text-[12px] text-text-muted">
             {{ withoutQuota }} docente{{ withoutQuota === 1 ? '' : 's' }} sin cupo disponible
           </p>
-          <UiButton variant="link" size="sm" to="/designaciones">
-            Reasignar
+          <UiButton variant="link" size="sm" to="/usuarios">
+            Ver todos
           </UiButton>
         </template>
       </UiCard>
@@ -379,10 +395,5 @@ const {
         <UiTimeline v-else :items="activity" relative compact />
       </UiCard>
     </div>
-
-    <RegistrarPropuestaModal
-      v-model:open="proposalOpen"
-      @created="openThesis"
-    />
   </div>
 </template>

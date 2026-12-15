@@ -44,17 +44,16 @@ describe('Alta masiva de estudiantes (e2e)', () => {
   });
 
   it('solo el administrador importa', async () => {
-    await post({ rows: [row()], period: '2026-II' }, carla).expect(403);
+    await post({ rows: [row()] }, carla).expect(403);
   });
 
   it('valida el cuerpo', async () => {
-    await post({ rows: [], period: '2026-II' }).expect(400);
-    await post({ rows: [row()], period: '2026' }).expect(400);
-    await post({ rows: [row({ extra: 'x' })], period: '2026-II' }).expect(400);
+    await post({ rows: [] }).expect(400);
+    await post({ rows: [row({ extra: 'x' })] }).expect(400);
   });
 
   it('por defecto solo valida: no crea cuentas ni usuarios', async () => {
-    const res = await post({ rows: [row()], period: '2026-II' }).expect(200);
+    const res = await post({ rows: [row()] }).expect(200);
     expect(res.body.dryRun).toBe(true);
     expect(res.body.rows[0]).toMatchObject({ email: 'diego.mamani@sistemas.edu.bo', status: 'valid' });
     expect(fake.accounts.size).toBe(0);
@@ -62,7 +61,7 @@ describe('Alta masiva de estudiantes (e2e)', () => {
   });
 
   it('crea la cuenta con nombre.apellido y contraseña carnet+sisINF', async () => {
-    const res = await post({ rows: [row({ codigo: '2019-45088' })], period: '2026-II', dryRun: false }).expect(200);
+    const res = await post({ rows: [row({ codigo: '2019-45088' })], dryRun: false }).expect(200);
     expect(res.body.summary).toMatchObject({ total: 1, created: 1 });
 
     const [account] = [...fake.accounts.values()];
@@ -77,10 +76,9 @@ describe('Alta masiva de estudiantes (e2e)', () => {
   });
 
   it('añade un número cuando dos estudiantes dan el mismo correo', async () => {
-    await post({ rows: [row()], period: '2026-II', dryRun: false }).expect(200);
+    await post({ rows: [row()], dryRun: false }).expect(200);
     const res = await post({
       rows: [row({ carnet: '8888888' }), row({ carnet: '9999999' })],
-      period: '2026-II',
       dryRun: false,
     }).expect(200);
     expect(res.body.rows.map((r: { email: string }) => r.email)).toEqual([
@@ -99,7 +97,6 @@ describe('Alta masiva de estudiantes (e2e)', () => {
         row({ nombres: 'Rosa', apellidos: 'Lima', carnet: '3333333', codigo: '2020-11111' }),
         row({ nombres: 'Pedro', apellidos: 'Cruz', carnet: '4444444', codigo: 'abc' }),
       ],
-      period: '2026-II',
       dryRun: false,
     }).expect(200);
 
@@ -118,80 +115,65 @@ describe('Alta masiva de estudiantes (e2e)', () => {
   });
 
   it('rechaza correos y códigos que ya existen', async () => {
-    await post({ rows: [row({ codigo: '2019-45088' })], period: '2026-II', dryRun: false }).expect(200);
+    await post({ rows: [row({ codigo: '2019-45088' })], dryRun: false }).expect(200);
     const res = await post({
       rows: [row({ nombres: 'Otro', apellidos: 'Nombre', carnet: '5555555', codigo: '2019-45088' })],
-      period: '2026-II',
     }).expect(200);
     expect(res.body.rows[0].errors[0]).toMatch(/ya está asignado/);
   });
 
-  it('registra la tesis con el asesor de la fila o el asesor por defecto', async () => {
+  it('guarda carrera y mención, y reserva el asesor de la fila o el asesor por defecto', async () => {
     const res = await post({
       rows: [
-        row({ titulo: 'Modelo predictivo de deserción', linea: 'Ciencia de datos', asesor: 'Carla.Meneses@sistemas.edu.bo' }),
-        row({
-          nombres: 'Ana',
-          apellidos: 'Quispe',
-          carnet: '1111111',
-          titulo: 'Detección de intrusiones en redes',
-          linea: 'Ciberseguridad',
-          modalidad: 'Trabajo de investigación',
-        }),
-        row({ nombres: 'Sin', apellidos: 'Tesis', carnet: '2222222' }),
+        row({ carrera: 'Ingeniería de Sistemas', mencion: 'Software', asesor: 'Carla.Meneses@sistemas.edu.bo' }),
+        row({ nombres: 'Ana', apellidos: 'Quispe', carnet: '1111111' }),
       ],
-      period: '2026-II',
       defaultAdvisorId: carlaId,
       dryRun: false,
     }).expect(200);
 
     expect(res.body.rows.flatMap((r: { errors: string[] }) => r.errors)).toEqual([]);
-    expect(res.body.summary).toMatchObject({ created: 3, invalid: 0 });
-    const theses = await db.query(
-      `SELECT t.title, t.modality, t.period, tt.role, tt.tutor_id FROM theses t
-         LEFT JOIN thesis_tutors tt ON tt.thesis_id = t.id ORDER BY t.created_at`,
-    );
-    expect(theses).toHaveLength(2);
-    expect(theses[0]).toMatchObject({ modality: 'tesis', period: '2026-II', role: 'asesor', tutor_id: carlaId });
-    expect(theses[1]).toMatchObject({ modality: 'trabajo_investigacion', role: 'asesor', tutor_id: carlaId });
+    expect(res.body.summary).toMatchObject({ created: 2, invalid: 0 });
+
+    // La importación no crea tesis: nacen cuando el estudiante registra su tema.
+    expect(await db.query('SELECT count(*)::int AS n FROM theses')).toEqual([{ n: 0 }]);
+    const reservas = await db.query(`SELECT tutor_id, role FROM student_advisors`);
+    expect(reservas).toHaveLength(2);
+    expect(reservas[0]).toMatchObject({ tutor_id: carlaId, role: 'asesor' });
+
+    const [diego] = await db.query(`SELECT career, mention FROM users WHERE email = 'diego.mamani@sistemas.edu.bo'`);
+    expect(diego).toEqual({ career: 'Ingeniería de Sistemas', mention: 'Software' });
   });
 
-  it('valida la tesis y el asesor', async () => {
+  it('valida el asesor', async () => {
     const res = await post({
       rows: [
         row({ asesor: 'carla.meneses@sistemas.edu.bo' }),
-        row({ nombres: 'Ana', carnet: '1111111', titulo: 'Un título válido', linea: 'IA', asesor: 'nadie@sistemas.edu.bo' }),
-        row({ nombres: 'Eva', carnet: '2222222', titulo: 'Un título válido' }),
-        row({ nombres: 'Rosa', carnet: '3333333', titulo: 'Un título válido', linea: 'IA', modalidad: 'doctorado' }),
+        row({ nombres: 'Ana', carnet: '1111111', asesor: 'nadie@sistemas.edu.bo' }),
       ],
-      period: '2026-II',
     }).expect(200);
     const errors = res.body.rows.map((r: { errors: string[] }) => r.errors.join(' | '));
-    expect(errors[0]).toMatch(/indica también el título/);
+    expect(errors[0]).toBe('');
     expect(errors[1]).toMatch(/no es un docente activo/);
-    expect(errors[2]).toMatch(/línea/);
-    expect(errors[3]).toMatch(/Modalidad no válida/);
   });
 
   it('respeta el cupo del asesor contando también las filas del mismo archivo', async () => {
     // El cupo en las pruebas es 2.
-    const tesis = (n: number) =>
+    const estudiante = (n: number) =>
       row({
         nombres: `Estudiante${['A', 'B', 'C'][n]}`,
         apellidos: 'Prueba',
         carnet: `100000${n}`,
-        titulo: `Título de la tesis ${n}`,
-        linea: 'IA',
         asesor: 'carla.meneses@sistemas.edu.bo',
       });
-    const res = await post({ rows: [tesis(0), tesis(1), tesis(2)], period: '2026-II', dryRun: false }).expect(200);
+    const res = await post({ rows: [estudiante(0), estudiante(1), estudiante(2)], dryRun: false }).expect(200);
     expect(res.body.rows.map((r: { status: string }) => r.status)).toEqual(['created', 'created', 'invalid']);
-    expect(res.body.rows[2].errors[0]).toMatch(/máximo de 2 tesis/);
+    expect(res.body.rows[2].errors[0]).toMatch(/máximo de 2 estudiantes/);
   });
 
   it('si ya existe una cuenta de Firebase con el correo, la fila falla sin dejar usuario', async () => {
     await fake.createAccount({ email: 'diego.mamani@sistemas.edu.bo', password: 'otra-clave', name: 'Otro' });
-    const res = await post({ rows: [row()], period: '2026-II', dryRun: false }).expect(200);
+    const res = await post({ rows: [row()], dryRun: false }).expect(200);
     expect(res.body.rows[0]).toMatchObject({ status: 'failed' });
     expect(res.body.rows[0].errors[0]).toMatch(/cuenta de Firebase/);
     expect(await db.query(`SELECT count(*)::int AS n FROM "users" WHERE email = 'diego.mamani@sistemas.edu.bo'`)).toEqual([{ n: 0 }]);
@@ -201,7 +183,7 @@ describe('Alta masiva de estudiantes (e2e)', () => {
     let student: string;
 
     beforeEach(async () => {
-      await post({ rows: [row()], period: '2026-II', dryRun: false }).expect(200);
+      await post({ rows: [row()], dryRun: false }).expect(200);
       const [account] = [...fake.accounts.values()];
       student = token(account.uid, account.email, true, account.name);
     });

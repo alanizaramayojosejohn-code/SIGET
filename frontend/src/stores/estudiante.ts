@@ -1,23 +1,18 @@
 import type { TareaApi } from '@/models/tarea.model'
 import { aObservaciones, aTarea } from '@/models/tarea.mapper'
-import type { InformeApi, TesisApiCompleta } from '@/models/tesis.model'
+import type { TipoDocumento } from '@/models/documento.model'
+import type { TesisApiCompleta } from '@/models/tesis.model'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { errorStatus } from '@/lib/apiErrorMessage'
 import { listarAgenda } from '@/services/agenda.service'
-import { resolverObservacion as resolverObservacionApi } from '@/services/observaciones.service'
+import { actualizarObservacion, subirAvance } from '@/services/documentos.service'
 import {
   descargarMaterial as descargarMaterialApi,
   listarTareas,
   obtenerTarea,
-  subirEntrega,
 } from '@/services/tareas.service'
-import {
-  descargarInforme as descargarInformeApi,
-  listarInformes,
-  obtenerMiTesis,
-  subirInforme as subirInformeApi,
-} from '@/services/tesis.service'
+import { actualizarMiTema, obtenerMiTesis, registrarTema as registrarTemaApi } from '@/services/tesis.service'
 import { listarMisAsesores } from '@/services/usuarios.service'
 import type {
   Evento,
@@ -35,11 +30,8 @@ export const useEstudianteStore = defineStore('estudiante', () => {
   const observaciones = ref<Observacion[]>([])
   const eventos = ref<Evento[]>([])
 
-  /** Mi tesis (con tutores, jurado y última versión del informe). `null` si aún no tengo una registrada. */
+  /** Mi proyecto de grado (con tutores y tribunal). `null` mientras no registre su tema. */
   const tesis = ref<TesisApiCompleta | null>(null)
-
-  /** Versiones del informe final, de la más reciente a la más antigua. */
-  const informes = ref<InformeApi[]>([])
 
   const cargando = ref(false)
   const errorCarga = ref('')
@@ -175,10 +167,8 @@ export const useEstudianteStore = defineStore('estudiante', () => {
       tesis.value = data
       tutoresReservados.value = []
       armarTutores(tareasApi)
-      informes.value = await listarInformes(data.id)
     } catch (error) {
       tesis.value = null
-      informes.value = []
       // 404: el estudiante aún no tiene tesis registrada; no es un error de carga.
       if (errorStatus(error) === 404) {
         try {
@@ -201,16 +191,15 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     }
   }
 
-  /** Sube una nueva versión del informe final. */
-  async function subirInforme(archivo: File, comentario: string) {
-    if (!tesis.value) return
-    await subirInformeApi(tesis.value.id, archivo, comentario)
-    await cargarTesis()
+  /** Registra el tema: con eso nace el proyecto de grado. */
+  async function registrarTema(datos: Parameters<typeof registrarTemaApi>[0]) {
+    tesis.value = await registrarTemaApi(datos)
+    armarTutores(tareasApi)
   }
 
-  /** Descarga (con el token) una versión del informe final. */
-  async function descargarInforme(informeId: string): Promise<Blob> {
-    return descargarInformeApi(tesis.value!.id, informeId)
+  /** Corrige el tema mientras no esté aprobado. */
+  async function corregirTema(datos: Parameters<typeof actualizarMiTema>[0]) {
+    tesis.value = await actualizarMiTema(datos)
   }
 
   /** Vacía lo cargado (al cerrar sesión, para que no lo vea la siguiente persona). */
@@ -221,7 +210,6 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     observaciones.value = []
     eventos.value = []
     tesis.value = null
-    informes.value = []
     tareasApi = []
   }
 
@@ -249,16 +237,21 @@ export const useEstudianteStore = defineStore('estudiante', () => {
 
   // ── Acciones ─────────────────────────────────────────────────
 
-  /** Sube la entrega a la API. */
-  async function entregarArchivo(tareaId: string, archivo: File, comentario: string) {
-    await subirEntrega(tareaId, archivo, comentario)
+  /** Entrega un archivo respondiendo a una entrega programada: se guarda como avance de la etapa. */
+  async function entregarArchivo(tareaId: string, archivo: File, comentario: string, tipo: TipoDocumento) {
+    if (!tesis.value) throw new Error('Registra tu tema antes de entregar')
+    await subirAvance(tesis.value.id, tipo, archivo, comentario, tareaId)
     await cargarTarea(tareaId)
   }
 
-  async function resolverObservacion(id: string) {
-    await resolverObservacionApi(id)
+  /** El estudiante da por atendida una observación; el tutor la cierra al revisar. */
+  async function atenderObservacion(id: string, respuesta = '') {
+    await actualizarObservacion(id, respuesta ? 'responder' : 'atender', respuesta)
     const obs = observaciones.value.find((o) => o.id === id)
-    if (obs) obs.resuelta = true
+    if (obs) {
+      obs.resuelta = true
+      obs.estado = 'atendida'
+    }
   }
 
   return {
@@ -279,18 +272,17 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     errorCarga,
     cargarTareas,
     tesis,
-    informes,
     cargandoTesis,
     errorTesis,
     cargarTesis,
     cargarAgenda,
-    subirInforme,
-    descargarInforme,
+    registrarTema,
+    corregirTema,
     cargarTarea,
     cargarVistasPrevias,
     descargarMaterial,
     reiniciar,
     entregarArchivo,
-    resolverObservacion,
+    atenderObservacion,
   }
 })

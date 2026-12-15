@@ -20,7 +20,7 @@ import {
 // ── Datos ────────────────────────────────────────────────────
 
 /** Nota mínima aprobatoria (escala vigesimal). */
-const NOTA_MINIMA = 11
+const NOTA_MINIMA = 51
 
 const { tesis, defensas, asesores, cargando, errorCarga, cargar } = useReportesDatos()
 
@@ -52,7 +52,7 @@ const promedio = computed(() => {
 
 // ── 1 · Expedientes por etapa (barras horizontales, una serie) ─────
 
-const ETAPAS: EstadoTesis[] = ['propuesta', 'observada', 'tema_aprobado', 'en_desarrollo', 'en_revision', 'jurado', 'sustentacion', 'aprobada', 'desaprobada']
+const ETAPAS: EstadoTesis[] = ['propuesta', 'observada', 'tema_aprobado', 'en_desarrollo', 'en_revision', 'jurado', 'sustentacion', 'aprobada', 'desaprobada', 'archivada']
 const porEtapa = computed(() =>
   ETAPAS.map((s) => ({ label: thesisStatusMeta[s].etiqueta, value: tesisFiltradas.value.filter((t) => t.estado === s).length })),
 )
@@ -119,6 +119,7 @@ const GRUPOS = [
   { key: 'curso', label: 'En curso', estados: ['en_desarrollo', 'en_revision', 'jurado', 'sustentacion'], color: 'progress' as const },
   { key: 'aprobada', label: 'Aprobadas', estados: ['aprobada'], color: 'good' as const },
   { key: 'desaprobada', label: 'Desaprobadas', estados: ['desaprobada'], color: 'critical' as const },
+  { key: 'archivada', label: 'Archivadas', estados: ['archivada'], color: 'muted' as const },
 ]
 const periodos = computed(() => [...new Set(tesis.value.map((t) => t.periodo))].sort())
 const porPeriodo = computed(() =>
@@ -220,16 +221,20 @@ const opcionCarga = (t: ChartTokens): EChartsOption => ({
 
 // ── 6 · Distribución de notas finales ────────────────────────
 
+/** Rangos continuos: `min` entra y `max` no (así ninguna nota con decimales queda fuera). */
 const RANGOS = [
-  { label: '0 – 10,5', min: 0, max: 10.5 },
-  { label: '11 – 13,5', min: 11, max: 13.5 },
-  { label: '14 – 16,5', min: 14, max: 16.5 },
-  { label: '17 – 20', min: 17, max: 20 },
+  { label: 'Menos de 51', min: 0, max: NOTA_MINIMA },
+  { label: '51 a menos de 70', min: NOTA_MINIMA, max: 70 },
+  { label: '70 a menos de 85', min: 70, max: 85 },
+  { label: '85 a 100', min: 85, max: Number.POSITIVE_INFINITY },
 ]
 const distribucion = computed(() =>
   RANGOS.map((r) => ({
     ...r,
-    value: actasCerradas.value.filter((d) => (d.acta.finalScore ?? -1) >= r.min && (d.acta.finalScore ?? -1) <= r.max).length,
+    value: actasCerradas.value.filter((d) => {
+      const nota = d.acta.finalScore
+      return nota !== null && nota !== undefined && nota >= r.min && nota < r.max
+    }).length,
   })),
 )
 
@@ -241,7 +246,7 @@ const opcionNotas = (t: ChartTokens): EChartsOption => ({
     {
       type: 'bar',
       barMaxWidth: 48,
-      data: distribucion.value.map((r) => ({ value: r.value, itemStyle: { color: r.max < NOTA_MINIMA ? t.critical : t.series } })),
+      data: distribucion.value.map((r) => ({ value: r.value, itemStyle: { color: r.max <= NOTA_MINIMA ? t.critical : t.series } })),
       itemStyle: { borderRadius: [4, 4, 0, 0] },
       label: { show: true, position: 'top', color: t.muted, fontSize: 11.5 },
     },
@@ -253,14 +258,14 @@ const opcionNotas = (t: ChartTokens): EChartsOption => ({
   <div class="flex flex-col gap-5 sm:gap-6">
     <UiPageHeader
       title="Reportes"
-      description="Cómo avanzan las tesis de la escuela: etapas, sustentaciones, resultados y carga de asesores."
+      description="Cómo avanzan las tesis de la escuela: etapas, defensas, resultados y carga de asesores."
       icon="bar-chart"
     />
 
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <UiSelect v-model="periodo" :options="opcionesPeriodo" size="sm" icon="calendar" class="sm:w-60" />
       <p class="text-[12px] text-text-subtle">
-        {{ tesisFiltradas.length }} tesis · {{ defensasFiltradas.length }} sustentaciones
+        {{ tesisFiltradas.length }} tesis · {{ defensasFiltradas.length }} defensas
       </p>
     </div>
 
@@ -277,7 +282,7 @@ const opcionNotas = (t: ChartTokens): EChartsOption => ({
       v-else-if="!tesisFiltradas.length && !defensasFiltradas.length"
       icon="bar-chart"
       title="Sin datos para el periodo"
-      description="No hay tesis ni sustentaciones que coincidan con el filtro."
+      description="No hay tesis ni defensas que coincidan con el filtro."
       bordered
     />
 
@@ -297,7 +302,7 @@ const opcionNotas = (t: ChartTokens): EChartsOption => ({
           :value="promedio === null ? '—' : nf.format(promedio)"
           icon="trending-up"
           tone="violet"
-          hint="Escala 0–20"
+          hint="Escala 0–100"
         />
       </section>
 
@@ -345,7 +350,7 @@ const opcionNotas = (t: ChartTokens): EChartsOption => ({
           />
         </UiCard>
 
-        <UiCard title="Carga de asesores" description="Tesis como asesor principal frente al cupo." icon="user-check">
+        <UiCard title="Carga de asesores" description="Tesis como asesor principal frente al cupo. Estado actual: no depende del periodo elegido." icon="user-check">
           <UiEChart
             :option="opcionCarga"
             label="Carga de asesores frente al cupo"

@@ -205,6 +205,7 @@ const cellPad = computed(() => (props.compact ? 'px-3 py-2' : 'px-4 py-3'))
               :class="
                 cn(
                   'text-text',
+                  col.key === 'actions' && 'whitespace-nowrap',
                   cellPad,
                   aligns[col.align ?? 'left'],
                   col.hideOnMobile && 'hidden md:table-cell',

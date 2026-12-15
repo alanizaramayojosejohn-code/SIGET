@@ -6,7 +6,7 @@ import {
   UiBadge,
   UiButton,
   UiCard,
-  UiDrawer,
+  UiCheckbox,
   UiDropdown,
   UiEmptyState,
   UiIcon,
@@ -25,7 +25,6 @@ import {
   formatDateTime,
   formatRelative,
   roleMeta,
-  type DropdownItem,
 } from '@/ui'
 import type { UserRow } from '@/models/vistas.model'
 import { useUsuarios } from '@/composables/admin/useUsuarios'
@@ -54,24 +53,23 @@ const {
   statusMeta,
   loadTone,
   isCurrentUser,
-  rowMenu,
-  onRowAction,
+  toggleActive,
   bulkDeactivate,
-  editOpen,
-  editTarget,
-  editCode,
-  editArea,
-  editCodeError,
-  editSaving,
-  canSaveEdit,
-  saveEdit,
   profileOpen,
   profile,
   profileTheses,
   profileName,
+  profileEmail,
+  profileEmailLocked,
+  profileEmailError,
   profileRole,
   profileCode,
   profileArea,
+  profileCareer,
+  profileMention,
+  profileExtraRoles,
+  profileMentionOptions,
+  profileExtraRoleOptions,
   profileCodeError,
   profileSaving,
   canSaveProfile,
@@ -86,6 +84,12 @@ const {
   createRole,
   createCode,
   createArea,
+  createCareer,
+  createMention,
+  createExtraRoles,
+  carreraOptions,
+  createMentionOptions,
+  createExtraRoleOptions,
   roleOptions,
   createEmailError,
   createCodeError,
@@ -288,12 +292,18 @@ const {
       </template>
 
       <template #cell-actions="{ row }">
-        <div class="flex items-center justify-end" @click.stop>
-          <UiDropdown align="end" :items="rowMenu(row)" label="Acciones de cuenta" @select="(item: DropdownItem) => onRowAction(row, item)">
-            <template #trigger>
-              <UiIconButton icon="more-vertical" label="Más acciones" size="sm" />
-            </template>
-          </UiDropdown>
+        <div class="flex items-center justify-end gap-1" @click.stop>
+          <UiTooltip content="Editar usuario">
+            <UiIconButton icon="pencil" label="Editar usuario" size="sm" @click="openProfile(row)" />
+          </UiTooltip>
+          <UiTooltip v-if="!isCurrentUser(row)" :content="row.status === 'inactivo' ? 'Activar cuenta' : 'Desactivar cuenta'">
+            <UiIconButton
+              :icon="row.status === 'inactivo' ? 'user-check' : 'user-x'"
+              :label="row.status === 'inactivo' ? 'Activar cuenta' : 'Desactivar cuenta'"
+              size="sm"
+              @click="toggleActive(row)"
+            />
+          </UiTooltip>
         </div>
       </template>
 
@@ -317,7 +327,7 @@ const {
     <ImportEstudiantesModal v-model:open="importOpen" @done="loadUsers(true)" />
 
     <!-- ── Perfil del usuario ───────────────────────────── -->
-    <UiDrawer v-model:open="profileOpen" title="Perfil de usuario" icon="user-check" size="md">
+    <UiModal v-model:open="profileOpen" title="Editar usuario" icon="pencil" size="lg">
       <div v-if="profile" class="flex flex-col gap-6">
         <div class="flex items-center gap-3">
           <UiAvatar :name="profile.name" size="lg" />
@@ -358,6 +368,14 @@ const {
         <section class="flex flex-col gap-4">
           <h3 class="text-[12px] font-semibold tracking-wide text-text-subtle uppercase">Datos</h3>
           <UiInput v-model="profileName" label="Nombre completo" required />
+          <UiInput
+            v-model="profileEmail"
+            type="email"
+            label="Correo institucional"
+            :disabled="profileEmailLocked"
+            :error="profileEmailError"
+            :hint="profileEmailLocked ? 'La cuenta ya inició sesión: el correo no se puede cambiar.' : undefined"
+          />
           <UiSelect
             v-model="profileRole"
             label="Rol"
@@ -373,6 +391,27 @@ const {
             :error="profileCodeError"
           />
           <UiInput v-else v-model="profileArea" label="Área o especialidad" placeholder="Ingeniería de software" />
+          <template v-if="profileRole === 'universitario'">
+            <UiSelect v-model="profileCareer" label="Carrera" :options="carreraOptions" />
+            <UiSelect
+              v-model="profileMention"
+              label="Mención"
+              :options="profileMentionOptions"
+              :disabled="!profileCareer"
+              :hint="profileCareer ? undefined : 'Elige primero la carrera.'"
+            />
+          </template>
+          <fieldset v-if="profileRole !== 'universitario'" class="flex flex-col gap-2">
+            <legend class="mb-1 text-[13px] font-medium text-text">Roles adicionales</legend>
+            <UiCheckbox
+              v-for="opt in profileExtraRoleOptions"
+              :key="opt.value"
+              v-model="profileExtraRoles"
+              :value="opt.value"
+              :label="opt.label"
+            />
+            <p class="text-[12px] text-text-subtle">Por ejemplo, un docente que además integra tribunales.</p>
+          </fieldset>
         </section>
 
         <section class="flex flex-col gap-3">
@@ -410,7 +449,7 @@ const {
           Guardar cambios
         </UiButton>
       </template>
-    </UiDrawer>
+    </UiModal>
 
     <!-- ── Modal: nuevo usuario ─────────────────────────── -->
     <UiModal
@@ -445,39 +484,33 @@ const {
           label="Área o especialidad"
           placeholder="Ingeniería de software"
         />
+        <template v-if="createRole === 'universitario'">
+          <UiSelect v-model="createCareer" label="Carrera" :options="carreraOptions" />
+          <UiSelect
+            v-model="createMention"
+            label="Mención"
+            :options="createMentionOptions"
+            :disabled="!createCareer"
+            :hint="createCareer ? undefined : 'Elige primero la carrera.'"
+          />
+        </template>
+        <fieldset v-if="createRole !== 'universitario'" class="flex flex-col gap-2">
+          <legend class="mb-1 text-[13px] font-medium text-text">Roles adicionales</legend>
+          <UiCheckbox
+            v-for="opt in createExtraRoleOptions"
+            :key="opt.value"
+            v-model="createExtraRoles"
+            :value="opt.value"
+            :label="opt.label"
+          />
+          <p class="text-[12px] text-text-subtle">Por ejemplo, un docente que además integra tribunales.</p>
+        </fieldset>
       </div>
 
       <template #footer>
         <UiButton variant="ghost" @click="createOpen = false">Cancelar</UiButton>
         <UiButton icon="check" :loading="createSaving" :disabled="!canCreate" @click="saveCreate">
           Crear usuario
-        </UiButton>
-      </template>
-    </UiModal>
-
-    <!-- ── Modal: editar código y área ──────────────────── -->
-    <UiModal
-      v-model:open="editOpen"
-      title="Editar código y área"
-      :description="editTarget ? editTarget.name : undefined"
-      icon="pencil"
-      size="sm"
-    >
-      <div class="flex flex-col gap-4">
-        <UiInput
-          v-model="editCode"
-          label="Código universitario"
-          placeholder="2019-45088"
-          :error="editCodeError"
-          hint="Formato AAAA-NNNNN. Déjalo vacío si no corresponde."
-        />
-        <UiInput v-model="editArea" label="Área o especialidad" placeholder="Ingeniería de software" />
-      </div>
-
-      <template #footer>
-        <UiButton variant="ghost" @click="editOpen = false">Cancelar</UiButton>
-        <UiButton icon="check" :loading="editSaving" :disabled="!canSaveEdit" @click="saveEdit">
-          Guardar cambios
         </UiButton>
       </template>
     </UiModal>

@@ -201,24 +201,25 @@ describe('Express (fases 1 y 2)', () => {
     await request(app).get('/api/tasks/no-es-uuid').set('Authorization', 'Bearer estudiante').expect(400);
   });
 
-  it('POST /api/tasks/:id/review exige rol docente o administrador', async () => {
+  it('POST /api/theses/advances/:id/review exige rol docente o administrador', async () => {
     await request(app)
-      .post('/api/tasks/00000000-0000-4000-8000-000000000000/review')
+      .post('/api/theses/advances/00000000-0000-4000-8000-000000000000/review')
       .set('Authorization', 'Bearer estudiante')
-      .send({ decision: 'aprobado' })
+      .send({ decision: 'revisado' })
       .expect(403);
   });
 
-  it('GET /api/observations devuelve el formato paginado', async () => {
-    const res = await request(app).get('/api/observations').set('Authorization', 'Bearer estudiante').expect(200);
-    expect(res.body).toMatchObject({ data: [], total: 0, page: 1, limit: 20 });
-  });
-
-  it('POST /api/observations/:id/resolve valida el UUID', async () => {
+  it('POST /api/theses/mine y /:id/topic-decision exigen el rol correcto', async () => {
     await request(app)
-      .post('/api/observations/no-es-uuid/resolve')
+      .post('/api/theses/mine')
+      .set('Authorization', 'Bearer admin')
+      .send({})
+      .expect(403);
+    await request(app)
+      .post('/api/theses/00000000-0000-4000-8000-000000000000/topic-decision')
       .set('Authorization', 'Bearer estudiante')
-      .expect(400);
+      .send({ decision: 'aprobado' })
+      .expect(403);
   });
 
   it('GET /api/defenses devuelve el formato paginado', async () => {
@@ -243,17 +244,6 @@ describe('Express (fases 1 y 2)', () => {
     await request(app).post('/api/imports/students').set('Authorization', 'Bearer admin').send({}).expect(400);
   });
 
-  it('GET /api/theses/:id/report valida el UUID y responde 404 sin tesis', async () => {
-    await request(app)
-      .get('/api/theses/no-es-uuid/report')
-      .set('Authorization', 'Bearer estudiante')
-      .expect(400);
-    await request(app)
-      .get('/api/theses/00000000-0000-4000-8000-000000000000/report')
-      .set('Authorization', 'Bearer estudiante')
-      .expect(404);
-  });
-
   it('GET /api/audit exige el rol administrador', async () => {
     await request(app).get('/api/audit').set('Authorization', 'Bearer estudiante').expect(403);
     const res = await request(app).get('/api/audit').set('Authorization', 'Bearer admin').expect(200);
@@ -271,35 +261,11 @@ describe('Express (fases 1 y 2)', () => {
       .expect(404);
   });
 
-  it('GET /api/rubric está disponible para cualquier autenticado', async () => {
-    const res = await request(app).get('/api/rubric').set('Authorization', 'Bearer estudiante').expect(200);
-    expect(res.body).toMatchObject({ maxScore: 20, passingScore: 11 });
-    expect(Array.isArray(res.body.criteria)).toBe(true);
-  });
-
-  it('GET /api/evaluations/mine exige rol jurado o docente', async () => {
-    await request(app).get('/api/evaluations/mine').set('Authorization', 'Bearer estudiante').expect(403);
-  });
-
-  it('las rutas de evaluación de una tesis exigen rol jurado o docente', async () => {
+  it('el informe final y la rúbrica ya no existen', async () => {
+    await request(app).get('/api/rubric').set('Authorization', 'Bearer estudiante').expect(404);
+    await request(app).get('/api/evaluations/mine').set('Authorization', 'Bearer estudiante').expect(404);
     await request(app)
-      .get('/api/theses/00000000-0000-4000-8000-000000000000/evaluation')
-      .set('Authorization', 'Bearer estudiante')
-      .expect(403);
-    await request(app)
-      .put('/api/theses/00000000-0000-4000-8000-000000000000/evaluation/scores')
-      .set('Authorization', 'Bearer estudiante')
-      .send({ scores: { c1: 15 } })
-      .expect(403);
-  });
-
-  it('GET /api/theses/:id/evaluations valida el UUID y responde 404 sin tesis', async () => {
-    await request(app)
-      .get('/api/theses/no-es-uuid/evaluations')
-      .set('Authorization', 'Bearer estudiante')
-      .expect(400);
-    await request(app)
-      .get('/api/theses/00000000-0000-4000-8000-000000000000/evaluations')
+      .get('/api/theses/00000000-0000-4000-8000-000000000000/report')
       .set('Authorization', 'Bearer estudiante')
       .expect(404);
   });

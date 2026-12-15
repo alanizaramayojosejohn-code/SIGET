@@ -15,7 +15,8 @@ import {
   ConsultaObservacionesAvance,
   CrearObservacionAvanceDto,
   DictamenJuradoDto,
-  DictamenTutorDto,
+  EnviarEtapaDto,
+  RevisarAvanceDto,
   SubirAvanceDto,
 } from './dto/documento.dto.js';
 
@@ -85,30 +86,20 @@ export class DocumentosController {
       );
     });
 
-    // ── Flujo de aprobación ─────────────────────────────────────
-    router.post('/:id/documents/:type/submit', uuidParam('id'), tipoDocumento, async (req, res) => {
-      res.json(
-        await this.documentos.solicitarRevision(
-          req.user as User,
-          String(req.params.id),
-          req.params.type as TipoDocumento,
-        ),
-      );
-    });
-
+    // ── Envío formal y votos ────────────────────────────────────
     router.post(
-      '/:id/documents/:type/tutor-decision',
-      authorize('administrador', 'docente'),
+      '/:id/documents/:type/submissions',
+      authorize('universitario'),
       uuidParam('id'),
       tipoDocumento,
-      validateBody(DictamenTutorDto),
+      validateBody(EnviarEtapaDto),
       async (req, res) => {
-        res.json(
-          await this.documentos.dictaminarTutor(
+        res.status(201).json(
+          await this.documentos.enviarEtapa(
             req.user as User,
             String(req.params.id),
             req.params.type as TipoDocumento,
-            req.body as DictamenTutorDto,
+            (req.body as EnviarEtapaDto).advanceId,
           ),
         );
       },
@@ -132,7 +123,7 @@ export class DocumentosController {
 
     router.post(
       '/:id/documents/:type/jury-decision',
-      authorize('administrador', 'jurado'),
+      authorize('docente', 'jurado'),
       uuidParam('id'),
       tipoDocumento,
       validateBody(DictamenJuradoDto),
@@ -143,6 +134,22 @@ export class DocumentosController {
             String(req.params.id),
             req.params.type as TipoDocumento,
             req.body as DictamenJuradoDto,
+          ),
+        );
+      },
+    );
+
+    router.post(
+      '/advances/:advanceId/review',
+      authorize('administrador', 'docente'),
+      uuidParam('advanceId'),
+      validateBody(RevisarAvanceDto),
+      async (req, res) => {
+        res.json(
+          await this.documentos.revisarAvance(
+            req.user as User,
+            String(req.params.advanceId),
+            req.body as RevisarAvanceDto,
           ),
         );
       },

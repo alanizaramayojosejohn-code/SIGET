@@ -62,24 +62,16 @@ export class DefensasController {
       },
     );
 
+    // Registra la calificación final (0–100) y cierra el acta.
     router.put(
       '/:id/score',
-      authorize('jurado', 'docente'),
+      authorize('administrador', 'jurado', 'docente'),
       uuidParam('id'),
       validateBody(NotaDefensaDto),
       async (req, res) => {
         res.json(
           await this.defensas.calificar(req.user as User, String(req.params.id), req.body as NotaDefensaDto),
         );
-      },
-    );
-
-    router.post(
-      '/:id/close',
-      authorize('administrador', 'jurado', 'docente'),
-      uuidParam('id'),
-      async (req, res) => {
-        res.json(await this.defensas.cerrar(req.user as User, String(req.params.id)));
       },
     );
 

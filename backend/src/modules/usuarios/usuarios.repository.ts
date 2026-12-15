@@ -1,60 +1,96 @@
-import { In, Repository } from 'typeorm';
-import type {
-  DeepPartial,
-  FindManyOptions,
-  FindOneOptions,
-  FindOptionsWhere,
-} from 'typeorm';
-import { User } from './usuario.entity.js';
+import { DataSource, EntityManager, IsNull } from 'typeorm';
 import type { UserRole } from './rol-usuario.js';
+import { User } from './usuario.entity.js';
 
-/**
- * Wrapper del repositorio de usuarios: acceso a datos con consultas de dominio
- * (por email, código universitario, firebase uid o rol).
- */
+/** Datos mínimos de un usuario para validar altas masivas. */
+export type CorreoYCodigo = Pick<User, 'email' | 'studentCode'>;
+export type DocenteActivo = Pick<User, 'id' | 'email' | 'name'>;
+
+/** Acceso a datos de usuarios, con consultas con nombre de dominio. */
 export class UsuariosRepository {
-  constructor(private readonly repository: Repository<User>) {}
+  constructor(
+    private readonly db: DataSource,
+    private readonly manager: EntityManager = db.manager,
+  ) {}
 
-  /** Crea una instancia (parcial) de usuario a partir de un objeto plano. */
-  create(entityLike: DeepPartial<User>): User {
-    return this.repository.create(entityLike);
+  private get repo() {
+    return this.manager.getRepository(User);
   }
 
-  /** Lista los usuarios, opcionalmente filtrados por roles. */
-  find(options?: FindManyOptions<User>): Promise<User[]> {
-    return this.repository.find(options);
+  // ── Lectura ──────────────────────────────────────────────────
+
+  /** Usuarios por antigüedad; con `roles`, solo los de esos roles. */
+  listar(roles?: UserRole[]): Promise<User[]> {
+    const qb = this.repo.createQueryBuilder('u').orderBy('u.createdAt', 'ASC');
+    // Cuenta también a quien tiene el rol como adicional (p. ej. un docente que además es jurado).
+    if (roles?.length) qb.where('(u.role IN (:...roles) OR u.extraRoles && CAST(:roles AS user_role[]))', { roles });
+    return qb.getMany();
   }
 
-  /** Busca un usuario por sus criterios. */
-  findOne(options: FindOneOptions<User>): Promise<User | null> {
-    return this.repository.findOne(options);
+  buscarPorId(id: string): Promise<User | null> {
+    return this.repo.findOneBy({ id });
   }
 
-  /** Busca un usuario único por los criterios dados. */
-  findOneBy(where: FindOptionsWhere<User>): Promise<User | null> {
-    return this.repository.findOneBy(where);
+  /** Los usuarios que existan entre estos ids (los que no existan simplemente no vienen). */
+  buscarPorIds(ids: string[]): Promise<User[]> {
+    return this.repo.findBy(ids.map((id) => ({ id })));
   }
 
-  /** Guarda un usuario (insert o update). */
-  save(entity: User): Promise<User> {
-    return this.repository.save(entity);
+  buscarPorFirebaseUid(uid: string): Promise<User | null> {
+    return this.repo.findOneBy({ firebaseUid: uid });
   }
 
-  /** Busca todos los usuarios que cumplan alguno de los criterios. */
-  findBy(where: FindOptionsWhere<User> | FindOptionsWhere<User>[]): Promise<User[]> {
-    return this.repository.findBy(where);
+  buscarPorEmail(email: string): Promise<User | null> {
+    return this.repo.findOneBy({ email });
   }
 
-  /** Indica si existe un usuario con los criterios dados. */
-  existsBy(where: FindOptionsWhere<User>): Promise<boolean> {
-    return this.repository.existsBy(where);
+  existeEmail(email: string): Promise<boolean> {
+    return this.repo.existsBy({ email });
   }
 
-  /** Actualiza usuarios que coincidan con los criterios. */
-  update(
-    criteria: FindOptionsWhere<User>,
-    partial: DeepPartial<User>,
-  ): Promise<{ affected?: number }> {
-    return this.repository.update(criteria, partial);
+  existeCodigoEstudiante(codigo: string): Promise<boolean> {
+    return this.repo.existsBy({ studentCode: codigo });
+  }
+
+  /** Correo y código de todos los usuarios, para detectar duplicados en una importación. */
+  listarCorreosYCodigos(): Promise<CorreoYCodigo[]> {
+    return this.repo.find({ select: { email: true, studentCode: true } });
+  }
+
+  /** Docentes activos (los que pueden ser asesores). */
+  listarDocentesActivos(): Promise<DocenteActivo[]> {
+    return this.repo
+      .createQueryBuilder('u')
+      .select(['u.id', 'u.email', 'u.name'])
+      .where(`(u.role = 'docente' OR 'docente' = ANY(u.extraRoles)) AND u.active = true`)
+      .getMany();
+  }
+
+  // ── Escritura ────────────────────────────────────────────────
+
+  /** Crea y guarda un usuario. */
+  crear(datos: Partial<User>): Promise<User> {
+    return this.repo.save(this.repo.create(datos));
+  }
+
+  guardar(usuario: User): Promise<User> {
+    return this.repo.save(usuario);
+  }
+
+  async quitarObligacionDeCambiarPassword(id: string): Promise<void> {
+    await this.repo.update({ id }, { mustChangePassword: false });
+  }
+
+  async fijarUltimoAcceso(id: string, fecha: Date): Promise<void> {
+    await this.repo.update({ id }, { lastAccessAt: fecha });
+  }
+
+  /**
+   * Enlaza una cuenta preregistrada con su identidad de Firebase. Devuelve `false` si otra
+   * petición la enlazó antes (solo se enlaza mientras no tenga `firebaseUid`).
+   */
+  async enlazarFirebase(id: string, uid: string): Promise<boolean> {
+    const { affected } = await this.repo.update({ id, firebaseUid: IsNull() }, { firebaseUid: uid });
+    return Boolean(affected);
   }
 }

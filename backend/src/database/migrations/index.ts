@@ -21,6 +21,12 @@ import { CreateStudentAdvisors1730000017000 } from './1730000017000-create-stude
 import { AddDefenseScoreObservations1730000018000 } from './1730000018000-add-defense-score-observations.js';
 import { AddDefenseReschedules1730000019000 } from './1730000019000-add-defense-reschedules.js';
 import { CreateThesisDocuments1730000020000 } from './1730000020000-create-thesis-documents.js';
+import { ProjectProcessRedesign1730000021000 } from './1730000021000-project-process-redesign.js';
+import { UserExtraRoles1730000022000 } from './1730000022000-user-extra-roles.js';
+import { FormalSubmissions1730000023000 } from './1730000023000-formal-submissions.js';
+import { CreateCareers1730000024000 } from './1730000024000-create-careers.js';
+import { AddVoteChecklist1730000025000 } from './1730000025000-add-vote-checklist.js';
+import { JuryWithoutRolesAndFinalGrade1730000026000 } from './1730000026000-jury-without-roles-and-final-grade.js';
 
 /** Migraciones en orden cronológico. Se registran aquí de forma explícita (sin globs). */
 export const migrations: (new () => MigrationInterface)[] = [
@@ -45,4 +51,10 @@ export const migrations: (new () => MigrationInterface)[] = [
   AddDefenseScoreObservations1730000018000,
   AddDefenseReschedules1730000019000,
   CreateThesisDocuments1730000020000,
+  ProjectProcessRedesign1730000021000,
+  UserExtraRoles1730000022000,
+  FormalSubmissions1730000023000,
+  CreateCareers1730000024000,
+  AddVoteChecklist1730000025000,
+  JuryWithoutRolesAndFinalGrade1730000026000,
 ];

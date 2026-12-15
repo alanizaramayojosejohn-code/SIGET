@@ -19,9 +19,7 @@ export function useAsignarTutorLote({
   pendingAdvisors,
   assignmentStudents,
   advisorOptions,
-  history,
-  sessionCount,
-  actor,
+  cargarRecientes,
 }: Deps) {
   const toast = useToast()
 
@@ -64,11 +62,6 @@ export function useAsignarTutorLote({
   )
 
   const bulkTutor = computed(() => advisors.value.find((a) => a.id === bulkTutorId.value))
-
-  const bulkTutorFull = computed(() => {
-    const found = bulkTutor.value
-    return found ? found.load >= found.capacity : false
-  })
 
   const bulkRemainingQuota = computed(() => {
     const found = bulkTutor.value
@@ -120,26 +113,7 @@ export function useAsignarTutorLote({
       pendingAdvisors.value = pendingAdvisors.value.filter((row) => !doneTheses.has(row.id))
       bulkStudentIds.value = bulkStudentIds.value.filter((id) => !doneIds.has(String(id)))
       tutor.load += done.length
-      sessionCount.value += done.length
-
-      history.value = [
-        {
-          id: `h-bulk-${Date.now()}`,
-          title:
-            done.length === 1
-              ? `Tutor asignado · ${done[0].thesisCode ?? 'Sin tesis'}`
-              : `Tutor asignado a ${done.length} estudiantes`,
-          description: `${tutor.name} queda a cargo de ${
-            done.length === 1 ? `«${done[0].thesisTitle ?? done[0].name}»` : `${done.length} estudiantes`
-          }.`,
-          date: new Date().toISOString(),
-          actor: actor.value,
-          actorRole: 'Coordinación',
-          icon: 'user-check',
-          tone: 'accent',
-        },
-        ...history.value,
-      ]
+      void cargarRecientes()
     }
 
     bulkSaving.value = false
@@ -174,7 +148,6 @@ export function useAsignarTutorLote({
     someBulkSelected,
     selectedTutorStudents,
     bulkTutor,
-    bulkTutorFull,
     bulkRemainingQuota,
     bulkNeedsMoreQuota,
     toggleAllBulk,

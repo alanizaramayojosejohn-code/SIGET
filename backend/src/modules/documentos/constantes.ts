@@ -4,25 +4,24 @@ export type TipoDocumento = (typeof TIPOS_DOCUMENTO)[number];
 
 /**
  * Estados del documento de etapa. La fuente de verdad de la etapa es el documento;
- * el estado global de la tesis solo se usa para listados y filtros.
+ * el estado global de la tesis solo se usa para listados y filtros. `en_desarrollo` es
+ * el trabajo en borradores (avances); los demás siguen el último envío formal.
  */
 export const ESTADOS_DOCUMENTO = [
   'en_desarrollo',
-  'en_revision_tutor',
-  'observado_tutor',
-  'aprobado_tutor',
+  'en_designacion',
   'en_revision_jurado',
   'aprobado_jurado',
-  'rechazado_jurado',
+  'observado_jurado',
 ] as const;
 export type EstadoDocumento = (typeof ESTADOS_DOCUMENTO)[number];
 
-/** Estados en los que el estudiante puede subir una versión nueva. */
-export const ESTADOS_SUBIDA_DOCUMENTO: readonly EstadoDocumento[] = [
-  'en_desarrollo',
-  'observado_tutor',
-  'rechazado_jurado',
-];
+/** Estados en los que el estudiante puede enviar formalmente una versión a los tribunales. */
+export const ESTADOS_ENVIABLE_DOCUMENTO: readonly EstadoDocumento[] = ['en_desarrollo', 'observado_jurado'];
+
+/** Estado de un envío formal: espera tribunales, está con ellos, lo observaron o lo aprobaron. */
+export const ESTADOS_ENVIO = ['en_designacion', 'en_revision_jurado', 'observado', 'aprobado'] as const;
+export type EstadoEnvio = (typeof ESTADOS_ENVIO)[number];
 
 /** Origen del avance: contra una entrega programada del tutor o subida libre. */
 export const ORIGENES_AVANCE = ['programada', 'libre'] as const;
@@ -36,13 +35,13 @@ export type TipoObservacion = (typeof TIPOS_OBSERVACION)[number];
 export const ESTADOS_OBSERVACION = ['abierta', 'atendida', 'resuelta', 'descartada'] as const;
 export type EstadoObservacion = (typeof ESTADOS_OBSERVACION)[number];
 
-/** Momento del dictamen: aprobación del tutor o voto del jurado. */
-export const ETAPAS_DICTAMEN = ['tutor', 'jurado'] as const;
-export type EtapaDictamen = (typeof ETAPAS_DICTAMEN)[number];
-
-/** Decisión del tutor (aprueba u observa) o del jurado (aprueba o rechaza). */
-export const DECISIONES_DICTAMEN = ['aprobado', 'observado', 'rechazado'] as const;
+/** Voto del tribunal sobre un envío formal: aprueba u observa. */
+export const DECISIONES_DICTAMEN = ['aprobado', 'observado'] as const;
 export type DecisionDictamen = (typeof DECISIONES_DICTAMEN)[number];
+
+/** Resultado de la revisión del tutor sobre un avance. */
+export const ESTADOS_REVISION_AVANCE = ['pendiente', 'revisado', 'observado'] as const;
+export type EstadoRevisionAvance = (typeof ESTADOS_REVISION_AVANCE)[number];
 
 /** Roles que pueden observar un documento. */
 export const ROLES_OBSERVADORES = ['docente', 'jurado', 'administrador'] as const;

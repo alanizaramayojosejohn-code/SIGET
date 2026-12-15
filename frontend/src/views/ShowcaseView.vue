@@ -405,7 +405,7 @@ const {
           <UiDonutChart :items="chartStates" label="Tareas por estado" center-label="Tareas" />
         </UiCard>
         <UiCard class="lg:col-span-2" title="Barras horizontales con referencia" description="Nota final por tesis frente al mínimo para aprobar" icon="bar-chart">
-          <UiBarChart :items="chartScores" label="Nota final por tesis" value-label="Nota" :max="20" :reference="{ value: 11, label: 'Mínimo para aprobar' }" />
+          <UiBarChart :items="chartScores" label="Nota final por tesis" value-label="Nota" :max="100" :reference="{ value: 51, label: 'Mínimo para aprobar' }" />
         </UiCard>
       </section>
 

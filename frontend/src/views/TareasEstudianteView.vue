@@ -10,15 +10,15 @@ import {
   UiAlert,
   UiBadge,
   UiButton,
-  UiEmptyState,
-  UiIcon,
+  UiIconButton,
   UiPageHeader,
-  UiSkeleton,
+  UiTable,
   UiTabs,
   formatBytes,
   formatDate,
   formatRelative,
   type TabItem,
+  type TableColumn,
 } from '@/ui'
 
 const store = useEstudianteStore()
@@ -62,6 +62,49 @@ const visibles = computed(() =>
 )
 
 const tituloDeTarea = (id: string | null) => (id ? tareas.value.find((t) => t.id === id)?.titulo : undefined)
+
+type Fila = {
+  id: string
+  kind: 'tarea' | 'avance'
+  titulo: string
+  detalle: string
+  origen: 'programada' | 'libre'
+  avance?: (typeof avances.value)[number]
+  tareaId?: string
+}
+
+const columns: TableColumn[] = [
+  { key: 'titulo', label: 'Avance' },
+  { key: 'origen', label: 'Tipo', width: '10rem', hideOnMobile: true },
+  { key: 'estado', label: 'Estado', width: '12rem' },
+  { key: 'actions', label: '', width: '5rem', align: 'right' },
+]
+
+const filas = computed<Fila[]>(() => [
+  ...(mostrarPorEntregar.value
+    ? porEntregar.value.map<Fila>((t) => ({
+        id: `t-${t.id}`,
+        kind: 'tarea',
+        titulo: t.titulo,
+        detalle: `${store.tutorPorId(t.tutorId)?.nombre ?? ''} · entrega ${formatDate(t.limite, { year: undefined })}`,
+        origen: 'programada',
+        tareaId: t.id,
+      }))
+    : []),
+  ...visibles.value.map<Fila>((a) => ({
+    id: a.id,
+    kind: 'avance',
+    titulo: a.originalName,
+    detalle: `${a.etapa} · v${a.version} · ${formatBytes(a.sizeBytes)} · ${formatRelative(a.uploadedAt)}`,
+    origen: a.origen,
+    avance: a,
+  })),
+])
+
+function abrirFila(f: Fila) {
+  if (f.kind === 'tarea') enviarAvance(f.tareaId)
+  else if (f.avance) abrir(f.avance)
+}
 
 const cargando = computed(() => docs.cargando && !docs.documentos)
 const puedeEnviar = computed(() => !!store.tesis && docs.etapaActiva !== null)
@@ -108,85 +151,49 @@ const seleccionadoActual = computed(
       </button>
     </UiAlert>
 
-    <div v-else-if="cargando" class="flex flex-col gap-px overflow-hidden rounded-2xl border border-border">
-      <UiSkeleton v-for="n in 4" :key="n" class="h-[72px] rounded-none" />
-    </div>
-
-    <ul
-      v-else-if="visibles.length || (mostrarPorEntregar && porEntregar.length)"
-      class="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface"
-    >
-      <li v-for="t in mostrarPorEntregar ? porEntregar : []" :key="`t-${t.id}`">
-        <button
-          type="button"
-          class="group flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none sm:gap-4 sm:px-5"
-          @click="enviarAvance(t.id)"
-        >
-          <span class="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
-            <UiIcon name="clipboard-list" :size="18" />
-          </span>
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-[14.5px] font-semibold text-text group-hover:text-accent">{{ t.titulo }}</p>
-            <p class="mt-0.5 truncate text-[12.5px] text-text-muted">
-              {{ store.tutorPorId(t.tutorId)?.nombre }}
-              <span class="text-text-subtle">· entrega {{ formatDate(t.limite, { year: undefined }) }}</span>
-            </p>
-          </div>
-          <UiBadge tone="info" size="sm">Programado</UiBadge>
-          <div class="hidden w-36 shrink-0 justify-end sm:flex">
-            <UiBadge tone="warning" size="sm" icon="upload">Por entregar</UiBadge>
-          </div>
-          <UiIcon name="chevron-right" :size="16" class="shrink-0 text-text-subtle" />
-        </button>
-      </li>
-      <li v-for="a in visibles" :key="a.id">
-        <button
-          type="button"
-          class="group flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none sm:gap-4 sm:px-5"
-          @click="abrir(a)"
-        >
-          <span class="grid size-10 shrink-0 place-items-center rounded-full bg-surface-3 text-text-muted">
-            <UiIcon name="file-text" :size="18" />
-          </span>
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-[14.5px] font-semibold text-text group-hover:text-accent">{{ a.originalName }}</p>
-            <p class="mt-0.5 truncate text-[12.5px] text-text-muted">
-              {{ a.etapa }} · v{{ a.version }} · {{ formatBytes(a.sizeBytes) }}
-              <span class="text-text-subtle">· {{ formatRelative(a.uploadedAt) }}</span>
-            </p>
-          </div>
-          <div class="flex shrink-0 flex-col items-end gap-1.5">
-            <UiBadge :tone="a.origen === 'programada' ? 'info' : 'neutral'" size="sm">
-              {{ a.origen === 'programada' ? 'Programado' : 'Libre' }}
-            </UiBadge>
-            <p v-if="tituloDeTarea(a.taskId)" class="hidden max-w-48 truncate text-[12px] text-text-subtle sm:block">
-              {{ tituloDeTarea(a.taskId) }}
-            </p>
-          </div>
-          <div class="hidden w-36 shrink-0 justify-end sm:flex">
-            <UiBadge v-if="a.sentVersion" tone="info" size="sm" icon="send">Enviado</UiBadge>
-            <UiBadge v-else-if="a.reviewStatus === 'revisado'" tone="success" size="sm" icon="check-circle">Aprobado</UiBadge>
-            <UiBadge v-else-if="a.reviewStatus === 'observado'" tone="warning" size="sm" icon="alert-triangle">
-              Con observaciones
-            </UiBadge>
-            <UiBadge v-else tone="neutral" size="sm" icon="clock">En revisión</UiBadge>
-          </div>
-          <UiIcon
-            name="chevron-right"
-            :size="16"
-            class="shrink-0 text-text-subtle transition-transform group-hover:translate-x-0.5"
-          />
-        </button>
-      </li>
-    </ul>
-
-    <UiEmptyState
+    <UiTable
       v-else
-      bordered
-      icon="inbox"
-      title="Nada por aquí"
-      :description="avances.length ? 'No hay avances de este tipo.' : 'Aún no envías avances. Usa «Enviar avance» para subir el primero.'"
-    />
+      :columns="columns"
+      :rows="filas"
+      :loading="cargando"
+      fixed
+      min-width="44rem"
+      empty-icon="inbox"
+      empty-title="Nada por aquí"
+      :empty-description="avances.length ? 'No hay avances de este tipo.' : 'Aún no envías avances. Usa «Enviar avance» para subir el primero.'"
+      @row-click="abrirFila"
+    >
+      <template #cell-titulo="{ row }">
+        <p class="truncate text-[13px] font-medium text-text">{{ row.titulo }}</p>
+        <p class="truncate text-[11.5px] text-text-subtle">{{ row.detalle }}</p>
+      </template>
+
+      <template #cell-origen="{ row }">
+        <UiBadge :tone="row.origen === 'programada' ? 'info' : 'neutral'" size="sm">
+          {{ row.origen === 'programada' ? 'Programado' : 'Libre' }}
+        </UiBadge>
+        <p v-if="row.avance && tituloDeTarea(row.avance.taskId)" class="mt-0.5 truncate text-[11.5px] text-text-subtle">
+          {{ tituloDeTarea(row.avance.taskId) }}
+        </p>
+      </template>
+
+      <template #cell-estado="{ row }">
+        <UiBadge v-if="row.kind === 'tarea'" tone="warning" size="sm" icon="upload">Por entregar</UiBadge>
+        <template v-else-if="row.avance">
+          <UiBadge v-if="row.avance.sentVersion" tone="info" size="sm" icon="send">Enviado</UiBadge>
+          <UiBadge v-else-if="row.avance.reviewStatus === 'revisado'" tone="success" size="sm" icon="check-circle">Aprobado</UiBadge>
+          <UiBadge v-else-if="row.avance.reviewStatus === 'observado'" tone="warning" size="sm" icon="alert-triangle">
+            Con observaciones
+          </UiBadge>
+          <UiBadge v-else tone="neutral" size="sm" icon="clock">En revisión</UiBadge>
+        </template>
+      </template>
+
+      <template #cell-actions="{ row }">
+        <UiButton v-if="row.kind === 'tarea'" size="xs" icon="upload" @click="abrirFila(row)">Entregar</UiButton>
+        <UiIconButton v-else icon="eye" label="Ver avance" size="sm" @click="abrirFila(row)" />
+      </template>
+    </UiTable>
 
     <EnviarAvanceModal v-model:open="enviando" :tarea-inicial="tareaInicial" />
     <AvanceDetalleModal v-model:open="abierto" :avance="seleccionadoActual" />

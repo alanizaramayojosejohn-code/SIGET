@@ -73,7 +73,7 @@ describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
   const designate = (thesisId: string, body: Record<string, string>, who = T.admin) =>
     http().put(`/api/theses/${thesisId}/jury`).set(bearer(who)).send(body);
 
-  const jury = (p: string, s: string, v: string) => ({ presidentId: ids[p], secretaryId: ids[s], vocalId: ids[v] });
+  const jury = (p: string, s: string, v: string) => ({ memberIds: [ids[p], ids[s], ids[v]] });
 
   describe('cupo de asesoría', () => {
     it('un docente no supera el cupo como asesor principal', async () => {
@@ -153,15 +153,13 @@ describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
   });
 
   describe('designar jurado', () => {
-    it('designa presidente, secretario y vocal, y la tesis pasa a jurado', async () => {
+    it('designa tres tribunales sin cargos, y la tesis pasa a jurado', async () => {
       const id = await readyThesis();
       const res = await designate(id, jury('raul', 'hernan', 'lucia')).expect(200);
 
       expect(res.body.estado).toBe('jurado');
-      expect(res.body.jurado.map((j: { nombre: string; rol: string }) => [j.rol, j.nombre])).toEqual([
-        ['presidente', 'Raúl Ticona'],
-        ['secretario', 'Hernán Cáceres'],
-        ['vocal', 'Lucía Paredes'],
+      expect(res.body.jurado.map((j: { nombre: string }) => j.nombre)).toEqual([
+        'Hernán Cáceres', 'Lucía Paredes', 'Raúl Ticona',
       ]);
     });
 
@@ -183,9 +181,9 @@ describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
       const id = await readyThesis();
       await designate(id, jury('raul', 'raul', 'lucia')).expect(400);
       await designate(id, jury('carla', 'raul', 'lucia')).expect(400); // Carla es la asesora
-      await designate(id, { ...jury('raul', 'sofia', 'lucia'), vocalId: ids.diego }).expect(400); // estudiante
-      await designate(id, { ...jury('raul', 'sofia', 'lucia'), vocalId: ids.admin }).expect(400); // administrador
-      await designate(id, { ...jury('raul', 'sofia', 'lucia'), vocalId: '0190a1b2-0000-7000-8000-000000000000' }).expect(400);
+      await designate(id, { memberIds: [ids.raul, ids.sofia, ids.diego] }).expect(400); // estudiante
+      await designate(id, { memberIds: [ids.raul, ids.sofia, ids.admin] }).expect(400); // administrador
+      await designate(id, { memberIds: [ids.raul, ids.sofia, '0190a1b2-0000-7000-8000-000000000000'] }).expect(400);
 
       await http().patch(`/api/users/${ids.lucia}`).set(admin()).send({ active: false }).expect(200);
       await designate(id, jury('raul', 'sofia', 'lucia')).expect(400); // inactiva
@@ -203,9 +201,9 @@ describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
 
     it('valida el cuerpo', async () => {
       const id = await readyThesis();
-      await designate(id, { presidentId: ids.raul }).expect(400);
+      await designate(id, { memberIds: [ids.raul] }).expect(400);
       await designate(id, { ...jury('raul', 'sofia', 'lucia'), extra: 'x' }).expect(400);
-      await designate(id, { ...jury('raul', 'sofia', 'lucia'), vocalId: 'no-uuid' }).expect(400);
+      await designate(id, { memberIds: [ids.raul, ids.sofia, 'no-uuid'] }).expect(400);
       await designate('0190a1b2-0000-7000-8000-000000000000', jury('raul', 'sofia', 'lucia')).expect(404);
     });
 
@@ -213,7 +211,7 @@ describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
       const id = await readyThesis();
       await designate(id, jury('raul', 'hernan', 'lucia')).expect(200);
       const res = await designate(id, jury('sofia', 'edwin', 'raul')).expect(200);
-      expect(res.body.jurado.map((j: { nombre: string }) => j.nombre)).toEqual(['Sofía Ninaja', 'Edwin Quispe', 'Raúl Ticona']);
+      expect(res.body.jurado.map((j: { nombre: string }) => j.nombre)).toEqual(['Edwin Quispe', 'Raúl Ticona', 'Sofía Ninaja']);
       expect(await db.query('SELECT count(*)::int AS n FROM "jury_members"')).toEqual([{ n: 3 }]);
     });
 
