@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import type { AsesorCargaApi } from '@/models/tesis.model'
 import { computed, ref, watch } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { useImportarEstudiantes } from '@/composables/useImportarEstudiantes'
 import {
   PASSWORD_SUFFIX,
-  downloadCsv,
-  downloadStudentsTemplate,
-  readTable,
-  tableToStudents,
-  type StudentRowInput,
+  descargarCsv,
+  descargarPlantillaEstudiantes,
+  leerTabla,
+  tablaAEstudiantes,
+  type FilaEstudianteEntrada,
 } from '@/lib/tabular'
 import {
   UiAlert,
@@ -24,23 +24,23 @@ import {
   type SelectOption,
   type TableColumn,
 } from '@/ui'
-import type { ImportResponse, RowStatus } from '@/models/vistas.model'
+import type { RespuestaImportacion, EstadoFila } from '@/models/vistas.model'
 
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ done: [] }>()
 const toast = useToast()
 
 const files = ref<File[]>([])
-const students = ref<StudentRowInput[]>([])
-const fileError = ref('')
-const advisorId = ref<string | number | null>('')
+const students = ref<FilaEstudianteEntrada[]>([])
+const errorArchivo = ref('')
+const asesorId = ref<string | number | null>('')
 const advisors = ref<AsesorCargaApi[]>([])
-const result = ref<ImportResponse | null>(null)
+const result = ref<RespuestaImportacion | null>(null)
 const working = ref(false)
 const stage = ref<'preview' | 'done'>('preview')
-const requestError = ref('')
+const errorSolicitud = ref('')
 
-const advisorOptions = computed<SelectOption[]>(() => [
+const opcionesAsesor = computed<SelectOption[]>(() => [
   { value: '', label: 'Sin asesor por defecto' },
   ...advisors.value.map((a) => ({
     value: a.id,
@@ -52,11 +52,11 @@ const advisorOptions = computed<SelectOption[]>(() => [
 function reset() {
   files.value = []
   students.value = []
-  fileError.value = ''
+  errorArchivo.value = ''
   result.value = null
   stage.value = 'preview'
-  requestError.value = ''
-  advisorId.value = ''
+  errorSolicitud.value = ''
+  asesorId.value = ''
 }
 
 const { importarEstudiantes, listarCargaDocente } = useImportarEstudiantes()
@@ -74,62 +74,62 @@ watch(open, async (isOpen) => {
 async function run(dryRun: boolean) {
   if (!students.value.length || working.value) return
   working.value = true
-  requestError.value = ''
+  errorSolicitud.value = ''
   try {
     const data = await importarEstudiantes({
-      rows: students.value,
-      dryRun,
-      ...(advisorId.value ? { defaultAdvisorId: String(advisorId.value) } : {}),
+      filas: students.value,
+      soloValidar: dryRun,
+      ...(asesorId.value ? { asesorPorDefectoId: String(asesorId.value) } : {}),
     })
     result.value = data
     if (!dryRun) {
       stage.value = 'done'
       emit('done')
       toast.success('Alta masiva terminada', {
-        description: `${data.summary.created} cuenta(s) creada(s).`,
+        description: `${data.resumen.creadas} cuenta(s) creada(s).`,
         icon: 'check-circle',
       })
     }
   } catch (error) {
-    requestError.value = apiErrorMessage(error, 'No se pudo procesar el archivo.')
+    errorSolicitud.value = mensajeErrorApi(error, 'No se pudo procesar el archivo.')
   } finally {
     working.value = false
   }
 }
 
-async function onFiles(list: File[]) {
+async function alElegirArchivos(list: File[]) {
   files.value = list
   students.value = []
   result.value = null
-  fileError.value = ''
-  requestError.value = ''
+  errorArchivo.value = ''
+  errorSolicitud.value = ''
   const file = list[0]
   if (!file) return
   try {
-    const parsed = tableToStudents(await readTable(file))
+    const parsed = tablaAEstudiantes(await leerTabla(file))
     if (parsed.error) {
-      fileError.value = parsed.error
+      errorArchivo.value = parsed.error
       return
     }
     students.value = parsed.rows
   } catch {
-    fileError.value = 'No se pudo leer el archivo. Usa la plantilla (.xlsx o .csv).'
+    errorArchivo.value = 'No se pudo leer el archivo. Usa la plantilla (.xlsx o .csv).'
     return
   }
   await run(true)
 }
 
 // Cambiar el asesor por defecto cambia la validación.
-watch(advisorId, () => {
+watch(asesorId, () => {
   if (stage.value === 'preview' && students.value.length) void run(true)
 })
 
-const statusMeta: Record<RowStatus, { label: string; tone: BadgeTone }> = {
-  valid: { label: 'Lista', tone: 'success' },
-  invalid: { label: 'Con errores', tone: 'danger' },
-  created: { label: 'Creada', tone: 'success' },
-  partial: { label: 'Sin asesor', tone: 'warning' },
-  failed: { label: 'Falló', tone: 'danger' },
+const metaEstado: Record<EstadoFila, { label: string; tone: BadgeTone }> = {
+  valida: { label: 'Lista', tone: 'success' },
+  invalida: { label: 'Con errores', tone: 'danger' },
+  creada: { label: 'Creada', tone: 'success' },
+  parcial: { label: 'Sin asesor', tone: 'warning' },
+  fallida: { label: 'Falló', tone: 'danger' },
 }
 
 const columns: TableColumn[] = [
@@ -140,22 +140,22 @@ const columns: TableColumn[] = [
   { key: 'status', label: 'Estado', width: '13rem' },
 ]
 
-const rows = computed(() => (result.value?.rows ?? []).map((r) => ({ ...r, id: r.row })))
-const summary = computed(() => result.value?.summary ?? null)
-const canCreate = computed(() => stage.value === 'preview' && (summary.value?.valid ?? 0) > 0 && !working.value)
+const rows = computed(() => (result.value?.filas ?? []).map((r) => ({ ...r, id: r.fila })))
+const summary = computed(() => result.value?.resumen ?? null)
+const puedeCrear = computed(() => stage.value === 'preview' && (summary.value?.validas ?? 0) > 0 && !working.value)
 
-function downloadCredentials() {
-  const created = (result.value?.rows ?? []).filter((r) => r.status === 'created' || r.status === 'partial')
-  downloadCsv('credenciales-estudiantes.csv', [
+function descargarCredenciales() {
+  const created = (result.value?.filas ?? []).filter((r) => r.estado === 'creada' || r.estado === 'parcial')
+  descargarCsv('credenciales-estudiantes.csv', [
     ['nombre', 'correo', 'contrasena_provisional'],
-    ...created.map((r) => [r.name, r.email, `${r.carnet}${PASSWORD_SUFFIX}`]),
+    ...created.map((r) => [r.nombre, r.correo, `${r.carnet}${PASSWORD_SUFFIX}`]),
   ])
 }
 
-function downloadReport() {
-  downloadCsv('resultado-importacion.csv', [
+function descargarReporte() {
+  descargarCsv('resultado-importacion.csv', [
     ['fila', 'nombre', 'correo', 'estado', 'observaciones'],
-    ...(result.value?.rows ?? []).map((r) => [String(r.row), r.name, r.email, statusMeta[r.status].label, r.errors.join(' | ')]),
+    ...(result.value?.filas ?? []).map((r) => [String(r.fila), r.nombre, r.correo, metaEstado[r.estado].label, r.errores.join(' | ')]),
   ])
 }
 </script>
@@ -180,9 +180,9 @@ function downloadReport() {
 
         <div class="grid gap-4 sm:grid-cols-2">
           <UiSelect
-            v-model="advisorId"
+            v-model="asesorId"
             label="Asesor por defecto"
-            :options="advisorOptions"
+            :options="opcionesAsesor"
             hint="Se usa en las filas que no traen asesor. Sin asesor, el estudiante entrega directo."
           />
         </div>
@@ -193,34 +193,34 @@ function downloadReport() {
             label="Planilla de estudiantes"
             accept=".xlsx,.csv"
             :max-size-mb="5"
-            :error="fileError"
-            @update:model-value="onFiles"
-            @reject="(reason: string) => (fileError = reason)"
+            :error="errorArchivo"
+            @update:model-value="alElegirArchivos"
+            @reject="(reason: string) => (errorArchivo = reason)"
           />
           <div>
-            <UiButton variant="link" size="sm" icon="download" @click="downloadStudentsTemplate">
+            <UiButton variant="link" size="sm" icon="download" @click="descargarPlantillaEstudiantes">
               Descargar plantilla (.csv)
             </UiButton>
           </div>
         </div>
       </template>
 
-      <UiAlert v-if="requestError" tone="danger" title="No se pudo procesar">{{ requestError }}</UiAlert>
+      <UiAlert v-if="errorSolicitud" tone="danger" title="No se pudo procesar">{{ errorSolicitud }}</UiAlert>
 
       <!-- ── Resumen ────────────────────────────────────── -->
       <div v-if="summary" class="flex flex-wrap items-center gap-2">
         <UiBadge tone="outline" icon="users">{{ summary.total }} filas</UiBadge>
         <template v-if="stage === 'preview'">
-          <UiBadge tone="success" icon="check-circle">{{ summary.valid }} listas</UiBadge>
-          <UiBadge v-if="summary.invalid" tone="danger" icon="alert-triangle">
-            {{ summary.invalid }} con errores (se omitirán)
+          <UiBadge tone="success" icon="check-circle">{{ summary.validas }} listas</UiBadge>
+          <UiBadge v-if="summary.invalidas" tone="danger" icon="alert-triangle">
+            {{ summary.invalidas }} con errores (se omitirán)
           </UiBadge>
         </template>
         <template v-else>
-          <UiBadge tone="success" icon="check-circle">{{ summary.created }} creadas</UiBadge>
-          <UiBadge v-if="summary.partial" tone="warning" icon="alert-triangle">{{ summary.partial }} sin asesor</UiBadge>
-          <UiBadge v-if="summary.failed + summary.invalid" tone="danger" icon="x-circle">
-            {{ summary.failed + summary.invalid }} no creadas
+          <UiBadge tone="success" icon="check-circle">{{ summary.creadas }} creadas</UiBadge>
+          <UiBadge v-if="summary.parciales" tone="warning" icon="alert-triangle">{{ summary.parciales }} sin asesor</UiBadge>
+          <UiBadge v-if="summary.fallidas + summary.invalidas" tone="danger" icon="x-circle">
+            {{ summary.fallidas + summary.invalidas }} no creadas
           </UiBadge>
         </template>
       </div>
@@ -236,19 +236,19 @@ function downloadReport() {
         min-width="52rem"
       >
         <template #cell-row="{ row }">
-          <span class="text-[12px] tabular-nums text-text-muted">{{ row.row }}</span>
+          <span class="text-[12px] tabular-nums text-text-muted">{{ row.fila }}</span>
         </template>
 
         <template #cell-name="{ row }">
-          <p class="truncate text-[13px] font-medium text-text">{{ row.name || '—' }}</p>
+          <p class="truncate text-[13px] font-medium text-text">{{ row.nombre || '—' }}</p>
           <p class="font-mono text-[11px] text-text-subtle">
-            {{ row.carnet || 'sin carnet' }}<template v-if="row.studentCode"> · {{ row.studentCode }}</template>
+            {{ row.carnet || 'sin carnet' }}<template v-if="row.codigoEstudiante"> · {{ row.codigoEstudiante }}</template>
           </p>
         </template>
 
         <template #cell-email="{ row }">
-          <template v-if="row.email">
-            <p class="truncate text-[12.5px] text-text">{{ row.email }}</p>
+          <template v-if="row.correo">
+            <p class="truncate text-[12.5px] text-text">{{ row.correo }}</p>
             <p class="font-mono text-[11px] text-text-subtle">
               {{ row.carnet }}{{ PASSWORD_SUFFIX }}
               <UiBadge v-if="row.emailAdjusted" tone="warning" size="sm" class="ml-1">número añadido</UiBadge>
@@ -259,16 +259,16 @@ function downloadReport() {
 
         <template #cell-thesis="{ row }">
           <p class="line-clamp-2 text-[12px] leading-snug text-text">
-            {{ [row.career, row.mention].filter(Boolean).join(' · ') || '—' }}
+            {{ [row.carrera, row.mencion].filter(Boolean).join(' · ') || '—' }}
           </p>
-          <p class="mt-0.5 truncate text-[11.5px] text-text-subtle">{{ row.advisor?.name ?? 'Sin asesor' }}</p>
+          <p class="mt-0.5 truncate text-[11.5px] text-text-subtle">{{ row.asesor?.nombre ?? 'Sin asesor' }}</p>
         </template>
 
         <template #cell-status="{ row }">
-          <UiBadge :tone="statusMeta[row.status as RowStatus].tone" size="sm">
-            {{ statusMeta[row.status as RowStatus].label }}
+          <UiBadge :tone="metaEstado[row.estado as EstadoFila].tone" size="sm">
+            {{ metaEstado[row.estado as EstadoFila].label }}
           </UiBadge>
-          <p v-for="error in row.errors" :key="error" class="mt-1 text-[11.5px] leading-snug text-danger">{{ error }}</p>
+          <p v-for="error in row.errores" :key="error" class="mt-1 text-[11.5px] leading-snug text-danger">{{ error }}</p>
         </template>
       </UiTable>
     </div>
@@ -276,13 +276,13 @@ function downloadReport() {
     <template #footer>
       <template v-if="stage === 'preview'">
         <UiButton variant="ghost" :disabled="working" @click="open = false">Cancelar</UiButton>
-        <UiButton icon="user-plus" :loading="working" :disabled="!canCreate" @click="run(false)">
-          Crear {{ summary?.valid ?? 0 }} cuenta{{ summary?.valid === 1 ? '' : 's' }}
+        <UiButton icon="user-plus" :loading="working" :disabled="!puedeCrear" @click="run(false)">
+          Crear {{ summary?.validas ?? 0 }} cuenta{{ summary?.validas === 1 ? '' : 's' }}
         </UiButton>
       </template>
       <template v-else>
-        <UiButton variant="secondary" icon="download" @click="downloadReport">Descargar resultado</UiButton>
-        <UiButton variant="secondary" icon="lock" :disabled="!summary?.created && !summary?.partial" @click="downloadCredentials">
+        <UiButton variant="secondary" icon="download" @click="descargarReporte">Descargar resultado</UiButton>
+        <UiButton variant="secondary" icon="lock" :disabled="!summary?.creadas && !summary?.parciales" @click="descargarCredenciales">
           Descargar credenciales
         </UiButton>
         <UiButton icon="check" @click="open = false">Listo</UiButton>

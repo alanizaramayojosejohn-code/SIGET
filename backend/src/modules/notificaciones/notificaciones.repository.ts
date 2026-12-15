@@ -1,5 +1,5 @@
 import { DataSource, EntityManager, IsNull, type FindOptionsWhere } from 'typeorm';
-import { Notification } from './notificacion.entity.js';
+import { Notificacion } from './notificacion.entity.js';
 
 /** Acceso a datos de los avisos de cada usuario. */
 export class NotificacionesRepository {
@@ -14,36 +14,36 @@ export class NotificacionesRepository {
     soloNoLeidas: boolean,
     pagina: number,
     limite: number,
-  ): Promise<[Notification[], number]> {
-    const where: FindOptionsWhere<Notification> = { userId: usuarioId };
-    if (soloNoLeidas) where.readAt = IsNull();
-    return this.manager.findAndCount(Notification, {
+  ): Promise<[Notificacion[], number]> {
+    const where: FindOptionsWhere<Notificacion> = { usuarioId };
+    if (soloNoLeidas) where.leidaEn = IsNull();
+    return this.manager.findAndCount(Notificacion, {
       where,
-      order: { createdAt: 'DESC', id: 'DESC' },
+      order: { creadoEn: 'DESC', id: 'DESC' },
       skip: (pagina - 1) * limite,
       take: limite,
     });
   }
 
   contarNoLeidas(usuarioId: string): Promise<number> {
-    return this.manager.countBy(Notification, { userId: usuarioId, readAt: IsNull() });
+    return this.manager.countBy(Notificacion, { usuarioId, leidaEn: IsNull() });
   }
 
   /** Aviso del usuario (no se pueden leer los de otro), o `null`. */
-  buscarDeUsuario(id: string, usuarioId: string): Promise<Notification | null> {
-    return this.manager.findOneBy(Notification, { id, userId: usuarioId });
+  buscarDeUsuario(id: string, usuarioId: string): Promise<Notificacion | null> {
+    return this.manager.findOneBy(Notificacion, { id, usuarioId });
   }
 
-  guardar(notificacion: Notification): Promise<Notification> {
+  guardar(notificacion: Notificacion): Promise<Notificacion> {
     return this.manager.save(notificacion);
   }
 
   /** Marca como leídos todos los avisos pendientes del usuario; devuelve cuántos cambió. */
   async marcarTodasLeidas(usuarioId: string): Promise<number> {
     const { affected } = await this.manager.update(
-      Notification,
-      { userId: usuarioId, readAt: IsNull() },
-      { readAt: new Date() },
+      Notificacion,
+      { usuarioId, leidaEn: IsNull() },
+      { leidaEn: new Date() },
     );
     return affected ?? 0;
   }

@@ -1,141 +1,141 @@
 import { computed, ref, watch } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { crearUsuario } from '@/services/usuarios.service'
-import { roleMeta, useToast, type SelectOption } from '@/ui'
-import type { UserRole } from '@/models/usuario.model'
+import { metaRol, useToast, type SelectOption } from '@/ui'
+import type { RolUsuario } from '@/models/usuario.model'
 import { useCarreras } from './useCarreras'
 import { errorCodigo } from './usuarios.utils'
 
 interface Deps {
-  loadUsers: (forzar?: boolean) => Promise<unknown>
+  cargarUsuarios: (forzar?: boolean) => Promise<unknown>
 }
 
 /** Alta de un usuario (pre-registro) y apertura de la importación masiva. */
-export function useUsuarioAlta({ loadUsers }: Deps) {
+export function useUsuarioAlta({ cargarUsuarios }: Deps) {
   const toast = useToast()
 
   // ── Crear usuario (pre-registro) ───────────────────────────
 
-  const importOpen = ref(false)
-  const createOpen = ref(false)
-  const createSaving = ref(false)
-  const createName = ref('')
-  const createEmail = ref('')
-  const createRole = ref<string | number | null>('universitario')
-  const createCode = ref('')
-  const createArea = ref('')
-  const createCareer = ref<string | number | null>('')
-  const createMention = ref<string | number | null>('')
-  const createExtraRoles = ref<UserRole[]>([])
+  const importacionAbierta = ref(false)
+  const creacionAbierta = ref(false)
+  const guardandoNuevo = ref(false)
+  const nombreNuevo = ref('')
+  const correoNuevo = ref('')
+  const rolNuevo = ref<string | number | null>('universitario')
+  const codigoNuevo = ref('')
+  const areaNueva = ref('')
+  const carreraNueva = ref<string | number | null>('')
+  const mencionNueva = ref<string | number | null>('')
+  const rolesExtraNuevo = ref<RolUsuario[]>([])
 
-  const { carreraOptions, mencionOptions } = useCarreras()
-  const createMentionOptions = mencionOptions(createCareer)
+  const { opcionesCarrera, opcionesMencion } = useCarreras()
+  const opcionesMencionNueva = opcionesMencion(carreraNueva)
 
   // La mención depende de la carrera: al cambiarla se descarta la anterior.
-  watch(createCareer, () => {
-    createMention.value = ''
+  watch(carreraNueva, () => {
+    mencionNueva.value = ''
   })
   // Un universitario no combina roles, y el rol principal no puede repetirse como adicional.
-  watch(createRole, (rol) => {
-    createExtraRoles.value = rol === 'universitario' ? [] : createExtraRoles.value.filter((r) => r !== rol)
+  watch(rolNuevo, (rol) => {
+    rolesExtraNuevo.value = rol === 'universitario' ? [] : rolesExtraNuevo.value.filter((r) => r !== rol)
   })
 
-  const roleOptions: SelectOption[] = (Object.keys(roleMeta) as UserRole[]).map((role) => ({
+  const opcionesRol: SelectOption[] = (Object.keys(metaRol) as RolUsuario[]).map((role) => ({
     value: role,
-    label: roleMeta[role].label,
+    label: metaRol[role].label,
   }))
 
   /** Roles que se pueden sumar al principal (el estudiante no combina roles). */
-  const createExtraRoleOptions = computed(() =>
-    (Object.keys(roleMeta) as UserRole[])
-      .filter((role) => role !== 'universitario' && role !== createRole.value)
-      .map((role) => ({ value: role, label: roleMeta[role].label })),
+  const opcionesRolExtraNuevo = computed(() =>
+    (Object.keys(metaRol) as RolUsuario[])
+      .filter((role) => role !== 'universitario' && role !== rolNuevo.value)
+      .map((role) => ({ value: role, label: metaRol[role].label })),
   )
 
-  const createEmailError = computed(() => {
-    const email = createEmail.value.trim()
+  const errorCorreoNuevo = computed(() => {
+    const email = correoNuevo.value.trim()
     return email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? 'Escribe un correo válido.' : ''
   })
-  const createCodeError = computed(() => errorCodigo(createCode.value))
+  const errorCodigoNuevo = computed(() => errorCodigo(codigoNuevo.value))
 
-  const canCreate = computed(
+  const puedeCrear = computed(
     () =>
-      createName.value.trim().length >= 2 &&
-      Boolean(createEmail.value.trim()) &&
-      !createEmailError.value &&
-      !createCodeError.value &&
-      Boolean(createRole.value),
+      nombreNuevo.value.trim().length >= 2 &&
+      Boolean(correoNuevo.value.trim()) &&
+      !errorCorreoNuevo.value &&
+      !errorCodigoNuevo.value &&
+      Boolean(rolNuevo.value),
   )
 
-  function openCreate() {
-    createName.value = ''
-    createEmail.value = ''
-    createRole.value = 'universitario'
-    createCode.value = ''
-    createArea.value = ''
-    createCareer.value = ''
-    createMention.value = ''
-    createExtraRoles.value = []
-    createOpen.value = true
+  function abrirCreacion() {
+    nombreNuevo.value = ''
+    correoNuevo.value = ''
+    rolNuevo.value = 'universitario'
+    codigoNuevo.value = ''
+    areaNueva.value = ''
+    carreraNueva.value = ''
+    mencionNueva.value = ''
+    rolesExtraNuevo.value = []
+    creacionAbierta.value = true
   }
 
-  async function saveCreate() {
-    if (!canCreate.value || createSaving.value) return
-    const role = createRole.value as UserRole
-    const name = createName.value.trim()
-    const email = createEmail.value.trim().toLowerCase()
-    const code = createCode.value.trim()
-    const area = createArea.value.trim()
-    const career = String(createCareer.value ?? '')
-    const mention = String(createMention.value ?? '')
+  async function guardarCreacion() {
+    if (!puedeCrear.value || guardandoNuevo.value) return
+    const role = rolNuevo.value as RolUsuario
+    const name = nombreNuevo.value.trim()
+    const email = correoNuevo.value.trim().toLowerCase()
+    const code = codigoNuevo.value.trim()
+    const area = areaNueva.value.trim()
+    const career = String(carreraNueva.value ?? '')
+    const mention = String(mencionNueva.value ?? '')
 
-    createSaving.value = true
+    guardandoNuevo.value = true
     try {
       await crearUsuario({
-        name,
-        email,
-        role,
-        ...(code && role === 'universitario' ? { studentCode: code } : {}),
+        nombre: name,
+        correo: email,
+        rol: role,
+        ...(code && role === 'universitario' ? { codigoEstudiante: code } : {}),
         ...(area ? { area } : {}),
-        ...(role === 'universitario' && career ? { career } : {}),
-        ...(role === 'universitario' && career && mention ? { mention } : {}),
-        ...(role !== 'universitario' && createExtraRoles.value.length ? { extraRoles: createExtraRoles.value } : {}),
+        ...(role === 'universitario' && career ? { carrera: career } : {}),
+        ...(role === 'universitario' && career && mention ? { mencion: mention } : {}),
+        ...(role !== 'universitario' && rolesExtraNuevo.value.length ? { rolesExtra: rolesExtraNuevo.value } : {}),
       })
     } catch (error) {
-      toast.error('No se pudo crear el usuario', { description: apiErrorMessage(error), icon: 'x-circle' })
+      toast.error('No se pudo crear el usuario', { description: mensajeErrorApi(error), icon: 'x-circle' })
       return
     } finally {
-      createSaving.value = false
+      guardandoNuevo.value = false
     }
-    await loadUsers(true)
+    await cargarUsuarios(true)
 
-    createOpen.value = false
+    creacionAbierta.value = false
     toast.success('Usuario creado', {
-      description: `${name} entrará con ${email} y tendrá el rol de ${roleMeta[role].label.toLowerCase()}.`,
+      description: `${name} entrará con ${email} y tendrá el rol de ${metaRol[role].label.toLowerCase()}.`,
       icon: 'user-plus',
     })
   }
 
   return {
-    importOpen,
-    createOpen,
-    createSaving,
-    createName,
-    createEmail,
-    createRole,
-    createCode,
-    createArea,
-    createCareer,
-    createMention,
-    createExtraRoles,
-    carreraOptions,
-    createMentionOptions,
-    createExtraRoleOptions,
-    roleOptions,
-    createEmailError,
-    createCodeError,
-    canCreate,
-    openCreate,
-    saveCreate,
+    importacionAbierta,
+    creacionAbierta,
+    guardandoNuevo,
+    nombreNuevo,
+    correoNuevo,
+    rolNuevo,
+    codigoNuevo,
+    areaNueva,
+    carreraNueva,
+    mencionNueva,
+    rolesExtraNuevo,
+    opcionesCarrera,
+    opcionesMencionNueva,
+    opcionesRolExtraNuevo,
+    opcionesRol,
+    errorCorreoNuevo,
+    errorCodigoNuevo,
+    puedeCrear,
+    abrirCreacion,
+    guardarCreacion,
   }
 }

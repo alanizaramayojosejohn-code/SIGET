@@ -1,17 +1,17 @@
 import 'reflect-metadata';
 import 'dotenv/config';
-import { createApp } from './app.js';
-import { logger } from './core/logger.js';
+import { crearApp } from './app.js';
+import { registrador } from './core/registrador.js';
 
 async function bootstrap(): Promise<void> {
-  const { app, db, config } = await createApp();
+  const { app, db, config } = await crearApp();
 
   const server = app.listen(config.PORT, () => {
-    logger.info(`SIGET API (Express) en http://localhost:${config.PORT}/api · docs en /api/docs`);
+    registrador.info(`SIGET API (Express) en http://localhost:${config.PORT}/api · docs en /api/docs`);
   });
 
   const shutdown = (signal: string) => {
-    logger.info(`Cerrando por ${signal}`);
+    registrador.info(`Cerrando por ${signal}`);
     server.close(() => {
       void db.destroy().finally(() => process.exit(0));
     });
@@ -22,6 +22,6 @@ async function bootstrap(): Promise<void> {
 }
 
 bootstrap().catch((error) => {
-  logger.error({ err: error }, 'No se pudo arrancar la API');
+  registrador.error({ err: error }, 'No se pudo arrancar la API');
   process.exit(1);
 });

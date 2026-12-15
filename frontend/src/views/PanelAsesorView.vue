@@ -22,7 +22,7 @@ const auth = useAuthStore()
 const store = useAsesorStore()
 const { porRevisar, proximosEventos, maestras, estudiantes } = storeToRefs(store)
 
-const nombre = computed(() => auth.user?.name.replace(/^(Mg\.|Dr\.)\s*/, '').split(' ')[0] ?? '')
+const nombre = computed(() => auth.user?.nombre.replace(/^(Mg\.|Dr\.)\s*/, '').split(' ')[0] ?? '')
 const eventos = computed(() => proximosEventos.value.slice(0, 5))
 
 /** Lo último que llegó a la bandeja; la lista completa, del más antiguo al más reciente, está en Revisión. */
@@ -48,7 +48,7 @@ const etapaDe = (e: Estudiante) => {
 const dayFmt = (iso: string) => new Date(iso).getDate()
 const monthFmt = (iso: string) =>
   new Intl.DateTimeFormat('es-PE', { month: 'short' }).format(new Date(iso)).replace('.', '')
-const timeFmt = (iso: string) =>
+const formatoHora = (iso: string) =>
   new Intl.DateTimeFormat('es-PE', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 </script>
 
@@ -85,7 +85,7 @@ const timeFmt = (iso: string) =>
             </div>
             <div class="min-w-0 flex-1">
               <p class="truncate text-[13.5px] font-medium text-text">{{ evento.titulo }}</p>
-              <p class="truncate text-[12px] text-text-subtle">{{ evento.detalle }} · {{ timeFmt(evento.at) }}</p>
+              <p class="truncate text-[12px] text-text-subtle">{{ evento.detalle }} · {{ formatoHora(evento.at) }}</p>
             </div>
             <UiBadge :tone="eventoTipoMeta[evento.tipo].tone" size="sm" class="hidden sm:inline-flex">
               {{ eventoTipoMeta[evento.tipo].label }}

@@ -1,5 +1,5 @@
 import { computed, ref, watch } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import type { AuditoriaApi } from '@/lib/historial'
 import { listarAuditoria } from '@/services/auditoria.service'
 
@@ -24,12 +24,12 @@ export function useAuditoria() {
         pagina: pagina.value,
         limite: POR_PAGINA,
         ...(entidad.value ? { entidad: String(entidad.value) } : {}),
-        ...(accion.value ? { accion: accion.value as AuditoriaApi['action'] } : {}),
+        ...(accion.value ? { accion: accion.value as AuditoriaApi['accion'] } : {}),
       })
-      filas.value = data.items
+      filas.value = data.elementos
       total.value = data.total
     } catch (error) {
-      errorCarga.value = apiErrorMessage(error, 'No pudimos cargar la auditoría.')
+      errorCarga.value = mensajeErrorApi(error, 'No pudimos cargar la auditoría.')
     } finally {
       cargando.value = false
     }

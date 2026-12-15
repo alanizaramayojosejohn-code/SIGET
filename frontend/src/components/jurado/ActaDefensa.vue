@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useJuradoStore } from '@/stores/jurado'
 import type { Sustentacion } from '@/models/jurado.model'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { aDecimas, NOTA_APROBATORIA, NOTA_MAXIMA } from '@/lib/notas'
 import { UiBadge, UiButton, UiInput, UiTextarea, useToast } from '@/ui'
 
@@ -54,7 +54,7 @@ async function calificar() {
       icon: 'award',
     })
   } catch (error) {
-    toast.error('No se pudo registrar la calificación', { description: apiErrorMessage(error), icon: 'x-circle' })
+    toast.error('No se pudo registrar la calificación', { description: mensajeErrorApi(error), icon: 'x-circle' })
   } finally {
     guardando.value = false
   }

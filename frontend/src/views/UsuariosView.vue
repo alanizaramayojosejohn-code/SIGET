@@ -24,25 +24,25 @@ import {
   UiTooltip,
   formatDateTime,
   formatRelative,
-  roleMeta,
+  metaRol,
 } from '@/ui'
-import type { UserRow } from '@/models/vistas.model'
+import type { FilaUsuario } from '@/models/vistas.model'
 import { useUsuarios } from '@/composables/admin/useUsuarios'
 
 const {
   rows,
   loading,
-  loadError,
-  loadUsers,
+  errorDeCarga,
+  cargarUsuarios,
   scope,
   search,
   status,
   area,
   tabs,
-  statusOptions,
-  areaOptions,
-  hasFilters,
-  clearFilters,
+  opcionesEstado,
+  opcionesArea,
+  hayFiltros,
+  limpiarFiltros,
   filtered,
   page,
   perPage,
@@ -50,55 +50,55 @@ const {
   selected,
   stats,
   columns,
-  statusMeta,
-  loadTone,
-  isCurrentUser,
-  toggleActive,
+  metaEstado,
+  tonoCarga,
+  esUsuarioActual,
+  alternarActivo,
   bulkDeactivate,
-  profileOpen,
+  perfilAbierto,
   profile,
-  profileTheses,
-  profileName,
-  profileEmail,
-  profileEmailLocked,
-  profileEmailError,
-  profileRole,
-  profileCode,
-  profileArea,
-  profileCareer,
-  profileMention,
-  profileExtraRoles,
-  profileMentionOptions,
-  profileExtraRoleOptions,
-  profileCodeError,
-  profileSaving,
-  canSaveProfile,
-  openProfile,
-  saveProfile,
-  toggleProfileActive,
-  importOpen,
-  createOpen,
-  createSaving,
-  createName,
-  createEmail,
-  createRole,
-  createCode,
-  createArea,
-  createCareer,
-  createMention,
-  createExtraRoles,
-  carreraOptions,
-  createMentionOptions,
-  createExtraRoleOptions,
-  roleOptions,
-  createEmailError,
-  createCodeError,
-  canCreate,
-  openCreate,
-  saveCreate,
-  exportMenu,
-  exportUsers,
-  onExport,
+  tesisPerfil,
+  nombrePerfil,
+  correoPerfil,
+  correoPerfilBloqueado,
+  errorCorreoPerfil,
+  rolPerfil,
+  codigoPerfil,
+  areaPerfil,
+  carreraPerfil,
+  mencionPerfil,
+  rolesExtraPerfil,
+  opcionesMencionPerfil,
+  opcionesRolExtraPerfil,
+  errorCodigoPerfil,
+  guardandoPerfil,
+  puedeGuardarPerfil,
+  abrirPerfil,
+  guardarPerfil,
+  alternarActivoPerfil,
+  importacionAbierta,
+  creacionAbierta,
+  guardandoNuevo,
+  nombreNuevo,
+  correoNuevo,
+  rolNuevo,
+  codigoNuevo,
+  areaNueva,
+  carreraNueva,
+  mencionNueva,
+  rolesExtraNuevo,
+  opcionesCarrera,
+  opcionesMencionNueva,
+  opcionesRolExtraNuevo,
+  opcionesRol,
+  errorCorreoNuevo,
+  errorCodigoNuevo,
+  puedeCrear,
+  abrirCreacion,
+  guardarCreacion,
+  menuExportar,
+  exportarUsuarios,
+  alExportar,
   crumbs,
 } = useUsuarios()
 </script>
@@ -117,7 +117,7 @@ const {
       </template>
 
       <template #actions>
-        <UiDropdown align="end" :items="exportMenu" label="Exportar" @select="onExport">
+        <UiDropdown align="end" :items="menuExportar" label="Exportar" @select="alExportar">
           <template #trigger>
             <UiButton variant="secondary" icon="download" icon-right="chevron-down">
               Exportar
@@ -125,18 +125,18 @@ const {
           </template>
         </UiDropdown>
 
-        <UiButton variant="secondary" icon="upload" @click="importOpen = true">
+        <UiButton variant="secondary" icon="upload" @click="importacionAbierta = true">
           Importar estudiantes
         </UiButton>
 
-        <UiButton icon="user-plus" @click="openCreate">Nuevo usuario</UiButton>
+        <UiButton icon="user-plus" @click="abrirCreacion">Nuevo usuario</UiButton>
       </template>
     </UiPageHeader>
 
-    <UiAlert v-if="loadError" tone="danger" title="No se pudo cargar">
-      {{ loadError }}
+    <UiAlert v-if="errorDeCarga" tone="danger" title="No se pudo cargar">
+      {{ errorDeCarga }}
       <template #actions>
-        <UiButton size="sm" variant="secondary" icon="refresh-cw" @click="loadUsers()">Reintentar</UiButton>
+        <UiButton size="sm" variant="secondary" icon="refresh-cw" @click="cargarUsuarios()">Reintentar</UiButton>
       </template>
     </UiAlert>
 
@@ -167,17 +167,17 @@ const {
         </div>
 
         <div class="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
-          <UiSelect v-model="status" :options="statusOptions" size="sm" icon="filter" />
-          <UiSelect v-model="area" :options="areaOptions" size="sm" icon="tag" />
+          <UiSelect v-model="status" :options="opcionesEstado" size="sm" icon="filter" />
+          <UiSelect v-model="area" :options="opcionesArea" size="sm" icon="tag" />
         </div>
 
         <UiButton
-          v-if="hasFilters"
+          v-if="hayFiltros"
           variant="ghost"
           size="sm"
           icon="x"
           class="shrink-0"
-          @click="clearFilters"
+          @click="limpiarFiltros"
         >
           Limpiar
         </UiButton>
@@ -210,7 +210,7 @@ const {
         <UiButton size="xs" variant="secondary" icon="lock" @click="bulkDeactivate">
           Desactivar
         </UiButton>
-        <UiButton size="xs" variant="secondary" icon="download" @click="exportUsers(rows.filter((r) => selected.includes(r.id)), 'xlsx')">
+        <UiButton size="xs" variant="secondary" icon="download" @click="exportarUsuarios(rows.filter((r) => selected.includes(r.id)), 'xlsx')">
           Exportar
         </UiButton>
         <UiButton size="xs" variant="ghost" icon="x" @click="selected = []">
@@ -228,7 +228,7 @@ const {
       selectable
       fixed
       min-width="68rem"
-      @row-click="(row: UserRow) => openProfile(row)"
+      @row-click="(row: FilaUsuario) => abrirPerfil(row)"
     >
       <template #cell-name="{ row }">
         <div class="flex items-center gap-2.5">
@@ -236,7 +236,7 @@ const {
           <div class="min-w-0">
             <p class="flex items-center gap-1.5 truncate text-[13px] font-medium text-text">
               {{ row.name }}
-              <UiBadge v-if="isCurrentUser(row)" tone="outline" size="sm">Tú</UiBadge>
+              <UiBadge v-if="esUsuarioActual(row)" tone="outline" size="sm">Tú</UiBadge>
             </p>
             <p class="truncate text-[11.5px] text-text-subtle">{{ row.email }}</p>
           </div>
@@ -245,15 +245,15 @@ const {
 
       <template #cell-role="{ row }">
         <div class="flex flex-wrap items-center gap-1">
-          <UiBadge :tone="roleMeta[row.role].tone" :icon="roleMeta[row.role].icon" size="sm">
-            {{ roleMeta[row.role].label }}
+          <UiBadge :tone="metaRol[row.role].tone" :icon="metaRol[row.role].icon" size="sm">
+            {{ metaRol[row.role].label }}
           </UiBadge>
           <UiTooltip
-            v-for="extra in row.secondaryRoles"
+            v-for="extra in row.rolesSecundarios"
             :key="extra"
-            :content="`También ${roleMeta[extra].label.toLowerCase()}`"
+            :content="`También ${metaRol[extra].label.toLowerCase()}`"
           >
-            <UiBadge tone="outline" :icon="roleMeta[extra].icon" size="sm" class="size-5 justify-center px-0!" />
+            <UiBadge tone="outline" :icon="metaRol[extra].icon" size="sm" class="size-5 justify-center px-0!" />
           </UiTooltip>
         </div>
       </template>
@@ -264,14 +264,14 @@ const {
       </template>
 
       <template #cell-status="{ row }">
-        <UiBadge :tone="statusMeta[row.status].tone" :icon="statusMeta[row.status].icon" size="sm">
-          {{ statusMeta[row.status].label }}
+        <UiBadge :tone="metaEstado[row.status].tone" :icon="metaEstado[row.status].icon" size="sm">
+          {{ metaEstado[row.status].label }}
         </UiBadge>
       </template>
 
       <template #cell-load="{ row }">
         <div v-if="row.capacity" class="flex flex-col gap-1">
-          <UiProgress :value="row.load" :max="row.capacity" size="xs" :tone="loadTone(row)" />
+          <UiProgress :value="row.load" :max="row.capacity" size="xs" :tone="tonoCarga(row)" />
           <span class="text-[11px] tabular-nums text-text-muted">{{ row.load }} / {{ row.capacity }}</span>
         </div>
         <span v-else-if="row.role === 'universitario'" class="text-[11.5px] text-text-muted">
@@ -294,14 +294,14 @@ const {
       <template #cell-actions="{ row }">
         <div class="flex items-center justify-end gap-1" @click.stop>
           <UiTooltip content="Editar usuario">
-            <UiIconButton icon="pencil" label="Editar usuario" size="sm" @click="openProfile(row)" />
+            <UiIconButton icon="pencil" label="Editar usuario" size="sm" @click="abrirPerfil(row)" />
           </UiTooltip>
-          <UiTooltip v-if="!isCurrentUser(row)" :content="row.status === 'inactivo' ? 'Activar cuenta' : 'Desactivar cuenta'">
+          <UiTooltip v-if="!esUsuarioActual(row)" :content="row.status === 'inactivo' ? 'Activar cuenta' : 'Desactivar cuenta'">
             <UiIconButton
               :icon="row.status === 'inactivo' ? 'user-check' : 'user-x'"
               :label="row.status === 'inactivo' ? 'Activar cuenta' : 'Desactivar cuenta'"
               size="sm"
-              @click="toggleActive(row)"
+              @click="alternarActivo(row)"
             />
           </UiTooltip>
         </div>
@@ -313,7 +313,7 @@ const {
           title="Ningún usuario coincide"
           description="Prueba con otros filtros o limpia la búsqueda."
         >
-          <UiButton v-if="hasFilters" size="sm" variant="secondary" icon="x" @click="clearFilters">
+          <UiButton v-if="hayFiltros" size="sm" variant="secondary" icon="x" @click="limpiarFiltros">
             Limpiar filtros
           </UiButton>
         </UiEmptyState>
@@ -324,10 +324,10 @@ const {
       </template>
     </UiTable>
 
-    <ImportEstudiantesModal v-model:open="importOpen" @done="loadUsers(true)" />
+    <ImportEstudiantesModal v-model:open="importacionAbierta" @done="cargarUsuarios(true)" />
 
     <!-- ── Perfil del usuario ───────────────────────────── -->
-    <UiModal v-model:open="profileOpen" title="Editar usuario" icon="pencil" size="lg">
+    <UiModal v-model:open="perfilAbierto" title="Editar usuario" icon="pencil" size="lg">
       <div v-if="profile" class="flex flex-col gap-6">
         <div class="flex items-center gap-3">
           <UiAvatar :name="profile.name" size="lg" />
@@ -335,13 +335,13 @@ const {
             <p class="truncate text-[15px] font-semibold text-text">{{ profile.name }}</p>
             <p class="truncate text-[12.5px] text-text-muted">{{ profile.email }}</p>
             <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <UiBadge :tone="roleMeta[profile.role].tone" :icon="roleMeta[profile.role].icon" size="sm">
-                {{ roleMeta[profile.role].label }}
+              <UiBadge :tone="metaRol[profile.role].tone" :icon="metaRol[profile.role].icon" size="sm">
+                {{ metaRol[profile.role].label }}
               </UiBadge>
-              <UiBadge :tone="statusMeta[profile.status].tone" :icon="statusMeta[profile.status].icon" size="sm">
-                {{ statusMeta[profile.status].label }}
+              <UiBadge :tone="metaEstado[profile.status].tone" :icon="metaEstado[profile.status].icon" size="sm">
+                {{ metaEstado[profile.status].label }}
               </UiBadge>
-              <UiBadge v-if="isCurrentUser(profile)" tone="primary" size="sm">Tú</UiBadge>
+              <UiBadge v-if="esUsuarioActual(profile)" tone="primary" size="sm">Tú</UiBadge>
             </div>
           </div>
         </div>
@@ -367,46 +367,46 @@ const {
 
         <section class="flex flex-col gap-4">
           <h3 class="text-[12px] font-semibold tracking-wide text-text-subtle uppercase">Datos</h3>
-          <UiInput v-model="profileName" label="Nombre completo" required />
+          <UiInput v-model="nombrePerfil" label="Nombre completo" required />
           <UiInput
-            v-model="profileEmail"
+            v-model="correoPerfil"
             type="email"
             label="Correo institucional"
-            :disabled="profileEmailLocked"
-            :error="profileEmailError"
-            :hint="profileEmailLocked ? 'La cuenta ya inició sesión: el correo no se puede cambiar.' : undefined"
+            :disabled="correoPerfilBloqueado"
+            :error="errorCorreoPerfil"
+            :hint="correoPerfilBloqueado ? 'La cuenta ya inició sesión: el correo no se puede cambiar.' : undefined"
           />
           <UiSelect
-            v-model="profileRole"
+            v-model="rolPerfil"
             label="Rol"
-            :options="roleOptions"
-            :disabled="isCurrentUser(profile)"
-            :hint="isCurrentUser(profile) ? 'No puedes cambiar tu propio rol.' : undefined"
+            :options="opcionesRol"
+            :disabled="esUsuarioActual(profile)"
+            :hint="esUsuarioActual(profile) ? 'No puedes cambiar tu propio rol.' : undefined"
           />
           <UiInput
-            v-if="profileRole === 'universitario'"
-            v-model="profileCode"
+            v-if="rolPerfil === 'universitario'"
+            v-model="codigoPerfil"
             label="Código universitario"
             placeholder="2019-45088"
-            :error="profileCodeError"
+            :error="errorCodigoPerfil"
           />
-          <UiInput v-else v-model="profileArea" label="Área o especialidad" placeholder="Ingeniería de software" />
-          <template v-if="profileRole === 'universitario'">
-            <UiSelect v-model="profileCareer" label="Carrera" :options="carreraOptions" />
+          <UiInput v-else v-model="areaPerfil" label="Área o especialidad" placeholder="Ingeniería de software" />
+          <template v-if="rolPerfil === 'universitario'">
+            <UiSelect v-model="carreraPerfil" label="Carrera" :options="opcionesCarrera" />
             <UiSelect
-              v-model="profileMention"
+              v-model="mencionPerfil"
               label="Mención"
-              :options="profileMentionOptions"
-              :disabled="!profileCareer"
-              :hint="profileCareer ? undefined : 'Elige primero la carrera.'"
+              :options="opcionesMencionPerfil"
+              :disabled="!carreraPerfil"
+              :hint="carreraPerfil ? undefined : 'Elige primero la carrera.'"
             />
           </template>
-          <fieldset v-if="profileRole !== 'universitario'" class="flex flex-col gap-2">
+          <fieldset v-if="rolPerfil !== 'universitario'" class="flex flex-col gap-2">
             <legend class="mb-1 text-[13px] font-medium text-text">Roles adicionales</legend>
             <UiCheckbox
-              v-for="opt in profileExtraRoleOptions"
+              v-for="opt in opcionesRolExtraPerfil"
               :key="opt.value"
-              v-model="profileExtraRoles"
+              v-model="rolesExtraPerfil"
               :value="opt.value"
               :label="opt.label"
             />
@@ -416,9 +416,9 @@ const {
 
         <section class="flex flex-col gap-3">
           <h3 class="text-[12px] font-semibold tracking-wide text-text-subtle uppercase">Expedientes</h3>
-          <ul v-if="profileTheses.length" class="flex flex-col gap-2">
+          <ul v-if="tesisPerfil.length" class="flex flex-col gap-2">
             <li
-              v-for="t in profileTheses"
+              v-for="t in tesisPerfil"
               :key="t.id"
               class="rounded-xl border border-border bg-surface-2 p-3"
             >
@@ -436,16 +436,16 @@ const {
 
       <template #footer>
         <UiButton
-          v-if="profile && !isCurrentUser(profile)"
+          v-if="profile && !esUsuarioActual(profile)"
           :variant="profile.status === 'inactivo' ? 'secondary' : 'danger-soft'"
           :icon="profile.status === 'inactivo' ? 'check-circle' : 'lock'"
-          @click="toggleProfileActive"
+          @click="alternarActivoPerfil"
         >
           {{ profile.status === 'inactivo' ? 'Activar cuenta' : 'Desactivar cuenta' }}
         </UiButton>
         <span class="flex-1" />
-        <UiButton variant="ghost" @click="profileOpen = false">Cerrar</UiButton>
-        <UiButton icon="check" :loading="profileSaving" :disabled="!canSaveProfile" @click="saveProfile">
+        <UiButton variant="ghost" @click="perfilAbierto = false">Cerrar</UiButton>
+        <UiButton icon="check" :loading="guardandoPerfil" :disabled="!puedeGuardarPerfil" @click="guardarPerfil">
           Guardar cambios
         </UiButton>
       </template>
@@ -453,53 +453,53 @@ const {
 
     <!-- ── Modal: nuevo usuario ─────────────────────────── -->
     <UiModal
-      v-model:open="createOpen"
+      v-model:open="creacionAbierta"
       title="Nuevo usuario"
       description="Registra a la persona con su rol. Al ingresar con este correo institucional, su cuenta quedará enlazada."
       icon="user-plus"
       size="md"
     >
       <div class="flex flex-col gap-4">
-        <UiInput v-model="createName" label="Nombre completo" required placeholder="Diego Mamani Peralta" />
+        <UiInput v-model="nombreNuevo" label="Nombre completo" required placeholder="Diego Mamani Peralta" />
         <UiInput
-          v-model="createEmail"
+          v-model="correoNuevo"
           type="email"
           label="Correo institucional"
           required
           placeholder="nombre.apellido@sistemas.edu.bo"
-          :error="createEmailError"
+          :error="errorCorreoNuevo"
         />
-        <UiSelect v-model="createRole" label="Rol" required :options="roleOptions" />
+        <UiSelect v-model="rolNuevo" label="Rol" required :options="opcionesRol" />
         <UiInput
-          v-if="createRole === 'universitario'"
-          v-model="createCode"
+          v-if="rolNuevo === 'universitario'"
+          v-model="codigoNuevo"
           label="Código universitario"
           placeholder="2019-45088"
-          :error="createCodeError"
+          :error="errorCodigoNuevo"
           hint="Formato AAAA-NNNNN. Opcional."
         />
         <UiInput
-          v-if="createRole !== 'universitario'"
-          v-model="createArea"
+          v-if="rolNuevo !== 'universitario'"
+          v-model="areaNueva"
           label="Área o especialidad"
           placeholder="Ingeniería de software"
         />
-        <template v-if="createRole === 'universitario'">
-          <UiSelect v-model="createCareer" label="Carrera" :options="carreraOptions" />
+        <template v-if="rolNuevo === 'universitario'">
+          <UiSelect v-model="carreraNueva" label="Carrera" :options="opcionesCarrera" />
           <UiSelect
-            v-model="createMention"
+            v-model="mencionNueva"
             label="Mención"
-            :options="createMentionOptions"
-            :disabled="!createCareer"
-            :hint="createCareer ? undefined : 'Elige primero la carrera.'"
+            :options="opcionesMencionNueva"
+            :disabled="!carreraNueva"
+            :hint="carreraNueva ? undefined : 'Elige primero la carrera.'"
           />
         </template>
-        <fieldset v-if="createRole !== 'universitario'" class="flex flex-col gap-2">
+        <fieldset v-if="rolNuevo !== 'universitario'" class="flex flex-col gap-2">
           <legend class="mb-1 text-[13px] font-medium text-text">Roles adicionales</legend>
           <UiCheckbox
-            v-for="opt in createExtraRoleOptions"
+            v-for="opt in opcionesRolExtraNuevo"
             :key="opt.value"
-            v-model="createExtraRoles"
+            v-model="rolesExtraNuevo"
             :value="opt.value"
             :label="opt.label"
           />
@@ -508,8 +508,8 @@ const {
       </div>
 
       <template #footer>
-        <UiButton variant="ghost" @click="createOpen = false">Cancelar</UiButton>
-        <UiButton icon="check" :loading="createSaving" :disabled="!canCreate" @click="saveCreate">
+        <UiButton variant="ghost" @click="creacionAbierta = false">Cancelar</UiButton>
+        <UiButton icon="check" :loading="guardandoNuevo" :disabled="!puedeCrear" @click="guardarCreacion">
           Crear usuario
         </UiButton>
       </template>

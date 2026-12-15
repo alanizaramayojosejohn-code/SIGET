@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
-import { AUDIT_ACTIONS, type AuditAction } from '../registro-auditoria.entity.js';
+import { ACCIONES_AUDITORIA, type AccionAuditoria } from '../registro-auditoria.entity.js';
 
 export class ConsultaAuditoria {
   @IsOptional()
@@ -24,20 +24,20 @@ export class ConsultaAuditoria {
 
   @IsOptional()
   @IsUUID()
-  idEntidad?: string;
+  entidadId?: string;
 
   /** Usuario que hizo el cambio. */
   @IsOptional()
   @IsUUID()
-  idActor?: string;
+  actorId?: string;
 
   @IsOptional()
   @IsUUID()
   tesisId?: string;
 
   @IsOptional()
-  @IsIn(AUDIT_ACTIONS)
-  accion?: AuditAction;
+  @IsIn(ACCIONES_AUDITORIA)
+  accion?: AccionAuditoria;
 }
 
 /** El historial de una tesis admite los mismos filtros, salvo el de tesis (va en la ruta). */

@@ -6,12 +6,12 @@ import { leerRolActivo } from '@/lib/rolActivo'
 export const http = axios.create({ baseURL: API_URL, timeout: 30_000 })
 
 http.interceptors.request.use(async (config) => {
-  const { getIdToken } = await import('@/lib/firebase')
-  const token = await getIdToken()
+  const { obtenerIdToken } = await import('@/lib/firebase')
+  const token = await obtenerIdToken()
   if (token) config.headers.set('Authorization', `Bearer ${token}`)
   // El perfil se pide sin rol: de él sale la lista de roles entre los que se elige.
   const rol = leerRolActivo()
-  if (rol && config.url !== '/auth/me') config.headers.set('X-Active-Role', rol)
+  if (rol && config.url !== '/auth/yo') config.headers.set('X-Active-Role', rol)
   return config
 })
 
@@ -19,10 +19,10 @@ http.interceptors.request.use(async (config) => {
 export async function listarTodo<T>(url: string, params: object = {}): Promise<T[]> {
   const todo: T[] = []
   for (let pagina = 1; ; pagina++) {
-    const { data } = await http.get<{ data: T[]; total: number }>(url, {
+    const { data } = await http.get<{ datos: T[]; total: number }>(url, {
       params: { ...params, pagina, limite: 100 },
     })
-    todo.push(...data.data)
-    if (!data.data.length || todo.length >= data.total) return todo
+    todo.push(...data.datos)
+    if (!data.datos.length || todo.length >= data.total) return todo
   }
 }

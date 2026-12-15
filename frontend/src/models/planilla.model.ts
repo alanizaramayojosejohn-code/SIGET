@@ -1,4 +1,4 @@
-export interface StudentRowInput {
+export interface FilaEstudianteEntrada {
   nombres: string
   apellidos: string
   carnet: string
@@ -8,8 +8,8 @@ export interface StudentRowInput {
   asesor?: string
 }
 
-export interface ParsedStudents {
-  rows: StudentRowInput[]
+export interface EstudiantesLeidos {
+  rows: FilaEstudianteEntrada[]
   /** Problema que impide usar el archivo (faltan columnas, está vacío…). */
   error: string | null
 }

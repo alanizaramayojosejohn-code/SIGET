@@ -1,53 +1,53 @@
 import { IsIn, IsISO8601, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
-import { EVENT_KINDS, type EventKind } from '../constantes.js';
+import { TIPOS_EVENTO, type TipoEvento } from '../constantes.js';
 
 export class CrearEventoDto {
   /** reunion: con un estudiante · hito: fecha global del periodo (coordinación). */
-  @IsIn(EVENT_KINDS)
-  kind: EventKind;
+  @IsIn(TIPOS_EVENTO)
+  tipo: TipoEvento;
 
   @IsString()
   @Length(3, 200)
-  title: string;
+  titulo: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(1000)
-  detail?: string;
+  detalle?: string;
 
   @IsISO8601({ strict: true })
-  startsAt: string;
+  iniciaEn: string;
 
   @IsOptional()
   @IsString()
   @Length(1, 200)
-  location?: string;
+  lugar?: string;
 
   /** Obligatorio en una reunión; no se admite en un hito. */
   @IsOptional()
   @IsUUID()
-  thesisId?: string;
+  tesisId?: string;
 }
 
 export class ActualizarEventoDto {
   @IsOptional()
   @IsString()
   @Length(3, 200)
-  title?: string;
+  titulo?: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(1000)
-  detail?: string;
+  detalle?: string;
 
   @IsOptional()
   @IsISO8601({ strict: true })
-  startsAt?: string;
+  iniciaEn?: string;
 
   @IsOptional()
   @IsString()
   @Length(1, 200)
-  location?: string;
+  lugar?: string;
 }
 
 export class ConsultaCronograma {

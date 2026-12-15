@@ -11,7 +11,7 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
-import { USER_ROLES as ROLES_USUARIO, type UserRole as RolUsuario } from '../rol-usuario.js';
+import { ROLES_USUARIO as ROLES_USUARIO, type RolUsuario as RolUsuario } from '../rol-usuario.js';
 
 export class ActualizarUsuarioDto {
   /** Solo se puede cambiar mientras la cuenta no se haya vinculado a Firebase (primer ingreso). */
@@ -19,27 +19,27 @@ export class ActualizarUsuarioDto {
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   @IsEmail()
   @MaxLength(255)
-  email?: string;
+  correo?: string;
 
   @IsOptional()
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @Length(2, 200)
-  name?: string;
+  nombre?: string;
 
   @IsOptional()
   @IsIn(ROLES_USUARIO)
-  role?: RolUsuario;
+  rol?: RolUsuario;
 
   @IsOptional()
   @IsArray()
   @ArrayUnique()
   @IsIn(ROLES_USUARIO, { each: true })
-  extraRoles?: RolUsuario[];
+  rolesExtra?: RolUsuario[];
 
   @IsOptional()
   @Matches(/^\d{4}-\d{5}$/, { message: 'studentCode debe tener el formato AAAA-NNNNN' })
-  studentCode?: string;
+  codigoEstudiante?: string;
 
   @IsOptional()
   @IsString()
@@ -50,15 +50,15 @@ export class ActualizarUsuarioDto {
   @IsString()
   @MaxLength(120)
   /** `null` o vacío quita la carrera. */
-  career?: string | null;
+  carrera?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(120)
   /** `null` o vacío quita la mención. */
-  mention?: string | null;
+  mencion?: string | null;
 
   @IsOptional()
   @IsBoolean()
-  active?: boolean;
+  activo?: boolean;
 }

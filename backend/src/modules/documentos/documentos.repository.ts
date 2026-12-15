@@ -1,6 +1,6 @@
 import { DataSource, EntityManager } from 'typeorm';
 import { v7 as uuidv7 } from 'uuid';
-import { Task } from '../asignaciones/tarea.entity.js';
+import { Tarea } from '../asignaciones/tarea.entity.js';
 import { MiembroJurado } from '../tesis/miembro-jurado.entity.js';
 import { Tesis } from '../tesis/tesis.entity.js';
 import { AvanceDocumento } from './avance.entity.js';
@@ -11,7 +11,7 @@ import { ObservacionAvance } from './observacion-avance.entity.js';
 import { VotoEnvio } from './voto-envio.entity.js';
 
 /** Relaciones con las que se arma la vista de un avance. */
-const OBSERVACIONES_DE_AVANCE = { observations: { author: true, resolver: true } } as const;
+const OBSERVACIONES_DE_AVANCE = { observaciones: { autor: true, resolutor: true } } as const;
 
 /**
  * Acceso a datos de documentos de etapa, avances, observaciones y dictámenes.
@@ -36,13 +36,13 @@ export class DocumentosRepository {
       .getRepository(DocumentoTesis)
       .createQueryBuilder('d')
       .leftJoinAndSelect('d.avances', 'a')
-      .leftJoinAndSelect('a.observations', 'o')
-      .leftJoinAndSelect('o.author', 'oa')
-      .leftJoinAndSelect('o.resolver', 'or')
+      .leftJoinAndSelect('a.observaciones', 'o')
+      .leftJoinAndSelect('o.autor', 'oa')
+      .leftJoinAndSelect('o.resolutor', 'or')
       .leftJoinAndSelect('d.envios', 'de')
       .leftJoinAndSelect('de.votos', 'dv')
       .leftJoinAndSelect('dv.actor', 'dva')
-      .where('d.thesisId = :tesisId', { tesisId })
+      .where('d.tesisId = :tesisId', { tesisId })
       .orderBy('d.tipo', 'ASC')
       .addOrderBy('a.version', 'ASC')
       .addOrderBy('de.version', 'ASC')
@@ -51,7 +51,7 @@ export class DocumentosRepository {
 
   /** Documento de una etapa (sin relaciones), o `null`. */
   buscarPorTipo(tesisId: string, tipo: TipoDocumento): Promise<DocumentoTesis | null> {
-    return this.manager.findOne(DocumentoTesis, { where: { thesisId: tesisId, tipo } });
+    return this.manager.findOne(DocumentoTesis, { where: { tesisId, tipo } });
   }
 
   /** Documento con todos sus avances, observaciones y dictámenes, o `null`. */
@@ -74,9 +74,9 @@ export class DocumentosRepository {
   /** Crea el documento de la etapa si todavía no existe (idempotente). */
   async abrirDocumento(tesisId: string, tipo: TipoDocumento): Promise<void> {
     await this.manager.query(
-      `INSERT INTO "thesis_documents" ("id", "thesis_id", "type", "status")
+      `INSERT INTO "documentos_tesis" ("id", "tesis_id", "tipo", "estado")
        VALUES ($1, $2, $3, 'en_desarrollo')
-       ON CONFLICT ("thesis_id", "type") DO NOTHING`,
+       ON CONFLICT ("tesis_id", "tipo") DO NOTHING`,
       [uuidv7(), tesisId, tipo],
     );
   }
@@ -85,14 +85,14 @@ export class DocumentosRepository {
 
   listarAvances(documentoId: string): Promise<AvanceDocumento[]> {
     return this.manager.find(AvanceDocumento, {
-      where: { documentId: documentoId },
+      where: { documentoId },
       relations: OBSERVACIONES_DE_AVANCE,
       order: { version: 'ASC' },
     });
   }
 
   async ultimaVersion(documentoId: string): Promise<number> {
-    return (await this.manager.maximum(AvanceDocumento, 'version', { documentId: documentoId })) ?? 0;
+    return (await this.manager.maximum(AvanceDocumento, 'version', { documentoId })) ?? 0;
   }
 
   crearAvance(datos: Partial<AvanceDocumento>): Promise<AvanceDocumento> {
@@ -108,7 +108,7 @@ export class DocumentosRepository {
   buscarAvanceConTesisCompleta(id: string): Promise<AvanceDocumento | null> {
     return this.manager.findOne(AvanceDocumento, {
       where: { id },
-      relations: { document: { thesis: { tutores: { tutor: true }, jurado: { jurado: true }, estudiante: true } } },
+      relations: { documento: { tesis: { tutores: { tutor: true }, jurado: { jurado: true }, estudiante: true } } },
     });
   }
 
@@ -116,7 +116,7 @@ export class DocumentosRepository {
   buscarAvanceConTesis(id: string): Promise<AvanceDocumento | null> {
     return this.manager.findOne(AvanceDocumento, {
       where: { id },
-      relations: { document: { thesis: { tutores: { tutor: true }, jurado: { jurado: true } } } },
+      relations: { documento: { tesis: { tutores: { tutor: true }, jurado: { jurado: true } } } },
     });
   }
 
@@ -138,14 +138,14 @@ export class DocumentosRepository {
   }
 
   buscarObservacion(id: string): Promise<ObservacionAvance | null> {
-    return this.manager.findOne(ObservacionAvance, { where: { id }, relations: { author: true, resolver: true } });
+    return this.manager.findOne(ObservacionAvance, { where: { id }, relations: { autor: true, resolutor: true } });
   }
 
   listarObservaciones(avanceId: string): Promise<ObservacionAvance[]> {
     return this.manager.find(ObservacionAvance, {
-      where: { advanceId: avanceId },
-      relations: { author: true, resolver: true },
-      order: { createdAt: 'ASC' },
+      where: { avanceId },
+      relations: { autor: true, resolutor: true },
+      order: { creadoEn: 'ASC' },
     });
   }
 
@@ -154,9 +154,9 @@ export class DocumentosRepository {
     return this.manager.findOne(ObservacionAvance, {
       where: { id },
       relations: {
-        author: true,
-        resolver: true,
-        advance: { document: { thesis: { tutores: true, jurado: true } } },
+        autor: true,
+        resolutor: true,
+        avance: { documento: { tesis: { tutores: true, jurado: true } } },
       },
     });
   }
@@ -166,7 +166,7 @@ export class DocumentosRepository {
   /** Último envío formal de la etapa (mayor versión), o `null` si nunca se envió. */
   ultimoEnvio(documentoId: string): Promise<EnvioFormal | null> {
     return this.manager.findOne(EnvioFormal, {
-      where: { documentId: documentoId },
+      where: { documentoId },
       order: { version: 'DESC' },
       relations: { votos: { actor: true } },
     });
@@ -179,11 +179,11 @@ export class DocumentosRepository {
 
   /** ¿Este avance ya se envió formalmente alguna vez? */
   avanceYaEnviado(avanceId: string): Promise<boolean> {
-    return this.manager.existsBy(EnvioFormal, { advanceId: avanceId });
+    return this.manager.existsBy(EnvioFormal, { avanceId });
   }
 
   async ultimaVersionEnvio(documentoId: string): Promise<number> {
-    return (await this.manager.maximum(EnvioFormal, 'version', { documentId: documentoId })) ?? 0;
+    return (await this.manager.maximum(EnvioFormal, 'version', { documentoId })) ?? 0;
   }
 
   crearEnvio(datos: Partial<EnvioFormal>): Promise<EnvioFormal> {
@@ -204,11 +204,11 @@ export class DocumentosRepository {
   }
 
   haVotado(envioId: string, actorId: string): Promise<boolean> {
-    return this.manager.existsBy(VotoEnvio, { submissionId: envioId, actorId });
+    return this.manager.existsBy(VotoEnvio, { envioId, actorId });
   }
 
   votosDe(envioId: string): Promise<VotoEnvio[]> {
-    return this.manager.find(VotoEnvio, { where: { submissionId: envioId } });
+    return this.manager.find(VotoEnvio, { where: { envioId } });
   }
 
   // ── Datos de otros módulos que el flujo necesita en la misma transacción ──
@@ -218,24 +218,24 @@ export class DocumentosRepository {
     return this.manager.find(MiembroJurado, { where: { tesisId } });
   }
 
-  buscarTarea(id: string): Promise<Task | null> {
-    return this.manager.findOne(Task, { where: { id } });
+  buscarTarea(id: string): Promise<Tarea | null> {
+    return this.manager.findOne(Tarea, { where: { id } });
   }
 
   /** Entrega programada con candado, para cambiar su estado junto con el avance. */
-  bloquearTarea(id: string): Promise<Task | null> {
-    return this.manager.findOne(Task, { where: { id }, lock: { mode: 'pessimistic_write' } });
+  bloquearTarea(id: string): Promise<Tarea | null> {
+    return this.manager.findOne(Tarea, { where: { id }, lock: { mode: 'pessimistic_write' } });
   }
 
-  async guardarTarea(tarea: Task): Promise<void> {
+  async guardarTarea(tarea: Tarea): Promise<void> {
     await this.manager.save(tarea);
   }
 
   /** Último avance que responde a la entrega programada. */
   ultimoAvanceDeTarea(tareaId: string): Promise<AvanceDocumento | null> {
     return this.manager.findOne(AvanceDocumento, {
-      where: { taskId: tareaId },
-      order: { createdAt: 'DESC', id: 'DESC' },
+      where: { tareaId },
+      order: { creadoEn: 'DESC', id: 'DESC' },
     });
   }
 
@@ -245,7 +245,7 @@ export class DocumentosRepository {
 
   /** ¿La entrega programada existe y pertenece a la tesis? */
   tareaPerteneceATesis(tareaId: string, tesisId: string): Promise<boolean> {
-    return this.manager.existsBy(Task, { id: tareaId, thesisId: tesisId });
+    return this.manager.existsBy(Tarea, { id: tareaId, tesisId });
   }
 
   /** Cambia el estado de la tesis; debe compartir transacción con el cambio del documento. */

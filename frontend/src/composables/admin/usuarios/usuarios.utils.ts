@@ -1,6 +1,6 @@
 import type { BadgeTone, IconName, TableColumn } from '@/ui'
 import type { TesisApiCompleta } from '@/models/tesis.model'
-import type { AccountStatus, UserApi, UserRow } from '@/models/vistas.model'
+import type { EstadoCuenta, UsuarioDetalleApi, FilaUsuario } from '@/models/vistas.model'
 
 /** Tope de tesis por docente (el mismo que muestra el indicador «Docentes sin cupo»). */
 export const TUTOR_CAPACITY = 8
@@ -12,31 +12,31 @@ export function errorCodigo(code: string): string {
   return limpio && !STUDENT_CODE_FORMAT.test(limpio) ? 'Usa el formato AAAA-NNNNN (ej. 2019-45088).' : ''
 }
 
-export function statusOf(u: Pick<UserApi, 'active' | 'firebaseUid'>): AccountStatus {
-  if (!u.active) return 'inactivo'
-  return u.firebaseUid === null ? 'pendiente' : 'activo'
+export function estadoDe(u: Pick<UsuarioDetalleApi, 'activo' | 'uidFirebase'>): EstadoCuenta {
+  if (!u.activo) return 'inactivo'
+  return u.uidFirebase === null ? 'pendiente' : 'activo'
 }
 
-export function toRow(u: UserApi, theses: TesisApiCompleta[], capacidad: number = TUTOR_CAPACITY): UserRow {
+export function aFila(u: UsuarioDetalleApi, theses: TesisApiCompleta[], capacidad: number = TUTOR_CAPACITY): FilaUsuario {
   const advising = theses.filter((t) => t.tutores.some((tutor) => tutor.id === u.id)).length
-  const ownThesis = theses.filter((t) => t.estudiante.id === u.id).length
-  const isTutor = u.role === 'docente'
+  const tesisPropia = theses.filter((t) => t.estudiante.id === u.id).length
+  const soyTutor = u.rol === 'docente'
 
   return {
     id: u.id,
-    name: u.name,
-    email: u.email,
-    role: u.role,
-    secondaryRoles: u.extraRoles ?? [],
-    code: u.studentCode,
+    name: u.nombre,
+    email: u.correo,
+    role: u.rol,
+    rolesSecundarios: u.rolesExtra ?? [],
+    code: u.codigoEstudiante,
     area: u.area ?? '—',
-    career: u.career ?? null,
-    mention: u.mention ?? null,
-    status: statusOf(u),
-    load: isTutor ? advising : ownThesis,
-    capacity: isTutor ? capacidad : null,
-    lastAccess: u.lastAccessAt,
-    createdAt: u.createdAt ?? null,
+    career: u.carrera ?? null,
+    mention: u.mencion ?? null,
+    status: estadoDe(u),
+    load: soyTutor ? advising : tesisPropia,
+    capacity: soyTutor ? capacidad : null,
+    lastAccess: u.ultimoAccesoEn,
+    createdAt: u.creadoEn ?? null,
   }
 }
 
@@ -50,13 +50,13 @@ export const columns: TableColumn[] = [
   { key: 'actions', label: '', width: '6.5rem', align: 'right' },
 ]
 
-export const statusMeta: Record<AccountStatus, { label: string; tone: BadgeTone; icon: IconName }> = {
+export const metaEstado: Record<EstadoCuenta, { label: string; tone: BadgeTone; icon: IconName }> = {
   activo: { label: 'Activo', tone: 'success', icon: 'check-circle' },
   pendiente: { label: 'Pendiente', tone: 'warning', icon: 'mail' },
   inactivo: { label: 'Inactivo', tone: 'outline', icon: 'lock' },
 }
 
-export function loadTone(row: UserRow) {
+export function tonoCarga(row: FilaUsuario) {
   if (!row.capacity) return 'accent' as const
   const pct = (row.load / row.capacity) * 100
   if (pct >= 100) return 'danger' as const
@@ -64,7 +64,7 @@ export function loadTone(row: UserRow) {
   return 'accent' as const
 }
 
-export const accountLabel: Record<AccountStatus, string> = {
+export const etiquetaCuenta: Record<EstadoCuenta, string> = {
   activo: 'Activo',
   inactivo: 'Inactivo',
   pendiente: 'Sin ingresar',

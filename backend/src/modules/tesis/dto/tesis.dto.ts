@@ -34,12 +34,12 @@ export class AsignacionTutorDto {
   tutorId: string;
 
   @IsIn(ROLES_TUTOR)
-  role: RolTutor;
+  rol: RolTutor;
 }
 
 export class FijarRolTutorDto {
   @IsIn(ROLES_TUTOR)
-  role: RolTutor;
+  rol: RolTutor;
 }
 
 /** Cambio de asesor: el nuevo docente que reemplaza al asesor actual. */
@@ -50,28 +50,28 @@ export class ReasignarAsesorDto {
 
 export class CrearTesisDto {
   @IsUUID()
-  studentId: string;
+  estudianteId: string;
 
   @IsString()
   @Length(5, 500)
-  title: string;
+  titulo: string;
 
   @IsString()
   @Length(2, 120)
-  line: string;
+  linea: string;
 
   @IsIn(MODALIDADES_TESIS)
-  modality: ModalidadTesis;
+  modalidad: ModalidadTesis;
 
   @Matches(/^\d{4}-(I|II)$/, { message: 'periodo debe tener el formato AAAA-I o AAAA-II' })
-  period: string;
+  periodo: string;
 
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(5)
   @ValidateNested({ each: true })
   @Type(() => AsignacionTutorDto)
-  tutors?: AsignacionTutorDto[];
+  tutores?: AsignacionTutorDto[];
 }
 
 export class ActualizarTesisDto {
@@ -98,18 +98,18 @@ export class ActualizarTesisDto {
 export class RegistrarTemaDto {
   @IsString()
   @Length(5, 500)
-  title: string;
+  titulo: string;
 
   @IsString()
   @Length(10, 3000)
-  description: string;
+  descripcion: string;
 
   @IsString()
   @Length(2, 120)
-  line: string;
+  linea: string;
 
   @IsIn(MODALIDADES_TESIS)
-  modality: ModalidadTesis;
+  modalidad: ModalidadTesis;
 }
 
 /** Cambios que el estudiante puede hacer a su tema mientras no esté aprobado. */
@@ -117,21 +117,21 @@ export class ActualizarTemaDto {
   @IsOptional()
   @IsString()
   @Length(5, 500)
-  title?: string;
+  titulo?: string;
 
   @IsOptional()
   @IsString()
   @Length(10, 3000)
-  description?: string;
+  descripcion?: string;
 
   @IsOptional()
   @IsString()
   @Length(2, 120)
-  line?: string;
+  linea?: string;
 
   @IsOptional()
   @IsIn(MODALIDADES_TESIS)
-  modality?: ModalidadTesis;
+  modalidad?: ModalidadTesis;
 }
 
 /** Decisión del asesor sobre el tema. */
@@ -142,7 +142,7 @@ export class DictamenTemaDto {
   @IsOptional()
   @IsString()
   @MaxLength(1000)
-  comment?: string;
+  comentario?: string;
 }
 
 export class ConsultaTesis {
@@ -185,5 +185,5 @@ export class DesignarJuradoDto {
   @ArrayMinSize(TAMANO_TRIBUNAL)
   @ArrayMaxSize(TAMANO_TRIBUNAL)
   @IsUUID('all', { each: true })
-  memberIds: string[];
+  juradoIds: string[];
 }

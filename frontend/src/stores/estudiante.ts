@@ -4,7 +4,7 @@ import type { TipoDocumento } from '@/models/documento.model'
 import type { TesisApiCompleta } from '@/models/tesis.model'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { errorStatus } from '@/lib/apiErrorMessage'
+import { estadoHttpDe } from '@/lib/mensajeErrorApi'
 import { listarAgenda } from '@/services/agenda.service'
 import { actualizarObservacion, subirAvance } from '@/services/documentos.service'
 import {
@@ -89,7 +89,7 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     }
     for (const t of origen) {
       if (!vistos.has(t.tutor.id)) {
-        vistos.set(t.tutor.id, { id: t.tutor.id, nombre: t.tutor.name, cargo: 'Tutor', area: '', email: '' })
+        vistos.set(t.tutor.id, { id: t.tutor.id, nombre: t.tutor.nombre, cargo: 'Tutor', area: '', email: '' })
       }
     }
     tutores.value = [...vistos.values()]
@@ -99,12 +99,12 @@ export const useEstudianteStore = defineStore('estudiante', () => {
   async function cargarAgenda() {
     try {
       eventos.value = (await listarAgenda()).map<Evento>((i) => ({
-        id: `${i.ref.type}-${i.id}`,
-        titulo: i.title,
-        detalle: i.detail,
-        at: i.startsAt,
-        tipo: i.kind,
-        lugar: i.location ?? undefined,
+        id: `${i.ref.tipo}-${i.id}`,
+        titulo: i.titulo,
+        detalle: i.detalle,
+        at: i.iniciaEn,
+        tipo: i.tipo,
+        lugar: i.lugar ?? undefined,
       }))
     } catch {
       /* el panel sigue funcionando sin cronograma */
@@ -145,7 +145,7 @@ export const useEstudianteStore = defineStore('estudiante', () => {
       tareasApi = lista
       armarTutores(lista)
       // El listado solo trae cuántas observaciones hay: se piden las de las tareas que las tienen.
-      await Promise.all(lista.filter((t) => t.openObservations > 0).map((t) => cargarTarea(t.id)))
+      await Promise.all(lista.filter((t) => t.observacionesAbiertas > 0).map((t) => cargarTarea(t.id)))
     } catch {
       errorCarga.value = 'No pudimos cargar tus tareas. Inténtalo de nuevo.'
     } finally {
@@ -170,7 +170,7 @@ export const useEstudianteStore = defineStore('estudiante', () => {
     } catch (error) {
       tesis.value = null
       // 404: el estudiante aún no tiene tesis registrada; no es un error de carga.
-      if (errorStatus(error) === 404) {
+      if (estadoHttpDe(error) === 404) {
         try {
           tutoresReservados.value = (await listarMisAsesores()).map((t) => ({
             id: t.id,

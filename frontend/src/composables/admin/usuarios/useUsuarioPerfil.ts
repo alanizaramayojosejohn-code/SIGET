@@ -1,143 +1,143 @@
 import { computed, ref, watch, type Ref } from 'vue'
-import { confirmar, roleMeta, useToast } from '@/ui'
-import type { UserRole } from '@/models/usuario.model'
+import { confirmar, metaRol, useToast } from '@/ui'
+import type { RolUsuario } from '@/models/usuario.model'
 import type { TesisApiCompleta } from '@/models/tesis.model'
-import type { UserPatch, UserRow } from '@/models/vistas.model'
+import type { CambiosUsuario, FilaUsuario } from '@/models/vistas.model'
 import { useCarreras } from './useCarreras'
 import { errorCodigo } from './usuarios.utils'
 
 interface Deps {
-  rows: Ref<UserRow[]>
+  rows: Ref<FilaUsuario[]>
   thesesCache: Ref<TesisApiCompleta[]>
-  patchUser: (row: UserRow, body: UserPatch) => Promise<boolean>
-  toggleActive: (row: UserRow) => Promise<boolean>
-  isCurrentUser: (row: { id: string }) => boolean
+  aplicarCambiosUsuario: (row: FilaUsuario, body: CambiosUsuario) => Promise<boolean>
+  alternarActivo: (row: FilaUsuario) => Promise<boolean>
+  esUsuarioActual: (row: { id: string }) => boolean
 }
 
 /** Edición de un usuario: datos, roles, expedientes en los que participa y activar/desactivar la cuenta. */
-export function useUsuarioPerfil({ rows, thesesCache, patchUser, toggleActive, isCurrentUser }: Deps) {
+export function useUsuarioPerfil({ rows, thesesCache, aplicarCambiosUsuario, alternarActivo, esUsuarioActual }: Deps) {
   const toast = useToast()
 
   // ── Perfil del usuario ─────────────────────────────────────
 
-  const profileOpen = ref(false)
-  const profileId = ref('')
-  const profileName = ref('')
-  const profileEmail = ref('')
-  const profileRole = ref<string | number | null>(null)
-  const profileCode = ref('')
-  const profileArea = ref('')
-  const profileCareer = ref<string | number | null>('')
-  const profileMention = ref<string | number | null>('')
-  const profileExtraRoles = ref<UserRole[]>([])
-  const profileSaving = ref(false)
+  const perfilAbierto = ref(false)
+  const perfilId = ref('')
+  const nombrePerfil = ref('')
+  const correoPerfil = ref('')
+  const rolPerfil = ref<string | number | null>(null)
+  const codigoPerfil = ref('')
+  const areaPerfil = ref('')
+  const carreraPerfil = ref<string | number | null>('')
+  const mencionPerfil = ref<string | number | null>('')
+  const rolesExtraPerfil = ref<RolUsuario[]>([])
+  const guardandoPerfil = ref(false)
 
-  const { mencionOptions } = useCarreras()
-  const profileMentionOptions = mencionOptions(profileCareer)
+  const { opcionesMencion } = useCarreras()
+  const opcionesMencionPerfil = opcionesMencion(carreraPerfil)
 
   // Si la mención ya no pertenece a la carrera elegida se descarta (sin tocar nada mientras carga el catálogo).
-  watch(profileCareer, (carrera) => {
+  watch(carreraPerfil, (carrera) => {
     if (!carrera) {
-      profileMention.value = ''
+      mencionPerfil.value = ''
       return
     }
-    const opciones = profileMentionOptions.value
-    if (opciones.length && !opciones.some((o) => o.value === profileMention.value)) profileMention.value = ''
+    const opciones = opcionesMencionPerfil.value
+    if (opciones.length && !opciones.some((o) => o.value === mencionPerfil.value)) mencionPerfil.value = ''
   })
   // Un universitario no combina roles, y el rol principal no puede repetirse como adicional.
-  watch(profileRole, (rol) => {
-    profileExtraRoles.value = rol === 'universitario' ? [] : profileExtraRoles.value.filter((r) => r !== rol)
+  watch(rolPerfil, (rol) => {
+    rolesExtraPerfil.value = rol === 'universitario' ? [] : rolesExtraPerfil.value.filter((r) => r !== rol)
   })
 
-  const profileExtraRoleOptions = computed(() =>
-    (Object.keys(roleMeta) as UserRole[])
-      .filter((role) => role !== 'universitario' && role !== profileRole.value)
-      .map((role) => ({ value: role, label: roleMeta[role].label })),
+  const opcionesRolExtraPerfil = computed(() =>
+    (Object.keys(metaRol) as RolUsuario[])
+      .filter((role) => role !== 'universitario' && role !== rolPerfil.value)
+      .map((role) => ({ value: role, label: metaRol[role].label })),
   )
 
   /** Siempre la fila vigente: si se guarda un cambio, el perfil se actualiza solo. */
-  const profile = computed(() => rows.value.find((r) => r.id === profileId.value) ?? null)
+  const profile = computed(() => rows.value.find((r) => r.id === perfilId.value) ?? null)
 
-  function fillProfileForm(row: UserRow) {
-    profileName.value = row.name
-    profileEmail.value = row.email
-    profileRole.value = row.role
-    profileCode.value = row.code ?? ''
-    profileArea.value = row.area === '—' ? '' : row.area
-    profileCareer.value = row.career ?? ''
-    profileMention.value = row.mention ?? ''
-    profileExtraRoles.value = [...row.secondaryRoles]
+  function llenarFormularioPerfil(row: FilaUsuario) {
+    nombrePerfil.value = row.name
+    correoPerfil.value = row.email
+    rolPerfil.value = row.role
+    codigoPerfil.value = row.code ?? ''
+    areaPerfil.value = row.area === '—' ? '' : row.area
+    carreraPerfil.value = row.career ?? ''
+    mencionPerfil.value = row.mention ?? ''
+    rolesExtraPerfil.value = [...row.rolesSecundarios]
   }
 
-  function openProfile(row: UserRow) {
-    profileId.value = row.id
-    fillProfileForm(row)
-    profileOpen.value = true
+  function abrirPerfil(row: FilaUsuario) {
+    perfilId.value = row.id
+    llenarFormularioPerfil(row)
+    perfilAbierto.value = true
   }
 
-  const tutorLabel: Record<string, string> = { asesor: 'Asesor', coasesor: 'Coasesor', metodologo: 'Metodólogo' }
+  const etiquetaTutor: Record<string, string> = { asesor: 'Asesor', coasesor: 'Coasesor', metodologo: 'Metodólogo' }
 
   /** Expedientes en los que participa esta persona, con su papel en cada uno. */
-  const profileTheses = computed(() => {
+  const tesisPerfil = computed(() => {
     const user = profile.value
     if (!user) return []
     return thesesCache.value.flatMap((t) => {
       const roles: string[] = []
       if (t.estudiante.id === user.id) roles.push('Estudiante')
       const tutor = t.tutores.find((x) => x.id === user.id)
-      if (tutor) roles.push(tutorLabel[tutor.rol] ?? tutor.rol)
+      if (tutor) roles.push(etiquetaTutor[tutor.rol] ?? tutor.rol)
       if (t.jurado.some((x) => x.id === user.id)) roles.push('Tribunal')
       return roles.length ? [{ ...t, relation: roles.join(' · ') }] : []
     })
   })
 
-  const profileCodeError = computed(() => errorCodigo(profileCode.value))
+  const errorCodigoPerfil = computed(() => errorCodigo(codigoPerfil.value))
 
   /** El correo solo se cambia mientras la cuenta no haya iniciado sesión (después queda ligada a Firebase). */
-  const profileEmailLocked = computed(() => Boolean(profile.value?.lastAccess))
-  const profileEmailError = computed(() => {
-    const value = profileEmail.value.trim()
-    if (!value || profileEmailLocked.value) return ''
+  const correoPerfilBloqueado = computed(() => Boolean(profile.value?.lastAccess))
+  const errorCorreoPerfil = computed(() => {
+    const value = correoPerfil.value.trim()
+    if (!value || correoPerfilBloqueado.value) return ''
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? '' : 'Correo no válido.'
   })
 
   /** Solo se envía lo que cambió; el backend no admite vaciar código ni área, pero sí carrera y mención. */
-  const profilePatch = computed<UserPatch>(() => {
+  const cambiosPerfil = computed<CambiosUsuario>(() => {
     const row = profile.value
     if (!row) return {}
-    const name = profileName.value.trim()
-    const email = profileEmail.value.trim().toLowerCase()
-    const code = profileCode.value.trim()
-    const areaValue = profileArea.value.trim()
-    const esUniversitario = profileRole.value === 'universitario'
-    const career = String(profileCareer.value ?? '')
-    const mention = career ? String(profileMention.value ?? '') : ''
-    const extras = esUniversitario ? [] : profileExtraRoles.value
-    const previos = row.secondaryRoles
+    const name = nombrePerfil.value.trim()
+    const email = correoPerfil.value.trim().toLowerCase()
+    const code = codigoPerfil.value.trim()
+    const valorArea = areaPerfil.value.trim()
+    const esUniversitario = rolPerfil.value === 'universitario'
+    const career = String(carreraPerfil.value ?? '')
+    const mention = career ? String(mencionPerfil.value ?? '') : ''
+    const extras = esUniversitario ? [] : rolesExtraPerfil.value
+    const previos = row.rolesSecundarios
     const extrasCambiaron = extras.length !== previos.length || extras.some((r) => !previos.includes(r))
     return {
-      ...(name.length >= 2 && name !== row.name ? { name } : {}),
-      ...(!profileEmailLocked.value && email && email !== row.email.toLowerCase() ? { email } : {}),
-      ...(profileRole.value && profileRole.value !== row.role ? { role: profileRole.value as UserRole } : {}),
-      ...(code && code !== row.code ? { studentCode: code } : {}),
-      ...(areaValue && areaValue !== row.area ? { area: areaValue } : {}),
-      ...(esUniversitario && career !== (row.career ?? '') ? { career: career || null } : {}),
-      ...(esUniversitario && mention !== (row.mention ?? '') ? { mention: mention || null } : {}),
-      ...(extrasCambiaron ? { extraRoles: extras } : {}),
+      ...(name.length >= 2 && name !== row.name ? { nombre: name } : {}),
+      ...(!correoPerfilBloqueado.value && email && email !== row.email.toLowerCase() ? { correo: email } : {}),
+      ...(rolPerfil.value && rolPerfil.value !== row.role ? { rol: rolPerfil.value as RolUsuario } : {}),
+      ...(code && code !== row.code ? { codigoEstudiante: code } : {}),
+      ...(valorArea && valorArea !== row.area ? { area: valorArea } : {}),
+      ...(esUniversitario && career !== (row.career ?? '') ? { carrera: career || null } : {}),
+      ...(esUniversitario && mention !== (row.mention ?? '') ? { mencion: mention || null } : {}),
+      ...(extrasCambiaron ? { rolesExtra: extras } : {}),
     }
   })
 
-  const canSaveProfile = computed(
-    () => !profileCodeError.value && !profileEmailError.value && profileName.value.trim().length >= 2 && Object.keys(profilePatch.value).length > 0,
+  const puedeGuardarPerfil = computed(
+    () => !errorCodigoPerfil.value && !errorCorreoPerfil.value && nombrePerfil.value.trim().length >= 2 && Object.keys(cambiosPerfil.value).length > 0,
   )
 
-  async function saveProfile() {
+  async function guardarPerfil() {
     const row = profile.value
-    if (!row || !canSaveProfile.value || profileSaving.value) return
-    const cambio = profilePatch.value
+    if (!row || !puedeGuardarPerfil.value || guardandoPerfil.value) return
+    const cambio = cambiosPerfil.value
     // Cambiar el rol o los roles adicionales cambia lo que la persona puede ver y hacer: se confirma.
-    if (cambio.role || cambio.extraRoles) {
-      const rolNuevo = cambio.role ? roleMeta[cambio.role].label.toLowerCase() : null
+    if (cambio.rol || cambio.rolesExtra) {
+      const rolNuevo = cambio.rol ? metaRol[cambio.rol].label.toLowerCase() : null
       const confirmado = await confirmar({
         title: '¿Cambiar los roles de esta cuenta?',
         description: rolNuevo
@@ -149,44 +149,44 @@ export function useUsuarioPerfil({ rows, thesesCache, patchUser, toggleActive, i
       })
       if (!confirmado) return
     }
-    profileSaving.value = true
-    const ok = await patchUser(row, cambio)
-    profileSaving.value = false
+    guardandoPerfil.value = true
+    const ok = await aplicarCambiosUsuario(row, cambio)
+    guardandoPerfil.value = false
     if (ok) {
       const updated = profile.value
-      if (updated) fillProfileForm(updated)
-      profileOpen.value = false
+      if (updated) llenarFormularioPerfil(updated)
+      perfilAbierto.value = false
       toast.success('Perfil actualizado', { description: updated?.name ?? row.name, icon: 'check-circle' })
     }
   }
 
-  async function toggleProfileActive() {
+  async function alternarActivoPerfil() {
     const row = profile.value
-    if (!row || isCurrentUser(row)) return
-    await toggleActive(row)
+    if (!row || esUsuarioActual(row)) return
+    await alternarActivo(row)
   }
 
   return {
-    profileOpen,
+    perfilAbierto,
     profile,
-    profileTheses,
-    profileName,
-    profileEmail,
-    profileEmailLocked,
-    profileEmailError,
-    profileRole,
-    profileCode,
-    profileArea,
-    profileCareer,
-    profileMention,
-    profileExtraRoles,
-    profileMentionOptions,
-    profileExtraRoleOptions,
-    profileCodeError,
-    profileSaving,
-    canSaveProfile,
-    openProfile,
-    saveProfile,
-    toggleProfileActive,
+    tesisPerfil,
+    nombrePerfil,
+    correoPerfil,
+    correoPerfilBloqueado,
+    errorCorreoPerfil,
+    rolPerfil,
+    codigoPerfil,
+    areaPerfil,
+    carreraPerfil,
+    mencionPerfil,
+    rolesExtraPerfil,
+    opcionesMencionPerfil,
+    opcionesRolExtraPerfil,
+    errorCodigoPerfil,
+    guardandoPerfil,
+    puedeGuardarPerfil,
+    abrirPerfil,
+    guardarPerfil,
+    alternarActivoPerfil,
   }
 }

@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
-import { createDataSource } from './src/db/data-source.js';
-import { loadConfig } from './src/config/env.js';
+import { crearDataSource } from './src/db/fuente-datos.js';
+import { cargarConfig } from './src/config/entorno.js';
 
 async function main() {
   // 1) crear esquema siget_test en la DB actual (siget)
@@ -16,7 +16,7 @@ async function main() {
 
   // 2) cargar config y crear DataSource apuntando al mismo servidor pero con el esquema via URL options
   // Usamos process.env pero sobrescribimos DATABASE_URL para incluir options
-  const config = loadConfig({
+  const config = cargarConfig({
     ...process.env,
     DATABASE_URL: 'postgres://siget:siget@localhost:5432/siget?options=-c%20search_path%3Dsiget_test%2Cpublic',
     NODE_ENV: 'test' as NodeJS.ProcessEnv['NODE_ENV'],
@@ -25,7 +25,7 @@ async function main() {
   console.log('config loaded, DATABASE_URL:', config.DATABASE_URL);
 
   // creamos el DataSource (ejecuta migrations)
-  const ds = await createDataSource(config);
+  const ds = await crearDataSource(config);
   console.log('DataSource initialized');
 
   // 3) verificar esquema actual y cantidad de tablas en siget_test

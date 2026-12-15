@@ -57,15 +57,15 @@ export class ImportarEstudiantesDto {
   @ArrayMaxSize(MAX_FILAS_IMPORTACION)
   @ValidateNested({ each: true })
   @Type(() => FilaImportacionDto)
-  rows: FilaImportacionDto[];
+  filas: FilaImportacionDto[];
 
   /** Asesor para las filas que no traen asesor propio. */
   @IsOptional()
   @IsUUID()
-  defaultAdvisorId?: string;
+  asesorPorDefectoId?: string;
 
   /** true: solo valida y muestra el resultado, sin crear nada. */
   @IsOptional()
   @IsBoolean()
-  dryRun?: boolean;
+  soloValidar?: boolean;
 }

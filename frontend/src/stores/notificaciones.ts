@@ -39,8 +39,8 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
   async function cargar() {
     try {
       const data = await listarNotificaciones()
-      items.value = data.data
-      noLeidasApi.value = data.unread
+      items.value = data.datos
+      noLeidasApi.value = data.noLeidas
     } catch {
       /* sin avisos: la campana queda como estaba */
     }
@@ -70,8 +70,8 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
 
   async function marcarLeida(id: string) {
     const n = items.value.find((x) => x.id === id)
-    if (!n || n.readAt) return
-    n.readAt = new Date().toISOString()
+    if (!n || n.leidaEn) return
+    n.leidaEn = new Date().toISOString()
     noLeidasApi.value = Math.max(0, noLeidasApi.value - 1)
     try {
       await marcarNotificacionLeida(id)
@@ -82,7 +82,7 @@ export const useNotificacionesStore = defineStore('notificaciones', () => {
 
   async function marcarTodas() {
     const ahora = new Date().toISOString()
-    for (const n of items.value) n.readAt ??= ahora
+    for (const n of items.value) n.leidaEn ??= ahora
     noLeidasApi.value = 0
     try {
       await marcarTodasLeidas()

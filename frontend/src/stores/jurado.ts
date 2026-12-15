@@ -1,7 +1,7 @@
 import { aSustentacion, aTesisAsignada } from '@/models/jurado.mapper'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { NOTA_APROBATORIA, ordenarProximas } from '@/lib/notas'
 import type { DocumentoApi, TesisDocumentosApi, TipoDocumento } from '@/models/documento.model'
 import type { Sustentacion, TesisAsignada } from '@/models/jurado.model'
@@ -35,10 +35,10 @@ export const useJuradoStore = defineStore('jurado', () => {
   // ── Carga desde la API ───────────────────────────────────────
 
   /** Mis proyectos como tribunal, sus documentos y mis sustentaciones. */
-  async function cargar(yo?: { id?: string; name: string }) {
+  async function cargar(yo?: { id?: string; nombre: string }) {
     if (yo) {
       yoId.value = yo.id ?? ''
-      yoNombre.value = yo.name
+      yoNombre.value = yo.nombre
     }
     cargando.value = true
     errorCarga.value = ''
@@ -54,10 +54,10 @@ export const useJuradoStore = defineStore('jurado', () => {
 
       const ids = new Set(mias.map((t) => t.id))
       sustentaciones.value = defensas
-        .filter((d) => ids.has(d.thesis.id) && d.jury.some((j) => j.id === yoId.value))
+        .filter((d) => ids.has(d.tesis.id) && d.jurado.some((j) => j.id === yoId.value))
         .map((d) => aSustentacion(d, yoId.value))
     } catch (error) {
-      errorCarga.value = apiErrorMessage(error, 'No pudimos cargar tus proyectos y defensas.')
+      errorCarga.value = mensajeErrorApi(error, 'No pudimos cargar tus proyectos y defensas.')
     } finally {
       cargando.value = false
     }
@@ -76,7 +76,7 @@ export const useJuradoStore = defineStore('jurado', () => {
   const sustentacionPorId = (id: string) => sustentaciones.value.find((s) => s.id === id)
   const sustentacionDeTesis = (tesisId: string) => sustentaciones.value.find((s) => s.tesisId === tesisId)
 
-  const yaVote = (doc: DocumentoApi) => doc.jury.decisions.some((d) => d.actor.id === yoId.value)
+  const yaVote = (doc: DocumentoApi) => doc.jurado.dictamenes.some((d) => d.actor.id === yoId.value)
 
   /** Etapas que están con el tribunal y en las que aún no voté, la más antigua primero. */
   const porVotar = computed<PorVotar[]>(() =>
@@ -86,7 +86,7 @@ export const useJuradoStore = defineStore('jurado', () => {
           .filter((d): d is DocumentoApi => !!d && d.estado === 'en_revision_jurado' && !yaVote(d))
           .map((documento) => ({ tesis: t, tipo: documento.tipo, documento })),
       )
-      .sort((a, b) => new Date(a.documento.updatedAt).getTime() - new Date(b.documento.updatedAt).getTime()),
+      .sort((a, b) => new Date(a.documento.actualizadoEn).getTime() - new Date(b.documento.actualizadoEn).getTime()),
   )
 
   /** Cuántas etapas de este proyecto esperan mi voto. */

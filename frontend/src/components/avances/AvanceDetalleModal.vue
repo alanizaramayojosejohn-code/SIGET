@@ -19,7 +19,7 @@ const props = defineProps<{
   observacionesDe?: string
 }>()
 
-const observaciones = computed(() => props.avance?.observations ?? [])
+const observaciones = computed(() => props.avance?.observaciones ?? [])
 
 const foco = ref<{ id: string; n: number } | null>(null)
 let activaciones = 0
@@ -31,8 +31,8 @@ const activar = (id: string) => (foco.value = { id, n: ++activaciones })
     v-model:open="open"
     size="xl"
     icon="file-text"
-    :title="titulo ?? avance?.originalName ?? 'Avance'"
-    :description="descripcion ?? (avance ? `Versión ${avance.version} · ${formatBytes(avance.sizeBytes)} · ${formatDateTime(avance.uploadedAt)}` : undefined)"
+    :title="titulo ?? avance?.nombreOriginal ?? 'Avance'"
+    :description="descripcion ?? (avance ? `Versión ${avance.version} · ${formatBytes(avance.tamanoBytes)} · ${formatDateTime(avance.subidoEn)}` : undefined)"
   >
     <div v-if="avance" class="grid items-start gap-5 lg:grid-cols-5">
       <div class="h-[70vh] min-w-0 lg:col-span-3">
@@ -51,17 +51,17 @@ const activar = (id: string) => (foco.value = { id, n: ++activaciones })
                 {{ v.checklist ? (v.decision === 'aprobado' ? 'Tema aprobado' : 'Rechazado') : v.decision === 'aprobado' ? 'Aprueba' : 'Observa' }}
               </UiBadge>
               <span class="min-w-0 flex-1 text-[13px] text-text">
-                {{ v.comment || (v.checklist ? 'Formulario de evaluación' : 'Sin comentario') }}
+                {{ v.comentario || (v.checklist ? 'Formulario de evaluación' : 'Sin comentario') }}
               </span>
-              <span class="text-[11px] text-text-subtle">{{ v.actor.name }}</span>
+              <span class="text-[11px] text-text-subtle">{{ v.actor.nombre }}</span>
               <ChecklistPerfilResumen v-if="v.checklist" :checklist="v.checklist" class="w-full" />
             </li>
           </ul>
         </UiCard>
 
         <UiCard :title="observacionesDe ?? 'Observaciones del tutor'" icon="message-square">
-          <p v-if="avance.comment" class="mb-3 rounded-md bg-surface-3 px-2.5 py-2 text-[12.5px] text-text-muted">
-            <span class="font-medium text-text">Tu comentario:</span> {{ avance.comment }}
+          <p v-if="avance.comentario" class="mb-3 rounded-md bg-surface-3 px-2.5 py-2 text-[12.5px] text-text-muted">
+            <span class="font-medium text-text">Tu comentario:</span> {{ avance.comentario }}
           </p>
           <DocumentoObservaciones
             :observaciones="observaciones"

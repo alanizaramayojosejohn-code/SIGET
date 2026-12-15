@@ -1,15 +1,15 @@
 import { v7 as uuidv7 } from 'uuid';
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../core/http/errors.js';
-import { logger } from '../../core/logger.js';
+import { ErrorSolicitudInvalida, ErrorConflicto, ErrorProhibido, ErrorNoEncontrado } from '../../core/http/errores.js';
+import { registrador } from '../../core/registrador.js';
 import type { TesisRepository } from '../tesis/tesis.repository.js';
-import type { User } from '../usuarios/usuario.entity.js';
+import type { Usuario } from '../usuarios/usuario.entity.js';
 import { AlmacenamientoArchivos } from '../almacenamiento/almacenamiento-archivos.js';
 import { validarSubida } from '../almacenamiento/subidas.js';
 import { MAX_MATERIALES, TIPOS_MATERIAL, TIPOS_MATERIAL_IMAGEN, type TipoMaterial } from './constantes.js';
 import type { ActualizarAsignacionDto, ConsultaPagina, CrearAsignacionDto } from './dto/asignacion.dto.js';
-import type { Assignment } from './asignacion.entity.js';
+import type { Asignacion } from './asignacion.entity.js';
 import type { AsignacionesRepository } from './asignaciones.repository.js';
-import type { Task } from './tarea.entity.js';
+import type { Tarea } from './tarea.entity.js';
 import { vistaAsignacion, vistaMaterial, vistaTarea } from './vistas.js';
 
 /** Lógica de entregas: alta, edición, material de ayuda y borrado. */
@@ -20,16 +20,16 @@ export class AsignacionesService {
     private readonly almacenamiento: AlmacenamientoArchivos,
   ) {}
 
-  async crear(usuario: User, dto: CrearAsignacionDto) {
-    const { title: titulo, description: descripcion, dueAt: fechaLimite, thesisIds: idsTesis } = dto;
+  async crear(usuario: Usuario, dto: CrearAsignacionDto) {
+    const { titulo, descripcion, venceEn: fechaLimite, tesisIds: idsTesis } = dto;
     await this.asegurarPuedeAsignar(usuario, idsTesis);
 
     const id = await this.repo.transaccion(async (tx) => {
       const asignacion = await tx.crearAsignacion({
-        title: titulo.trim(),
-        description: descripcion?.trim() ?? '',
-        dueAt: new Date(fechaLimite),
-        createdBy: usuario.id,
+        titulo: titulo.trim(),
+        descripcion: descripcion?.trim() ?? '',
+        venceEn: new Date(fechaLimite),
+        creadoPor: usuario.id,
       });
       for (const idTesis of idsTesis) await tx.crearTarea(asignacion.id, idTesis);
       return asignacion.id;
@@ -37,45 +37,45 @@ export class AsignacionesService {
     return this.obtener(usuario, id);
   }
 
-  async listar(usuario: User, consulta: ConsultaPagina) {
+  async listar(usuario: Usuario, consulta: ConsultaPagina) {
     const { pagina, limite } = consulta;
-    const [filas, total] = await this.repo.listarAsignaciones(pagina, limite, usuario.role === 'administrador' ? undefined : usuario.id);
-    return { data: filas.map(vistaAsignacion), total, page: pagina, limit: limite };
+    const [filas, total] = await this.repo.listarAsignaciones(pagina, limite, usuario.rol === 'administrador' ? undefined : usuario.id);
+    return { datos: filas.map(vistaAsignacion), total, pagina, limite };
   }
 
-  async obtener(usuario: User, id: string) {
+  async obtener(usuario: Usuario, id: string) {
     const asignacion = await this.cargar(usuario, id);
     return {
       ...vistaAsignacion(asignacion),
-      tasks: asignacion.tasks.map((tarea) => {
-        tarea.assignment = asignacion; // para que la vista de la tarea conozca su entrega y creador
+      tasks: asignacion.tareas.map((tarea) => {
+        tarea.asignacion = asignacion; // para que la vista de la tarea conozca su entrega y creador
         return vistaTarea(tarea);
       }),
     };
   }
 
-  async actualizar(usuario: User, id: string, dto: ActualizarAsignacionDto) {
+  async actualizar(usuario: Usuario, id: string, dto: ActualizarAsignacionDto) {
     const asignacion = await this.cargar(usuario, id);
-    const { title: titulo, description: descripcion, dueAt: fechaLimite, thesisIds: idsTesis } = dto;
+    const { titulo, descripcion, venceEn: fechaLimite, tesisIds: idsTesis } = dto;
 
     let agregar: string[] = [];
-    let quitar: Task[] = [];
+    let quitar: Tarea[] = [];
     if (idsTesis) {
       const deseadas = new Set(idsTesis);
-      const actuales = new Set(asignacion.tasks.map((tarea) => tarea.thesisId));
+      const actuales = new Set(asignacion.tareas.map((tarea) => tarea.tesisId));
       agregar = idsTesis.filter((idTesis) => !actuales.has(idTesis));
-      quitar = asignacion.tasks.filter((tarea) => !deseadas.has(tarea.thesisId));
+      quitar = asignacion.tareas.filter((tarea) => !deseadas.has(tarea.tesisId));
       if (quitar.some((tarea) => tarea.avances.length > 0)) {
-        throw new ConflictError('No puedes quitar a un estudiante que ya subió avances');
+        throw new ErrorConflicto('No puedes quitar a un estudiante que ya subió avances');
       }
       await this.asegurarPuedeAsignar(usuario, agregar);
     }
 
     await this.repo.transaccion(async (tx) => {
-      const cambios: Partial<Assignment> = {};
-      if (titulo !== undefined) cambios.title = titulo.trim();
-      if (descripcion !== undefined) cambios.description = descripcion.trim();
-      if (fechaLimite !== undefined) cambios.dueAt = new Date(fechaLimite);
+      const cambios: Partial<Asignacion> = {};
+      if (titulo !== undefined) cambios.titulo = titulo.trim();
+      if (descripcion !== undefined) cambios.descripcion = descripcion.trim();
+      if (fechaLimite !== undefined) cambios.venceEn = new Date(fechaLimite);
       if (Object.keys(cambios).length) await tx.actualizarAsignacion(id, cambios);
 
       if (quitar.length) await tx.quitarTareas(quitar);
@@ -84,10 +84,10 @@ export class AsignacionesService {
     return this.obtener(usuario, id);
   }
 
-  async eliminar(usuario: User, id: string) {
+  async eliminar(usuario: Usuario, id: string) {
     const asignacion = await this.cargar(usuario, id);
     // Los avances ya subidos se conservan: pertenecen al documento de etapa, no a la entrega.
-    const claves = asignacion.materials.map((material) => material.storageKey);
+    const claves = asignacion.materiales.map((material) => material.claveAlmacenamiento);
 
     await this.repo.eliminarAsignacion(asignacion);
 
@@ -96,17 +96,17 @@ export class AsignacionesService {
       claves.map((clave) =>
         this.almacenamiento
           .eliminar(clave)
-          .catch((error: unknown) => logger.warn(`No se pudo borrar ${clave}: ${String(error)}`)),
+          .catch((error: unknown) => registrador.warn(`No se pudo borrar ${clave}: ${String(error)}`)),
       ),
     );
   }
 
   // ── Material de ayuda ────────────────────────────────────────
 
-  async agregarMaterial(usuario: User, id: string, archivo: Express.Multer.File | undefined) {
+  async agregarMaterial(usuario: Usuario, id: string, archivo: Express.Multer.File | undefined) {
     const asignacion = await this.cargar(usuario, id);
-    if (asignacion.materials.length >= MAX_MATERIALES) {
-      throw new ConflictError(`Una entrega admite hasta ${MAX_MATERIALES} archivos de ayuda`);
+    if (asignacion.materiales.length >= MAX_MATERIALES) {
+      throw new ErrorConflicto(`Una entrega admite hasta ${MAX_MATERIALES} archivos de ayuda`);
     }
 
     const { nombreOriginal, extension, mime } = validarSubida(archivo, TIPOS_MATERIAL);
@@ -118,12 +118,12 @@ export class AsignacionesService {
     await this.almacenamiento.guardar(clave, archivo!.buffer);
     try {
       const guardado = await this.repo.crearMaterial({
-        assignmentId: id,
-        originalName: nombreOriginal,
-        storageKey: clave,
-        mimeType: mime,
-        sizeBytes: archivo!.size,
-        kind: tipo,
+        asignacionId: id,
+        nombreOriginal,
+        claveAlmacenamiento: clave,
+        tipoMime: mime,
+        tamanoBytes: archivo!.size,
+        tipo,
       });
       return vistaMaterial(guardado);
     } catch (error) {
@@ -132,38 +132,38 @@ export class AsignacionesService {
     }
   }
 
-  async quitarMaterial(usuario: User, id: string, idMaterial: string) {
+  async quitarMaterial(usuario: Usuario, id: string, idMaterial: string) {
     const asignacion = await this.cargar(usuario, id);
-    const material = asignacion.materials.find((m) => m.id === idMaterial);
-    if (!material) throw new NotFoundError('Archivo de ayuda no encontrado');
+    const material = asignacion.materiales.find((m) => m.id === idMaterial);
+    if (!material) throw new ErrorNoEncontrado('Archivo de ayuda no encontrado');
 
     await this.repo.quitarMaterial(material);
     await this.almacenamiento
-      .eliminar(material.storageKey)
-      .catch((error: unknown) => logger.warn(`No se pudo borrar ${material.storageKey}: ${String(error)}`));
+      .eliminar(material.claveAlmacenamiento)
+      .catch((error: unknown) => registrador.warn(`No se pudo borrar ${material.claveAlmacenamiento}: ${String(error)}`));
   }
 
   /** Carga la entrega con todo su detalle; solo su creador o un administrador. */
-  private async cargar(usuario: User, id: string) {
+  private async cargar(usuario: Usuario, id: string) {
     const asignacion = await this.repo.buscarAsignacion(id);
-    if (!asignacion) throw new NotFoundError('Entrega no encontrada');
-    if (usuario.role !== 'administrador' && asignacion.createdBy !== usuario.id) {
-      throw new ForbiddenError('Esta entrega la creó otro docente');
+    if (!asignacion) throw new ErrorNoEncontrado('Entrega no encontrada');
+    if (usuario.rol !== 'administrador' && asignacion.creadoPor !== usuario.id) {
+      throw new ErrorProhibido('Esta entrega la creó otro docente');
     }
     return asignacion;
   }
 
   /** Las tesis deben existir y, para un docente, ser tesis donde es tutor. */
-  private async asegurarPuedeAsignar(usuario: User, idsTesis: string[]) {
+  private async asegurarPuedeAsignar(usuario: Usuario, idsTesis: string[]) {
     if (!idsTesis.length) return;
 
     const encontradas = await this.tesis.contarPorIds(idsTesis);
-    if (encontradas !== idsTesis.length) throw new BadRequestError('Alguna de las tesis no existe');
+    if (encontradas !== idsTesis.length) throw new ErrorSolicitudInvalida('Alguna de las tesis no existe');
 
-    if (usuario.role !== 'administrador') {
+    if (usuario.rol !== 'administrador') {
       const propias = await this.tesis.contarTutoriasEn(usuario.id, idsTesis);
       if (propias !== idsTesis.length) {
-        throw new ForbiddenError('Solo puedes asignar entregas a estudiantes que tutoras');
+        throw new ErrorProhibido('Solo puedes asignar entregas a estudiantes que tutoras');
       }
     }
   }

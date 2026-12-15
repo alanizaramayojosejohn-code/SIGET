@@ -1,4 +1,4 @@
-import { BadRequestError } from '../../core/http/errors.js';
+import { ErrorSolicitudInvalida } from '../../core/http/errores.js';
 
 /** Tipos de archivo admitidos: extensión → tipo MIME y firma inicial del contenido. */
 export const ARCHIVOS_PERMITIDOS: Record<string, { mime: string; firma: Buffer }> = {
@@ -45,16 +45,16 @@ export function validarSubida(
   archivo: Express.Multer.File | undefined,
   permitidas: readonly string[],
 ): SubidaValidada {
-  if (!archivo) throw new BadRequestError('Adjunta un archivo en el campo "file"');
+  if (!archivo) throw new ErrorSolicitudInvalida('Adjunta un archivo en el campo "file"');
 
   const nombreOriginal = limpiarNombreArchivo(archivo.originalname);
   const extension = nombreOriginal.split('.').pop()?.toLowerCase() ?? '';
   const tipo = permitidas.includes(extension) ? ARCHIVOS_PERMITIDOS[extension] : undefined;
   if (!tipo) {
-    throw new BadRequestError(`Solo se admiten archivos ${permitidas.map((e) => e.toUpperCase()).join(', ')}`);
+    throw new ErrorSolicitudInvalida(`Solo se admiten archivos ${permitidas.map((e) => e.toUpperCase()).join(', ')}`);
   }
   if (!archivo.size || !archivo.buffer.subarray(0, tipo.firma.length).equals(tipo.firma)) {
-    throw new BadRequestError(`El contenido no corresponde a un archivo .${extension} válido`);
+    throw new ErrorSolicitudInvalida(`El contenido no corresponde a un archivo .${extension} válido`);
   }
   return { nombreOriginal, extension, mime: tipo.mime };
 }

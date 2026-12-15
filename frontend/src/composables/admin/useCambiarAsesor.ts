@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { listarCargaDocente, reasignarAsesor } from '@/services/usuarios.service'
 import type { AsesorCargaApi } from '@/models/tesis.model'
 import { confirmar, useToast, type SelectOption } from '@/ui'
@@ -46,7 +46,7 @@ export function useCambiarAsesor(open: Ref<boolean>, objetivo: () => Objetivo, a
       try {
         docentes.value = (await listarCargaDocente()).datos
       } catch (error) {
-        toast.error('No se pudo cargar a los docentes', { description: apiErrorMessage(error), icon: 'x-circle' })
+        toast.error('No se pudo cargar a los docentes', { description: mensajeErrorApi(error), icon: 'x-circle' })
       } finally {
         cargando.value = false
       }
@@ -75,7 +75,7 @@ export function useCambiarAsesor(open: Ref<boolean>, objetivo: () => Objetivo, a
       open.value = false
       alTerminar()
     } catch (error) {
-      toast.error('No se pudo cambiar el asesor', { description: apiErrorMessage(error), icon: 'x-circle' })
+      toast.error('No se pudo cambiar el asesor', { description: mensajeErrorApi(error), icon: 'x-circle' })
     } finally {
       guardando.value = false
     }

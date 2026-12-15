@@ -36,7 +36,7 @@ const filtro = ref<Filtro>('todos')
 const avances = computed(() =>
   [docs.perfil, docs.proyecto]
     .flatMap((doc) => (doc ? doc.avances.map((a) => ({ ...a, etapa: documentoEtapaLabel[doc.tipo] })) : []))
-    .sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()),
+    .sort((a, b) => new Date(b.subidoEn).getTime() - new Date(a.subidoEn).getTime()),
 )
 
 /** Entregas que el tutor programó y todavía no tienen avance. */
@@ -94,8 +94,8 @@ const filas = computed<Fila[]>(() => [
   ...visibles.value.map<Fila>((a) => ({
     id: a.id,
     kind: 'avance',
-    titulo: a.originalName,
-    detalle: `${a.etapa} · v${a.version} · ${formatBytes(a.sizeBytes)} · ${formatRelative(a.uploadedAt)}`,
+    titulo: a.nombreOriginal,
+    detalle: `${a.etapa} · v${a.version} · ${formatBytes(a.tamanoBytes)} · ${formatRelative(a.subidoEn)}`,
     origen: a.origen,
     avance: a,
   })),
@@ -172,17 +172,17 @@ const seleccionadoActual = computed(
         <UiBadge :tone="row.origen === 'programada' ? 'info' : 'neutral'" size="sm">
           {{ row.origen === 'programada' ? 'Programado' : 'Libre' }}
         </UiBadge>
-        <p v-if="row.avance && tituloDeTarea(row.avance.taskId)" class="mt-0.5 truncate text-[11.5px] text-text-subtle">
-          {{ tituloDeTarea(row.avance.taskId) }}
+        <p v-if="row.avance && tituloDeTarea(row.avance.tareaId)" class="mt-0.5 truncate text-[11.5px] text-text-subtle">
+          {{ tituloDeTarea(row.avance.tareaId) }}
         </p>
       </template>
 
       <template #cell-estado="{ row }">
         <UiBadge v-if="row.kind === 'tarea'" tone="warning" size="sm" icon="upload">Por entregar</UiBadge>
         <template v-else-if="row.avance">
-          <UiBadge v-if="row.avance.sentVersion" tone="info" size="sm" icon="send">Enviado</UiBadge>
-          <UiBadge v-else-if="row.avance.reviewStatus === 'revisado'" tone="success" size="sm" icon="check-circle">Aprobado</UiBadge>
-          <UiBadge v-else-if="row.avance.reviewStatus === 'observado'" tone="warning" size="sm" icon="alert-triangle">
+          <UiBadge v-if="row.avance.versionEnviada" tone="info" size="sm" icon="send">Enviado</UiBadge>
+          <UiBadge v-else-if="row.avance.estadoRevision === 'revisado'" tone="success" size="sm" icon="check-circle">Aprobado</UiBadge>
+          <UiBadge v-else-if="row.avance.estadoRevision === 'observado'" tone="warning" size="sm" icon="alert-triangle">
             Con observaciones
           </UiBadge>
           <UiBadge v-else tone="neutral" size="sm" icon="clock">En revisión</UiBadge>

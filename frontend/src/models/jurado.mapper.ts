@@ -5,18 +5,18 @@ import type { Sustentacion, SustentacionApi, TesisAsignada } from '@/models/jura
 export function aSustentacion(d: SustentacionApi, yoId: string): Sustentacion {
   return {
     id: d.id,
-    tesisId: d.thesis.id,
-    at: d.startsAt,
-    lugar: d.place,
-    modo: d.mode,
-    colegas: d.jury.filter((j) => j.id !== yoId).map((j) => j.name),
-    estado: d.status,
+    tesisId: d.tesis.id,
+    at: d.iniciaEn,
+    lugar: d.lugar,
+    modo: d.modalidad,
+    colegas: d.jurado.filter((j) => j.id !== yoId).map((j) => j.nombre),
+    estado: d.estado,
     acta: {
-      nota: d.acta.finalScore,
-      observacion: d.acta.observations ?? '',
-      calificadoPor: d.acta.gradedBy?.name ?? null,
+      nota: d.acta.notaFinal,
+      observacion: d.acta.observaciones ?? '',
+      calificadoPor: d.acta.calificadaPor?.nombre ?? null,
     },
-    cerrada: d.acta.closed,
+    cerrada: d.acta.cerrada,
   }
 }
 

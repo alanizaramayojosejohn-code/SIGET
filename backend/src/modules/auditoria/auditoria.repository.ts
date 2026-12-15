@@ -1,5 +1,5 @@
 import { DataSource, EntityManager, In, type FindOptionsWhere } from 'typeorm';
-import { AuditLog } from './registro-auditoria.entity.js';
+import { RegistroAuditoria } from './registro-auditoria.entity.js';
 
 /** Filtros del historial. `entidades` restringe a una lista; `entidad` a una sola. */
 export interface FiltroAuditoria {
@@ -8,7 +8,7 @@ export interface FiltroAuditoria {
   entidades?: readonly string[];
   entidadId?: string;
   actorId?: string;
-  accion?: AuditLog['action'];
+  accion?: RegistroAuditoria['accion'];
 }
 
 /** Acceso a datos del registro de auditoría. */
@@ -19,19 +19,19 @@ export class AuditoriaRepository {
   ) {}
 
   /** Página del historial (más reciente primero) con el actor de cada cambio. */
-  listarPaginado(filtro: FiltroAuditoria, pagina: number, limite: number): Promise<[AuditLog[], number]> {
-    const where: FindOptionsWhere<AuditLog> = {};
-    if (filtro.tesisId) where.thesisId = filtro.tesisId;
-    if (filtro.entidad) where.entity = filtro.entidad;
-    else if (filtro.entidades) where.entity = In([...filtro.entidades]);
-    if (filtro.entidadId) where.entityId = filtro.entidadId;
+  listarPaginado(filtro: FiltroAuditoria, pagina: number, limite: number): Promise<[RegistroAuditoria[], number]> {
+    const where: FindOptionsWhere<RegistroAuditoria> = {};
+    if (filtro.tesisId) where.tesisId = filtro.tesisId;
+    if (filtro.entidad) where.entidad = filtro.entidad;
+    else if (filtro.entidades) where.entidad = In([...filtro.entidades]);
+    if (filtro.entidadId) where.entidadId = filtro.entidadId;
     if (filtro.actorId) where.actorId = filtro.actorId;
-    if (filtro.accion) where.action = filtro.accion;
+    if (filtro.accion) where.accion = filtro.accion;
 
-    return this.manager.findAndCount(AuditLog, {
+    return this.manager.findAndCount(RegistroAuditoria, {
       where,
       relations: { actor: true },
-      order: { createdAt: 'DESC', id: 'DESC' },
+      order: { creadoEn: 'DESC', id: 'DESC' },
       skip: (pagina - 1) * limite,
       take: limite,
     });

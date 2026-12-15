@@ -67,7 +67,7 @@ export function siguienteAccion(tesis: TesisApiCompleta | null, docs: Documentos
     case 'en_desarrollo':
     case 'observado_jurado': {
       const observado = doc.estado === 'observado_jurado'
-      if (doc.canSend) {
+      if (doc.puedeEnviar) {
         return accion(
           observado ? `Reenvía tu ${etapa}` : `Ya puedes enviar tu ${etapa}`,
           conAsesor ? 'Tu asesor aprobó una versión: envíala a los tribunales.' : 'Elige la versión y envíala: va directo a coordinación.',
@@ -75,10 +75,10 @@ export function siguienteAccion(tesis: TesisApiCompleta | null, docs: Documentos
           `Enviar ${etapa}`,
         )
       }
-      if (!doc.latestAdvance) {
+      if (!doc.ultimoAvance) {
         return accion(`Sube un avance de tu ${etapa}`, 'Puedes subir avances en cualquier momento, con o sin entrega programada.', observado ? 'warning' : 'info', 'Subir avance')
       }
-      const pendiente = doc.latestAdvance.reviewStatus === 'observado' || doc.openObservations > 0
+      const pendiente = doc.ultimoAvance.estadoRevision === 'observado' || doc.observacionesAbiertas > 0
       return pendiente
         ? accion('Corrige las observaciones de tu asesor', 'Sube un avance nuevo con las correcciones.', 'warning', 'Ver observaciones')
         : accion(
@@ -205,7 +205,7 @@ export function siguienteAccionTutor(
     if (doc.estado === 'en_revision_jurado') {
       return { titulo: `Los tribunales evalúan su ${etapa}`, detalle: 'No requiere nada de tu parte por ahora.', tono: 'neutral', boton: null, destino: null }
     }
-    if (doc.canSend) {
+    if (doc.puedeEnviar) {
       return { titulo: `Su ${etapa} está listo para enviarse`, detalle: 'Aprobaste una versión; el estudiante puede enviarla a los tribunales.', tono: 'info', boton: null, destino: null }
     }
   }

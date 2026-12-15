@@ -1,7 +1,7 @@
 import { ref } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 
-export interface OpcionesAsyncTask {
+export interface OpcionesTareaAsincrona {
   /** Mensaje genérico si el error no trae uno propio. */
   mensajeError?: string
 }
@@ -10,7 +10,7 @@ export interface OpcionesAsyncTask {
  * Estado de una acción asíncrona de pantalla: expone `cargando` y `error` y evita
  * ejecuciones simultáneas. El `error` queda listo para mostrarse con `UiAlert`.
  */
-export function useAsyncTask<T>(tarea: () => Promise<T>, opciones: OpcionesAsyncTask = {}) {
+export function useTareaAsincrona<T>(tarea: () => Promise<T>, opciones: OpcionesTareaAsincrona = {}) {
   const cargando = ref(false)
   const error = ref('')
 
@@ -21,7 +21,7 @@ export function useAsyncTask<T>(tarea: () => Promise<T>, opciones: OpcionesAsync
     try {
       return await tarea()
     } catch (e) {
-      error.value = apiErrorMessage(e, opciones.mensajeError)
+      error.value = mensajeErrorApi(e, opciones.mensajeError)
       return undefined
     } finally {
       cargando.value = false

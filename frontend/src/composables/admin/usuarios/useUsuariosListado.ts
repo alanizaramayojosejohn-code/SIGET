@@ -3,10 +3,10 @@ import { useListado } from '@/composables/useListado'
 import { listarTesis } from '@/services/tesis.service'
 import { listarCargaDocente, listarUsuarios } from '@/services/usuarios.service'
 import type { SelectOption, TabItem, IconName } from '@/ui'
-import type { UserRole } from '@/models/usuario.model'
+import type { RolUsuario } from '@/models/usuario.model'
 import type { TesisApiCompleta } from '@/models/tesis.model'
-import type { UserRow } from '@/models/vistas.model'
-import { toRow } from './usuarios.utils'
+import type { FilaUsuario } from '@/models/vistas.model'
+import { aFila } from './usuarios.utils'
 
 /** Lista de usuarios con su carga, filtros por rol/estado/área, selección e indicadores. */
 export function useUsuariosListado() {
@@ -15,21 +15,21 @@ export function useUsuariosListado() {
 
   // ── Filtros y alcance ──────────────────────────────────────
 
-  type Scope = 'todos' | UserRole
+  type Scope = 'todos' | RolUsuario
 
-  const scopeMatchers: Record<Scope, (row: UserRow) => boolean> = {
+  const scopeMatchers: Record<Scope, (row: FilaUsuario) => boolean> = {
     todos: () => true,
     universitario: (row) => row.role === 'universitario',
-    docente: (row) => row.role === 'docente' || row.secondaryRoles.includes('docente'),
-    jurado: (row) => row.role === 'jurado' || row.secondaryRoles.includes('jurado'),
-    administrador: (row) => row.role === 'administrador' || row.secondaryRoles.includes('administrador'),
+    docente: (row) => row.role === 'docente' || row.rolesSecundarios.includes('docente'),
+    jurado: (row) => row.role === 'jurado' || row.rolesSecundarios.includes('jurado'),
+    administrador: (row) => row.role === 'administrador' || row.rolesSecundarios.includes('administrador'),
   }
 
   const scope = ref<Scope>('todos')
   const status = ref<string | number | null>('')
   const area = ref<string | number | null>('')
 
-  const listado = useListado<UserRow>({
+  const listado = useListado<FilaUsuario>({
     cargar: async () => {
       const [users, theses, carga] = await Promise.all([
         listarUsuarios(),
@@ -38,7 +38,7 @@ export function useUsuariosListado() {
         listarCargaDocente().catch(() => null),
       ])
       thesesCache.value = theses
-      return users.map((u) => toRow(u, theses, carga?.capacidad))
+      return users.map((u) => aFila(u, theses, carga?.capacidad))
     },
     coincide: (row, termino) =>
       [row.name, row.email, row.code].some((field) => field && field.toLowerCase().includes(termino)),
@@ -53,13 +53,13 @@ export function useUsuariosListado() {
   const {
     items: rows,
     cargando: loading,
-    error: loadError,
+    error: errorDeCarga,
     busqueda: search,
     pagina: page,
     porPagina: perPage,
     filtrados: filtered,
     paginados: paged,
-    cargar: loadUsers,
+    cargar: cargarUsuarios,
   } = listado
 
   const tabs = computed<TabItem[]>(() =>
@@ -79,21 +79,21 @@ export function useUsuariosListado() {
     })),
   )
 
-  const statusOptions: SelectOption[] = [
+  const opcionesEstado: SelectOption[] = [
     { value: '', label: 'Todos los estados' },
     { value: 'activo', label: 'Activo' },
     { value: 'pendiente', label: 'Invitación pendiente' },
     { value: 'inactivo', label: 'Inactivo' },
   ]
 
-  const areaOptions = computed<SelectOption[]>(() => [
+  const opcionesArea = computed<SelectOption[]>(() => [
     { value: '', label: 'Todas las áreas' },
     ...[...new Set(rows.value.map((row) => row.area))].sort().map((value) => ({ value, label: value })),
   ])
 
-  const hasFilters = computed(() => Boolean(search.value || status.value || area.value))
+  const hayFiltros = computed(() => Boolean(search.value || status.value || area.value))
 
-  function clearFilters() {
+  function limpiarFiltros() {
     search.value = ''
     status.value = ''
     area.value = ''
@@ -144,17 +144,17 @@ export function useUsuariosListado() {
     thesesCache,
     rows,
     loading,
-    loadError,
-    loadUsers,
+    errorDeCarga,
+    cargarUsuarios,
     scope,
     search,
     status,
     area,
     tabs,
-    statusOptions,
-    areaOptions,
-    hasFilters,
-    clearFilters,
+    opcionesEstado,
+    opcionesArea,
+    hayFiltros,
+    limpiarFiltros,
     filtered,
     page,
     perPage,

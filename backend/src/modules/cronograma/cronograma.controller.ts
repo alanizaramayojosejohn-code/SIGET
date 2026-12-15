@@ -1,46 +1,46 @@
 import { Router } from 'express';
-import type { AuthenticateDeps } from '../../core/auth/authenticate.js';
-import { authorize } from '../../core/auth/authorize.js';
-import { protectedRouter } from '../../core/http/protected-router.js';
-import { uuidParam } from '../../core/http/uuid-param.js';
-import { validateBody, validateQuery } from '../../core/http/validate.js';
-import type { User } from '../usuarios/usuario.entity.js';
+import type { DependenciasAutenticacion } from '../../core/autenticacion/autenticar.js';
+import { autorizar } from '../../core/autenticacion/autorizar.js';
+import { routerProtegido } from '../../core/http/router-protegido.js';
+import { parametroUuid } from '../../core/http/parametro-uuid.js';
+import { validarCuerpo, validarConsulta } from '../../core/http/validar.js';
+import type { Usuario } from '../usuarios/usuario.entity.js';
 import { ActualizarEventoDto, ConsultaCronograma, CrearEventoDto } from './dto/evento.dto.js';
 import type { CronogramaService } from './cronograma.service.js';
 
-/** Endpoints del cronograma (`/api/schedule`, `/api/events`). */
+/** Endpoints del cronograma (`/api/cronograma`, `/api/eventos`). */
 export class CronogramaController {
-  /** Router del cronograma, montado en `/api/schedule`. */
+  /** Router del cronograma, montado en `/api/cronograma`. */
   readonly router: Router;
-  /** Router de eventos, montado en `/api/events`. */
+  /** Router de eventos, montado en `/api/eventos`. */
   readonly routerEventos: Router;
 
-  constructor(private readonly cronograma: CronogramaService, deps: AuthenticateDeps) {
-    const agenda = protectedRouter(deps);
-    agenda.get('/', validateQuery(ConsultaCronograma), async (req, res) => {
-      res.json(await this.cronograma.cronograma(req.user as User, req.validatedQuery as ConsultaCronograma));
+  constructor(private readonly cronograma: CronogramaService, dependencias: DependenciasAutenticacion) {
+    const agenda = routerProtegido(dependencias);
+    agenda.get('/', validarConsulta(ConsultaCronograma), async (req, res) => {
+      res.json(await this.cronograma.cronograma(req.usuario as Usuario, req.consultaValidada as ConsultaCronograma));
     });
     this.router = agenda;
 
-    const eventos = protectedRouter(deps);
-    const gestores = authorize('docente', 'administrador');
+    const eventos = routerProtegido(dependencias);
+    const gestores = autorizar('docente', 'administrador');
 
-    eventos.post('/', gestores, validateBody(CrearEventoDto), async (req, res) => {
-      res.status(201).json(await this.cronograma.crear(req.user as User, req.body as CrearEventoDto));
+    eventos.post('/', gestores, validarCuerpo(CrearEventoDto), async (req, res) => {
+      res.status(201).json(await this.cronograma.crear(req.usuario as Usuario, req.body as CrearEventoDto));
     });
 
-    eventos.patch('/:id', gestores, uuidParam('id'), validateBody(ActualizarEventoDto), async (req, res) => {
+    eventos.patch('/:id', gestores, parametroUuid('id'), validarCuerpo(ActualizarEventoDto), async (req, res) => {
       res.json(
         await this.cronograma.actualizar(
-          req.user as User,
+          req.usuario as Usuario,
           String(req.params.id),
           req.body as ActualizarEventoDto,
         ),
       );
     });
 
-    eventos.delete('/:id', gestores, uuidParam('id'), async (req, res) => {
-      await this.cronograma.eliminar(req.user as User, String(req.params.id));
+    eventos.delete('/:id', gestores, parametroUuid('id'), async (req, res) => {
+      await this.cronograma.eliminar(req.usuario as Usuario, String(req.params.id));
       res.status(204).end();
     });
 

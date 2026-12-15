@@ -1,31 +1,31 @@
 import { Column, Entity, JoinColumn, ManyToOne, type Relation } from 'typeorm';
-import { BaseEntity } from '../../database/base.entity.js';
+import { EntidadBase } from '../../database/entidad-base.js';
 import type { TipoMaterial } from './constantes.js';
-import { Assignment } from './asignacion.entity.js';
+import { Asignacion } from './asignacion.entity.js';
 
 /** Archivo de ayuda (guía, plantilla, imagen de ejemplo) que el docente adjunta a una entrega. */
-@Entity('assignment_materials')
-export class AssignmentMaterial extends BaseEntity {
-  @Column({ name: 'assignment_id', type: 'uuid' })
-  assignmentId: string;
+@Entity('materiales_asignacion')
+export class MaterialAsignacion extends EntidadBase {
+  @Column({ type: 'uuid' })
+  asignacionId: string;
 
-  @ManyToOne(() => Assignment, (a) => a.materials, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'assignment_id' })
-  assignment: Relation<Assignment>;
+  @ManyToOne(() => Asignacion, (a) => a.materiales, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'asignacion_id' })
+  asignacion: Relation<Asignacion>;
 
   @Column({ type: 'varchar', length: 255 })
-  originalName: string;
+  nombreOriginal: string;
 
   /** Clave en el almacenamiento; la genera el servidor, nunca el cliente. */
   @Column({ type: 'varchar', length: 300 })
-  storageKey: string;
+  claveAlmacenamiento: string;
 
   @Column({ type: 'varchar', length: 100 })
-  mimeType: string;
+  tipoMime: string;
 
   @Column({ type: 'int' })
-  sizeBytes: number;
+  tamanoBytes: number;
 
   @Column({ type: 'varchar', length: 12 })
-  kind: TipoMaterial;
+  tipo: TipoMaterial;
 }

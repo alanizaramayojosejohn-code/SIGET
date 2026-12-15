@@ -13,15 +13,15 @@ const RECIENTES = 10
 export function useDesignacionesSesion(codigosTesis: Ref<Map<string, string>>) {
   const auth = useAuthStore()
 
-  const actor = computed(() => auth.user?.name ?? 'Coordinación')
-  const sessionCount = ref(0)
+  const actor = computed(() => auth.user?.nombre ?? 'Coordinación')
+  const cantidadSesiones = ref(0)
   const history = ref<TimelineItem[]>([])
 
   const esHoy = (iso: string) => new Date(iso).toDateString() === new Date().toDateString()
 
   /** Antepone el código del expediente para que cada fila diga a qué tesis corresponde. */
   function rotular(entrada: AuditoriaApi, item: TimelineItem): TimelineItem {
-    const codigo = entrada.thesisId ? codigosTesis.value.get(entrada.thesisId) : undefined
+    const codigo = entrada.tesisId ? codigosTesis.value.get(entrada.tesisId) : undefined
     if (!codigo) return item
     return { ...item, title: `${item.title} · ${codigo}` }
   }
@@ -30,11 +30,11 @@ export function useDesignacionesSesion(codigosTesis: Ref<Map<string, string>>) {
   async function cargarRecientes() {
     try {
       const [tutores, jurado] = await Promise.all([
-        listarAuditoria({ entidad: 'thesis_tutors', accion: 'create', limite: 20 }),
-        listarAuditoria({ entidad: 'jury_members', accion: 'create', limite: 30 }),
+        listarAuditoria({ entidad: 'tesis_tutores', accion: 'crear', limite: 20 }),
+        listarAuditoria({ entidad: 'miembros_jurado', accion: 'crear', limite: 30 }),
       ])
-      const entradas = [...tutores.items, ...jurado.items].sort((a, b) => b.at.localeCompare(a.at))
-      sessionCount.value = entradas.filter((e) => esHoy(e.at)).length
+      const entradas = [...tutores.elementos, ...jurado.elementos].sort((a, b) => b.en.localeCompare(a.en))
+      cantidadSesiones.value = entradas.filter((e) => esHoy(e.en)).length
       const recientes = entradas.slice(0, RECIENTES)
       const lineas = aLineaDeTiempo(recientes)
       history.value = lineas.map((item, i) => rotular(recientes[i], item))
@@ -43,7 +43,7 @@ export function useDesignacionesSesion(codigosTesis: Ref<Map<string, string>>) {
     }
   }
 
-  return { actor, sessionCount, history, cargarRecientes }
+  return { actor, cantidadSesiones, history, cargarRecientes }
 }
 
 export type DesignacionesSesion = ReturnType<typeof useDesignacionesSesion>

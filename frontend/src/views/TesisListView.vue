@@ -29,18 +29,18 @@ import { useTesisListado } from '@/composables/admin/useTesisListado'
 const {
   rows,
   loading,
-  loadError,
+  errorDeCarga,
   scope,
   search,
   status,
   line,
   advisor,
   tabs,
-  statusOptions,
-  lineOptions,
-  advisorOptions,
-  hasFilters,
-  clearFilters,
+  opcionesEstado,
+  opcionesLinea,
+  opcionesAsesor,
+  hayFiltros,
+  limpiarFiltros,
   filtered,
   sorted,
   page,
@@ -49,26 +49,26 @@ const {
   selected,
   sort,
   columns,
-  rowMenu,
-  changeAdvisorRow,
-  changeAdvisorOpen,
+  menuFila,
+  filaCambiarAsesor,
+  cambiarAsesorAbierto,
   loadTheses,
-  openThesis,
-  onRowMenu,
+  abrirTesis,
+  alElegirAccionFila,
   crumbs,
-  exportMenu,
-  exportRows,
-  onExport,
-  progressTone,
-  advisorModalOpen,
-  advisorChoice,
-  advisorChoiceOptions,
-  advisorSaving,
-  selectedWithoutAdvisor,
-  canAssignAdvisor,
-  openAdvisorModal,
-  assignAdvisor,
-  chosenAdvisor,
+  menuExportar,
+  exportarFilas,
+  alExportar,
+  tonoAvance,
+  modalAsesorAbierto,
+  eleccionAsesor,
+  opcionesEleccionAsesor,
+  guardandoAsesor,
+  seleccionadosSinAsesor,
+  puedeAsignarAsesor,
+  abrirModalAsesor,
+  asignarAsesor,
+  asesorElegido,
   remainingQuota,
 } = useTesisListado()
 </script>
@@ -87,7 +87,7 @@ const {
       </template>
 
       <template #actions>
-        <UiDropdown align="end" :items="exportMenu" label="Exportar" @select="onExport">
+        <UiDropdown align="end" :items="menuExportar" label="Exportar" @select="alExportar">
           <template #trigger>
             <UiButton variant="secondary" icon="download" icon-right="chevron-down">
               Exportar
@@ -97,8 +97,8 @@ const {
       </template>
     </UiPageHeader>
 
-    <UiAlert v-if="loadError" tone="danger" title="No se pudo cargar">
-      {{ loadError }}
+    <UiAlert v-if="errorDeCarga" tone="danger" title="No se pudo cargar">
+      {{ errorDeCarga }}
     </UiAlert>
 
     <!-- ── Filtros ──────────────────────────────────────── -->
@@ -115,18 +115,18 @@ const {
         </div>
 
         <div class="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
-          <UiSelect v-model="status" :options="statusOptions" size="sm" icon="filter" />
-          <UiSelect v-model="line" :options="lineOptions" size="sm" icon="tag" />
-          <UiSelect v-model="advisor" :options="advisorOptions" size="sm" icon="user-check" />
+          <UiSelect v-model="status" :options="opcionesEstado" size="sm" icon="filter" />
+          <UiSelect v-model="line" :options="opcionesLinea" size="sm" icon="tag" />
+          <UiSelect v-model="advisor" :options="opcionesAsesor" size="sm" icon="user-check" />
         </div>
 
         <UiButton
-          v-if="hasFilters"
+          v-if="hayFiltros"
           variant="ghost"
           size="sm"
           icon="x"
           class="shrink-0"
-          @click="clearFilters"
+          @click="limpiarFiltros"
         >
           Limpiar
         </UiButton>
@@ -157,19 +157,19 @@ const {
         </p>
 
         <UiButton
-          v-if="canAssignAdvisor"
+          v-if="puedeAsignarAsesor"
           size="xs"
           variant="secondary"
           icon="user-check"
-          :disabled="!selectedWithoutAdvisor.length"
-          @click="openAdvisorModal"
+          :disabled="!seleccionadosSinAsesor.length"
+          @click="abrirModalAsesor"
         >
           Asignar asesor
         </UiButton>
         <UiButton size="xs" variant="secondary" icon="scale" to="/designaciones">
           Designar tribunal
         </UiButton>
-        <UiButton size="xs" variant="secondary" icon="download" @click="exportRows(rows.filter((r) => selected.includes(r.id)), 'xlsx')">
+        <UiButton size="xs" variant="secondary" icon="download" @click="exportarFilas(rows.filter((r) => selected.includes(r.id)), 'xlsx')">
           Exportar
         </UiButton>
         <UiButton size="xs" variant="ghost" icon="x" @click="selected = []">
@@ -188,7 +188,7 @@ const {
       selectable
       fixed
       min-width="62rem"
-      @row-click="openThesis"
+      @row-click="abrirTesis"
     >
       <template #cell-code="{ row }">
         <div class="flex flex-col items-start gap-1.5">
@@ -232,7 +232,7 @@ const {
       </template>
 
       <template #cell-progress="{ row }">
-        <UiProgress :value="row.progress" size="xs" :tone="progressTone(row)" show-value />
+        <UiProgress :value="row.progress" size="xs" :tone="tonoAvance(row)" show-value />
       </template>
 
       <template #cell-updatedAt="{ row }">
@@ -248,15 +248,15 @@ const {
               icon="external-link"
               label="Abrir expediente"
               size="sm"
-              @click="openThesis(row)"
+              @click="abrirTesis(row)"
             />
           </UiTooltip>
 
           <UiDropdown
             align="end"
-            :items="rowMenu"
+            :items="menuFila"
             label="Acciones del expediente"
-            @select="(item: DropdownItem) => onRowMenu(row, item)"
+            @select="(item: DropdownItem) => alElegirAccionFila(row, item)"
           >
             <template #trigger>
               <UiIconButton icon="more-vertical" label="Más acciones" size="sm" />
@@ -271,7 +271,7 @@ const {
           title="Ningún expediente coincide"
           description="Prueba con otros filtros o limpia la búsqueda para ver todo el periodo."
         >
-          <UiButton v-if="hasFilters" size="sm" variant="secondary" icon="x" @click="clearFilters">
+          <UiButton v-if="hayFiltros" size="sm" variant="secondary" icon="x" @click="limpiarFiltros">
             Limpiar filtros
           </UiButton>
         </UiEmptyState>
@@ -284,7 +284,7 @@ const {
 
     <!-- ── Modal: asignar asesor en masa ────────────────── -->
     <UiModal
-      v-model:open="advisorModalOpen"
+      v-model:open="modalAsesorAbierto"
       title="Asignar asesor"
       description="El docente quedará como asesor principal de las tesis seleccionadas que aún no tienen uno."
       icon="user-check"
@@ -292,46 +292,46 @@ const {
     >
       <div class="flex flex-col gap-4">
         <p class="text-[13px] text-text-muted">
-          <span class="font-semibold text-text">{{ selectedWithoutAdvisor.length }}</span>
+          <span class="font-semibold text-text">{{ seleccionadosSinAsesor.length }}</span>
           tesis sin asesor de {{ selected.length }} seleccionada{{ selected.length === 1 ? '' : 's' }}.
-          <template v-if="selected.length > selectedWithoutAdvisor.length">
+          <template v-if="selected.length > seleccionadosSinAsesor.length">
             Las que ya tienen asesor se omiten.
           </template>
         </p>
 
         <UiSelect
-          v-model="advisorChoice"
+          v-model="eleccionAsesor"
           label="Asesor"
           required
-          :options="advisorChoiceOptions"
+          :options="opcionesEleccionAsesor"
           placeholder="Selecciona un docente"
         />
 
         <UiAlert
-          v-if="chosenAdvisor && selectedWithoutAdvisor.length > remainingQuota"
+          v-if="asesorElegido && seleccionadosSinAsesor.length > remainingQuota"
           tone="warning"
           icon="alert-triangle"
           title="No alcanza el cupo"
         >
-          {{ chosenAdvisor.nombre }} tiene {{ remainingQuota }} lugar{{ remainingQuota === 1 ? '' : 'es' }} libre{{ remainingQuota === 1 ? '' : 's' }}:
+          {{ asesorElegido.nombre }} tiene {{ remainingQuota }} lugar{{ remainingQuota === 1 ? '' : 'es' }} libre{{ remainingQuota === 1 ? '' : 's' }}:
           las demás asignaciones serán rechazadas.
         </UiAlert>
       </div>
 
       <template #footer>
-        <UiButton variant="ghost" :disabled="advisorSaving" @click="advisorModalOpen = false">Cancelar</UiButton>
-        <UiButton icon="check" :loading="advisorSaving" :disabled="!advisorChoice" @click="assignAdvisor">
-          Asignar a {{ selectedWithoutAdvisor.length }} tesis
+        <UiButton variant="ghost" :disabled="guardandoAsesor" @click="modalAsesorAbierto = false">Cancelar</UiButton>
+        <UiButton icon="check" :loading="guardandoAsesor" :disabled="!eleccionAsesor" @click="asignarAsesor">
+          Asignar a {{ seleccionadosSinAsesor.length }} tesis
         </UiButton>
       </template>
     </UiModal>
 
     <CambiarAsesorModal
-      v-if="changeAdvisorRow"
-      v-model:open="changeAdvisorOpen"
-      :tesis-id="changeAdvisorRow.id"
-      :codigo="changeAdvisorRow.code"
-      :asesor-nombre="changeAdvisorRow.advisor"
+      v-if="filaCambiarAsesor"
+      v-model:open="cambiarAsesorAbierto"
+      :tesis-id="filaCambiarAsesor.id"
+      :codigo="filaCambiarAsesor.code"
+      :asesor-nombre="filaCambiarAsesor.advisor"
       @done="loadTheses(true)"
     />
   </div>

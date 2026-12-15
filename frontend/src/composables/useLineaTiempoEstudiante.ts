@@ -33,9 +33,9 @@ export function useLineaTiempoEstudiante(estudianteId: MaybeRefOrGetter<string>)
     const id = toValue(estudianteId)
     cargando.value = true
     try {
-      const historial = await listarHistorialTesis(id, { entidad: 'theses' })
+      const historial = await listarHistorialTesis(id, { entidad: 'tesis' })
       // Solo lo que cambia la etapa del proyecto: el registro del tema y cada cambio de estado.
-      etapas.value = aLineaDeTiempo(historial.filter((e) => e.entity === 'theses' && (e.action === 'create' || e.changes.status)))
+      etapas.value = aLineaDeTiempo(historial.filter((e) => e.entidad === 'tesis' && (e.accion === 'crear' || e.cambios.estado)))
     } catch {
       // Sin el historial la línea de tiempo sigue mostrando los avances y las revisiones.
       etapas.value = []
@@ -50,7 +50,7 @@ export function useLineaTiempoEstudiante(estudianteId: MaybeRefOrGetter<string>)
     const docs = store.documentosDe(id)
 
     const origen = (a: AvanceApi) =>
-      a.origen === 'programada' ? `Tarea: ${store.tareaPorId(a.taskId)?.titulo ?? 'entrega programada'}` : 'Libre'
+      a.origen === 'programada' ? `Tarea: ${store.tareaPorId(a.tareaId)?.titulo ?? 'entrega programada'}` : 'Libre'
 
     for (const doc of [docs?.perfil, docs?.proyecto] as (DocumentoApi | null | undefined)[]) {
       if (!doc) continue
@@ -60,43 +60,43 @@ export function useLineaTiempoEstudiante(estudianteId: MaybeRefOrGetter<string>)
         lista.push({
           id: `avance-${a.id}`,
           title: `${etapa}: avance v${a.version}`,
-          description: a.comment || a.originalName,
-          date: a.uploadedAt,
+          description: a.comentario || a.nombreOriginal,
+          date: a.subidoEn,
           icon: 'upload',
           tone: 'accent',
           insignia: origen(a),
           to,
         })
-        if (a.reviewedAt && a.reviewStatus !== 'pendiente') {
-          const observado = a.reviewStatus === 'observado'
+        if (a.revisadoEn && a.estadoRevision !== 'pendiente') {
+          const observado = a.estadoRevision === 'observado'
           lista.push({
             id: `revision-${a.id}`,
             title: `${etapa}: v${a.version} ${observado ? 'observada' : 'aprobada'}`,
-            date: a.reviewedAt,
+            date: a.revisadoEn,
             icon: observado ? 'alert-triangle' : 'check-circle',
             tone: observado ? 'warning' : 'success',
             insignia: 'Revisión',
             to,
           })
         }
-        for (const o of a.observations) {
+        for (const o of a.observaciones) {
           lista.push({
             id: `observacion-${o.id}`,
             title: `${etapa}: observación en v${a.version}`,
-            description: o.detail,
-            date: o.createdAt,
-            actor: o.author.name,
+            description: o.detalle,
+            date: o.creadoEn,
+            actor: o.autor.nombre,
             icon: 'message-square',
             tone: 'warning',
             insignia: 'Observación',
             to,
           })
-          if (o.resolvedAt) {
+          if (o.resueltaEn) {
             lista.push({
               id: `observacion-resuelta-${o.id}`,
               title: `${etapa}: observación resuelta`,
-              date: o.resolvedAt,
-              actor: o.resolver?.name,
+              date: o.resueltaEn,
+              actor: o.resolutor?.nombre,
               icon: 'check-circle',
               tone: 'success',
               insignia: 'Observación',
@@ -105,15 +105,15 @@ export function useLineaTiempoEstudiante(estudianteId: MaybeRefOrGetter<string>)
           }
         }
       }
-      for (const s of doc.submissions) {
+      for (const s of doc.envios) {
         lista.push({
           id: `envio-${s.id}`,
           title: `${etapa}: enviado a los tribunales (v${s.version})`,
-          date: s.sentAt,
+          date: s.enviadoEn,
           icon: 'send',
           tone: 'primary',
           insignia: 'Envío',
-          to: rutaAvance(id, s.advanceId),
+          to: rutaAvance(id, s.avanceId),
         })
       }
     }

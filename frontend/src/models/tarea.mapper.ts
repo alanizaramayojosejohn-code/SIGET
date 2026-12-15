@@ -5,14 +5,14 @@ export function aObservacion(o: ObservacionDeTareaApi, tareaId: string): Observa
   return {
     id: o.id,
     tareaId,
-    tutorId: o.author.id,
-    autorNombre: o.author.name,
-    detalle: o.detail,
-    at: o.createdAt,
-    resuelta: o.status !== 'abierta',
-    estado: o.status,
-    avanceId: o.advanceId,
-    pagina: o.page,
+    tutorId: o.autor.id,
+    autorNombre: o.autor.nombre,
+    detalle: o.detalle,
+    at: o.creadoEn,
+    resuelta: o.estado !== 'abierta',
+    estado: o.estado,
+    avanceId: o.avanceId,
+    pagina: o.pagina,
   }
 }
 
@@ -20,30 +20,30 @@ export function aTarea(t: TareaApi): Tarea {
   return {
     id: t.id,
     tutorId: t.tutor.id,
-    maestraId: t.assignment.id,
-    titulo: t.assignment.title,
-    descripcion: t.assignment.description,
-    publicada: t.assignment.createdAt,
-    limite: t.dueAt,
-    estado: t.status,
-    materiales: t.assignment.materials.map<Material>((m) => ({
+    maestraId: t.asignacion.id,
+    titulo: t.asignacion.titulo,
+    descripcion: t.asignacion.descripcion,
+    publicada: t.asignacion.creadoEn,
+    limite: t.venceEn,
+    estado: t.estado,
+    materiales: t.asignacion.materiales.map<Material>((m) => ({
       id: m.id,
-      nombre: m.originalName,
-      tipo: m.kind,
-      tamano: m.sizeBytes,
+      nombre: m.nombreOriginal,
+      tipo: m.tipo,
+      tamano: m.tamanoBytes,
     })),
-    entregas: t.advances.map<Entrega>((a) => ({
+    entregas: t.avances.map<Entrega>((a) => ({
       id: a.id,
-      archivo: a.originalName,
-      comentario: a.comment,
-      at: a.submittedAt,
+      archivo: a.nombreOriginal,
+      comentario: a.comentario,
+      at: a.enviadoEn,
       version: a.version,
-      tardia: a.late,
-      revision: a.reviewStatus,
+      tardia: a.tardia,
+      revision: a.estadoRevision,
     })),
   }
 }
 
 export function aObservaciones(t: TareaApi): Observacion[] {
-  return (t.observations ?? []).map((o) => aObservacion(o, t.id))
+  return (t.observaciones ?? []).map((o) => aObservacion(o, t.id))
 }

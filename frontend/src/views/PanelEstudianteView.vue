@@ -27,7 +27,7 @@ const store = useEstudianteStore()
 const docs = useDocumentosStore()
 const { tesis, tutores, pendientes, proximosEventos } = storeToRefs(store)
 
-const firstName = computed(() => auth.user?.name.split(' ')[0] ?? '')
+const primerNombre = computed(() => auth.user?.nombre.split(' ')[0] ?? '')
 
 // Los documentos de etapa alimentan las observaciones y el paso actual.
 function cargarDocumentos() {
@@ -48,12 +48,12 @@ const observaciones = computed(() => {
   return etapas
     .flatMap((doc) =>
       doc.avances.flatMap((avance) =>
-        avance.observations
-          .filter((o) => o.status === 'abierta' || o.status === 'atendida')
+        avance.observaciones
+          .filter((o) => o.estado === 'abierta' || o.estado === 'atendida')
           .map((o) => ({ ...o, etapa: documentoEtapaLabel[doc.tipo], version: avance.version })),
       ),
     )
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .sort((a, b) => new Date(b.creadoEn).getTime() - new Date(a.creadoEn).getTime())
 })
 
 const nuevasTareas = computed(() => pendientes.value.slice(0, 4))
@@ -66,7 +66,7 @@ const otrosTutores = computed(() => tutores.value.filter((t) => t.id !== asesor.
 
 <template>
   <div class="flex flex-col gap-5 sm:gap-6">
-    <UiPageHeader :title="`Hola, ${firstName}`" description="Lo más importante de tu proyecto de grado." icon="graduation-cap">
+    <UiPageHeader :title="`Hola, ${primerNombre}`" description="Lo más importante de tu proyecto de grado." icon="graduation-cap">
       <template v-if="tesis" #meta>
         <UiStatusBadge :status="tesis.estado" with-icon />
       </template>
@@ -105,13 +105,13 @@ const otrosTutores = computed(() => tutores.value.filter((t) => t.id !== asesor.
               class="flex flex-col gap-1.5 rounded-xl border border-border bg-surface-2 p-3.5 transition-colors hover:border-border-strong"
             >
               <span class="flex flex-wrap items-center gap-2">
-                <UiBadge size="sm" :tone="estadoObservacionMeta[o.status].tono">{{ estadoObservacionMeta[o.status].label }}</UiBadge>
+                <UiBadge size="sm" :tone="estadoObservacionMeta[o.estado].tono">{{ estadoObservacionMeta[o.estado].label }}</UiBadge>
                 <UiBadge size="sm" tone="outline">{{ o.etapa }} · v{{ o.version }}</UiBadge>
-                <UiBadge v-if="o.page" size="sm" tone="info" icon="map-pin">Página {{ o.page }}</UiBadge>
-                <span class="ml-auto text-[11px] text-text-subtle">{{ formatRelative(o.createdAt) }}</span>
+                <UiBadge v-if="o.pagina" size="sm" tone="info" icon="map-pin">Página {{ o.pagina }}</UiBadge>
+                <span class="ml-auto text-[11px] text-text-subtle">{{ formatRelative(o.creadoEn) }}</span>
               </span>
-              <span class="line-clamp-2 text-[13.5px] text-text">{{ o.detail }}</span>
-              <span class="text-[11.5px] text-text-subtle">{{ o.author.name }}</span>
+              <span class="line-clamp-2 text-[13.5px] text-text">{{ o.detalle }}</span>
+              <span class="text-[11.5px] text-text-subtle">{{ o.autor.nombre }}</span>
             </RouterLink>
           </li>
         </ul>

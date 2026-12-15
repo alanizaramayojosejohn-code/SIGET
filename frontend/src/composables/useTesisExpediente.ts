@@ -1,5 +1,5 @@
 import { ref, type Ref } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import type { TesisApiCompleta } from '@/models/tesis.model'
 import { obtenerTesis } from '@/services/tesis.service'
 import { useToast } from '@/ui'
@@ -17,7 +17,7 @@ export function useTesisExpediente(tesisId: Ref<string>) {
       const [detalle] = await Promise.all([obtenerTesis(tesisId.value), extra])
       tesis.value = detalle
     } catch (error) {
-      toast.error('No se pudo abrir el expediente', { description: apiErrorMessage(error) })
+      toast.error('No se pudo abrir el expediente', { description: mensajeErrorApi(error) })
     } finally {
       cargandoTesis.value = false
     }

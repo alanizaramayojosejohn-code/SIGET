@@ -27,29 +27,29 @@ export class SubirAvanceDto {
   @IsOptional()
   @IsString()
   @MaxLength(1000)
-  comment?: string;
+  comentario?: string;
 
   /** Entrega programada a la que responde el avance, si la hay. */
   @IsOptional()
   @IsUUID()
-  taskId?: string;
+  tareaId?: string;
 }
 
 export class CrearObservacionAvanceDto {
   @IsString()
   @Length(3, 1000)
-  detail: string;
+  detalle: string;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  page?: number;
+  pagina?: number;
 
   @IsOptional()
   @IsString()
   @MaxLength(1000)
-  quote?: string;
+  cita?: string;
 
   @IsOptional()
   @Type(() => Number)
@@ -70,19 +70,19 @@ export class CrearObservacionAvanceDto {
   @IsNumber()
   @Min(0)
   @Max(1)
-  width?: number;
+  ancho?: number;
 
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(0)
   @Max(1)
-  height?: number;
+  alto?: number;
 
   @IsOptional()
   @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
   @IsBoolean()
-  blocking?: boolean;
+  bloqueante?: boolean;
 }
 
 export const ACCIONES_OBSERVACION = ['responder', 'atender', 'resolver', 'descartar'] as const;
@@ -95,13 +95,13 @@ export class ActualizarObservacionAvanceDto {
   @IsOptional()
   @IsString()
   @MaxLength(1000)
-  comment?: string;
+  comentario?: string;
 }
 
 /** El estudiante envía formalmente uno de sus avances (perfil o proyecto) a los tribunales. */
 export class EnviarEtapaDto {
   @IsUUID()
-  advanceId: string;
+  avanceId: string;
 }
 
 /** Valoración de un componente del perfil en el formulario de evaluación. */
@@ -126,7 +126,7 @@ export class DictamenJuradoDto {
   @IsOptional()
   @IsString()
   @MaxLength(1000)
-  comment?: string;
+  comentario?: string;
 
   /** Formulario de evaluación; obligatorio al votar el perfil. */
   @IsOptional()
@@ -145,7 +145,7 @@ export class RevisarAvanceDto {
   @IsOptional()
   @IsString()
   @MaxLength(1000)
-  comment?: string;
+  comentario?: string;
 }
 
 export class ConsultaObservacionesAvance {

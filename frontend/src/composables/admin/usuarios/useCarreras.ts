@@ -22,13 +22,13 @@ function cargarCarreras(): Promise<void> {
 export function useCarreras() {
   void cargarCarreras()
 
-  const carreraOptions = computed<SelectOption[]>(() => [
+  const opcionesCarrera = computed<SelectOption[]>(() => [
     { value: '', label: 'Sin carrera' },
     ...carreras.value.map((c) => ({ value: c.nombre, label: c.nombre })),
   ])
 
   /** Menciones de la carrera elegida (vacío si no hay carrera). */
-  function mencionOptions(carrera: Ref<string | number | null>) {
+  function opcionesMencion(carrera: Ref<string | number | null>) {
     return computed<SelectOption[]>(() => {
       const elegida = carreras.value.find((c) => c.nombre === carrera.value)
       if (!elegida) return []
@@ -36,5 +36,5 @@ export function useCarreras() {
     })
   }
 
-  return { carreras, carreraOptions, mencionOptions }
+  return { carreras, opcionesCarrera, opcionesMencion }
 }

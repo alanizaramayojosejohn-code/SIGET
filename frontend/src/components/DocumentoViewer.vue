@@ -3,7 +3,7 @@ import { guardarArchivo } from '@/lib/archivos'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import DocxVisor from '@/components/documento/DocxVisor.vue'
 import PdfVisor from '@/components/documento/PdfVisor.vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import type { AnclajeNuevo, AvanceApi } from '@/models/documento.model'
 import { useDocumentosStore } from '@/stores/documentos'
 import { UiAlert, UiBadge, UiButton, UiCheckbox, UiIcon, UiInput, UiSpinner, UiTextarea, useToast } from '@/ui'
@@ -62,7 +62,7 @@ const campoObservacion = ref<InstanceType<typeof UiTextarea> | null>(null)
 /** Motivos frecuentes: agregan un encabezado al texto para escribir más rápido. */
 const motivos = ['Falta referencia', 'Redacción', 'Metodología', 'Formato', 'Ortografía']
 
-const nombre = computed(() => props.archivo?.originalName ?? '')
+const nombre = computed(() => props.archivo?.nombreOriginal ?? '')
 const version = computed(() => props.archivo?.version ?? 0)
 const claveBorrador = computed(() => (props.archivo ? `observacion-borrador:${props.archivo.id}` : ''))
 
@@ -121,11 +121,11 @@ async function cargarArchivo(archivo: AvanceApi | null) {
   if (!archivo) return
   cargando.value = true
   try {
-    if (archivo.mimeType === 'application/pdf') {
+    if (archivo.tipoMime === 'application/pdf') {
       tipo.value = 'pdf'
       const datos = await (await store.descargarAvance(archivo.id)).arrayBuffer()
       if (carga === cargaActual) datosPdf.value = datos
-    } else if (archivo.mimeType.includes('wordprocessingml')) {
+    } else if (archivo.tipoMime.includes('wordprocessingml')) {
       tipo.value = 'docx'
       const blob = await store.descargarAvance(archivo.id)
       const mammoth = await import('mammoth/mammoth.browser.js')
@@ -135,7 +135,7 @@ async function cargarArchivo(archivo: AvanceApi | null) {
       tipo.value = 'otro'
     }
   } catch (e) {
-    error.value = apiErrorMessage(e, 'No se pudo abrir el documento.')
+    error.value = mensajeErrorApi(e, 'No se pudo abrir el documento.')
   } finally {
     if (carga === cargaActual) cargando.value = false
   }
@@ -155,9 +155,9 @@ onBeforeUnmount(limpiar)
 async function descargar() {
   if (!props.archivo) return
   try {
-    guardarArchivo(await store.descargarAvance(props.archivo.id), props.archivo.originalName)
+    guardarArchivo(await store.descargarAvance(props.archivo.id), props.archivo.nombreOriginal)
   } catch (e) {
-    toast.error('No se pudo descargar', { description: apiErrorMessage(e) })
+    toast.error('No se pudo descargar', { description: mensajeErrorApi(e) })
   }
 }
 
@@ -171,8 +171,8 @@ function usarVisorNativo() {
 /** El revisor eligió una zona en el visor: se abre el redactor con el anclaje ya rellenado. */
 async function comentarZona(zona: AnclajeNuevo) {
   anclaje.value = zona
-  pagina.value = zona.page ? String(zona.page) : ''
-  cita.value = zona.quote ?? ''
+  pagina.value = zona.pagina ? String(zona.pagina) : ''
+  cita.value = zona.cita ?? ''
   conAnclaje.value = true
   componiendo.value = true
   await nextTick()
@@ -189,14 +189,14 @@ function quitarAnclaje() {
 /** El rectángulo solo vale mientras la página siga siendo la elegida en el visor. */
 const rectangulo = computed(() => {
   const a = anclaje.value
-  if (!a || a.x == null || Number(pagina.value) !== a.page) return null
+  if (!a || a.x == null || Number(pagina.value) !== a.pagina) return null
   return a
 })
 
 /** Anclaje por cita en un DOCX: la cita sigue vigente mientras no se edite. */
 const posicionEnTexto = computed(() => {
   const a = anclaje.value
-  return a && a.page == null && a.x == null && a.quote && cita.value.trim() === a.quote ? a.y : undefined
+  return a && a.pagina == null && a.x == null && a.cita && cita.value.trim() === a.cita ? a.y : undefined
 })
 
 function agregarObservacion() {
@@ -213,8 +213,8 @@ function agregarObservacion() {
       x: rectangulo.value?.x,
       // En un DOCX no hay rectángulo: `y` guarda la posición relativa de la cita en el texto (0–1).
       y: rectangulo.value?.y ?? posicionEnTexto.value,
-      width: rectangulo.value?.width,
-      height: rectangulo.value?.height,
+      width: rectangulo.value?.ancho,
+      height: rectangulo.value?.alto,
     })
     anclaje.value = null
     detalle.value = ''
@@ -265,7 +265,7 @@ function agregarObservacion() {
         :key="archivo.id"
         class="min-h-64 flex-1"
         :datos="datosPdf"
-        :observaciones="archivo.observations"
+        :observaciones="archivo.observaciones"
         :seleccionable="puedeObservar"
         :foco="foco"
         :borrador="rectangulo"
@@ -285,7 +285,7 @@ function agregarObservacion() {
         v-else-if="tipo === 'docx'"
         class="min-h-64 flex-1"
         :html="htmlDocx"
-        :observaciones="archivo.observations"
+        :observaciones="archivo.observaciones"
         :seleccionable="puedeObservar"
         :foco="foco"
         :borrador="anclaje"
@@ -349,8 +349,8 @@ function agregarObservacion() {
           >
             <UiIcon name="map-pin" :size="14" class="mt-0.5 shrink-0" />
             <p class="min-w-0 flex-1">
-              <span class="font-medium">{{ anclaje.page ? `Anclada en la página ${anclaje.page}` : 'Anclada al texto' }}</span>
-              <span v-if="anclaje.quote" class="mt-0.5 block truncate italic">“{{ anclaje.quote }}”</span>
+              <span class="font-medium">{{ anclaje.pagina ? `Anclada en la página ${anclaje.pagina}` : 'Anclada al texto' }}</span>
+              <span v-if="anclaje.cita" class="mt-0.5 block truncate italic">“{{ anclaje.cita }}”</span>
             </p>
             <button type="button" class="shrink-0 font-medium underline-offset-2 hover:underline" @click="quitarAnclaje">Quitar</button>
           </div>

@@ -1,26 +1,26 @@
 import { Column, Entity } from 'typeorm';
-import { BaseEntity } from '../../database/base.entity.js';
+import { EntidadBase } from '../../database/entidad-base.js';
 
 /** Aviso para un usuario: algo que pasó en una tesis suya y que debería atender. */
-@Entity('notifications')
-export class Notification extends BaseEntity {
-  @Column({ name: 'user_id', type: 'uuid' })
-  userId: string;
+@Entity('notificaciones')
+export class Notificacion extends EntidadBase {
+  @Column({ type: 'uuid' })
+  usuarioId: string;
 
   /** Qué la originó (tarea, revision, sustentacion…), para el icono del frontend. */
   @Column({ type: 'varchar', length: 30 })
-  kind: string;
+  tipo: string;
 
   @Column({ type: 'varchar', length: 200 })
-  title: string;
+  titulo: string;
 
   @Column({ type: 'varchar', length: 500, default: '' })
-  detail: string;
+  detalle: string;
 
   /** Ruta del frontend a la que lleva el aviso. */
   @Column({ type: 'varchar', length: 300, nullable: true })
-  link: string | null;
+  enlace: string | null;
 
-  @Column({ name: 'read_at', type: 'timestamptz', nullable: true })
-  readAt: Date | null;
+  @Column({ type: 'timestamptz', nullable: true })
+  leidaEn: Date | null;
 }

@@ -2,7 +2,7 @@ import type { ModalidadApi, TesisApiCompleta } from '@/models/tesis.model'
 import { modalidadLabel } from '@/models/tesis.mapper'
 import { computed, ref, watch } from 'vue'
 import { useRoute, type RouteLocationRaw } from 'vue-router'
-import { apiErrorMessage, errorStatus } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi, estadoHttpDe } from '@/lib/mensajeErrorApi'
 import { aLineaDeTiempo } from '@/lib/historial'
 import { listarLineas } from '@/services/catalogos.service'
 import { useAuthStore } from '@/stores/auth'
@@ -11,8 +11,8 @@ import { listarDefensasDeTesis } from '@/services/defensas.service'
 import { actualizarTesis, dictaminarTema as dictaminarTemaApi, obtenerTesis } from '@/services/tesis.service'
 import {
   formatDateTime,
-  thesisFlow,
-  thesisStatusMeta,
+  flujoTesis,
+  metaEstadoTesis,
   useToast,
   type Crumb,
   type DescriptionItem,
@@ -66,11 +66,11 @@ export function useTesisDetalle() {
     } catch (e) {
       tesis.value = null
       error.value =
-        errorStatus(e) === 404
+        estadoHttpDe(e) === 404
           ? 'Este expediente no existe.'
-          : errorStatus(e) === 403
+          : estadoHttpDe(e) === 403
             ? 'No tienes acceso a este expediente.'
-            : apiErrorMessage(e, 'No pudimos cargar el expediente.')
+            : mensajeErrorApi(e, 'No pudimos cargar el expediente.')
     } finally {
       cargando.value = false
     }
@@ -80,7 +80,7 @@ export function useTesisDetalle() {
 
   // ── Lecturas derivadas ─────────────────────────────────────
 
-  const rol = computed(() => auth.user?.role ?? 'administrador')
+  const rol = computed(() => auth.user?.rol ?? 'administrador')
 
   /**
    * De dónde viene cada rol al expediente. El asesor no tiene lista de tesis: llega desde el panel de su
@@ -129,10 +129,10 @@ export function useTesisDetalle() {
 
   /** Flujo de la tesis; las salidas (observada, desaprobada, archivada) se marcan sobre el paso más cercano. */
   const pasos = computed<Step[]>(() =>
-    thesisFlow.map((s) => ({
+    flujoTesis.map((s) => ({
       key: s,
-      label: thesisStatusMeta[s].etiqueta,
-      icon: thesisStatusMeta[s].icono,
+      label: metaEstadoTesis[s].etiqueta,
+      icon: metaEstadoTesis[s].icono,
       failed: s === 'aprobada' && tesis.value?.estado === 'desaprobada',
     })),
   )
@@ -147,7 +147,7 @@ export function useTesisDetalle() {
 
   // ── Permisos ───────────────────────────────────────────────
 
-  const esAdmin = computed(() => auth.user?.role === 'administrador')
+  const esAdmin = computed(() => auth.user?.rol === 'administrador')
   const esAsesor = computed(
     () => !!tesis.value && tesis.value.tutores.some((t) => t.id === auth.user?.id && t.rol === 'asesor'),
   )
@@ -168,9 +168,9 @@ export function useTesisDetalle() {
   const guardando = ref(false)
 
   const opcionesEstado = computed<SelectOption[]>(() =>
-    (esAdmin.value ? (Object.keys(thesisStatusMeta) as EstadoTesis[]) : ESTADOS_ASESOR)
+    (esAdmin.value ? (Object.keys(metaEstadoTesis) as EstadoTesis[]) : ESTADOS_ASESOR)
       .filter((s) => s !== tesis.value?.estado)
-      .map((s) => ({ value: s, label: thesisStatusMeta[s].etiqueta })),
+      .map((s) => ({ value: s, label: metaEstadoTesis[s].etiqueta })),
   )
 
   function abrirEstado() {
@@ -187,7 +187,7 @@ export function useTesisDetalle() {
       toast.success(ok, { description: tesis.value.codigo, icon: 'check-circle' })
       return true
     } catch (e) {
-      toast.error('No se pudo guardar', { description: apiErrorMessage(e) })
+      toast.error('No se pudo guardar', { description: mensajeErrorApi(e) })
       return false
     } finally {
       guardando.value = false
@@ -211,7 +211,7 @@ export function useTesisDetalle() {
       historial.value = aLineaDeTiempo(await listarHistorialTesis(tesis.value.id, { limite: 100 }))
       toast.success(decision === 'aprobado' ? 'Tema aprobado' : 'Tema observado', { description: tesis.value.codigo, icon: 'check-circle' })
     } catch (e) {
-      toast.error('No se pudo registrar el dictamen', { description: apiErrorMessage(e) })
+      toast.error('No se pudo registrar el dictamen', { description: mensajeErrorApi(e) })
     } finally {
       dictaminando.value = null
     }
@@ -220,7 +220,7 @@ export function useTesisDetalle() {
   async function confirmarEstado() {
     if (!nuevoEstado.value) return
     const status = nuevoEstado.value as EstadoTesis
-    if (await guardarCambios({ estado: status }, `Estado cambiado a «${thesisStatusMeta[status].etiqueta}»`)) {
+    if (await guardarCambios({ estado: status }, `Estado cambiado a «${metaEstadoTesis[status].etiqueta}»`)) {
       estadoAbierto.value = false
     }
   }

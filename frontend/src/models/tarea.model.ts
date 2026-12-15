@@ -6,51 +6,51 @@ export interface AvanceDeTareaApi {
   id: string
   version: number
   /** Etapa del documento al que pertenece el avance. */
-  stage: 'perfil' | 'proyecto' | null
-  originalName: string
-  mimeType: string
-  sizeBytes: number
-  comment: string
-  late: boolean
-  submittedAt: string
-  reviewStatus: EstadoRevisionAvance
-  openObservations: number
+  etapa: 'perfil' | 'proyecto' | null
+  nombreOriginal: string
+  tipoMime: string
+  tamanoBytes: number
+  comentario: string
+  tardia: boolean
+  enviadoEn: string
+  estadoRevision: EstadoRevisionAvance
+  observacionesAbiertas: number
 }
 
 /** Observación hecha sobre un avance de la entrega. */
 export interface ObservacionDeTareaApi {
   id: string
-  detail: string
-  status: 'abierta' | 'atendida' | 'resuelta' | 'descartada'
-  blocking: boolean
-  page: number | null
-  reply: string
-  createdAt: string
-  advanceId: string
-  advanceVersion: number
-  author: { id: string; name: string }
+  detalle: string
+  estado: 'abierta' | 'atendida' | 'resuelta' | 'descartada'
+  bloqueante: boolean
+  pagina: number | null
+  respuesta: string
+  creadoEn: string
+  avanceId: string
+  versionAvance: number
+  autor: { id: string; nombre: string }
 }
 
 /** Forma de una tarea tal como la devuelve `GET /tasks` y `GET /tasks/:id`. */
 export interface TareaApi {
   id: string
-  status: TareaEstado
-  dueAt: string
-  overdue: boolean
-  assignment: {
+  estado: TareaEstado
+  venceEn: string
+  vencida: boolean
+  asignacion: {
     id: string
-    title: string
-    description: string
-    createdAt: string
-    materials: { id: string; originalName: string; sizeBytes: number; kind: 'documento' | 'imagen' }[]
+    titulo: string
+    descripcion: string
+    creadoEn: string
+    materiales: { id: string; nombreOriginal: string; tamanoBytes: number; tipo: 'documento' | 'imagen' }[]
   }
-  tutor: { id: string; name: string }
-  thesis: { id: string; code: string }
-  student: { id: string; name: string; studentCode: string | null }
-  advances: AvanceDeTareaApi[]
-  latestAdvance: AvanceDeTareaApi | null
-  openObservations: number
-  observations: ObservacionDeTareaApi[]
+  tutor: { id: string; nombre: string }
+  tesis: { id: string; codigo: string }
+  estudiante: { id: string; nombre: string; codigoEstudiante: string | null }
+  avances: AvanceDeTareaApi[]
+  ultimoAvance: AvanceDeTareaApi | null
+  observacionesAbiertas: number
+  observaciones: ObservacionDeTareaApi[]
 }
 
 /** Parámetros de listado de tareas (`GET /tasks`). */

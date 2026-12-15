@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { firebaseErrorMessage } from '@/lib/firebase'
+import { mensajeErrorFirebase } from '@/lib/firebase'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiButton,
@@ -19,30 +19,30 @@ const toast = useToast()
 
 const email = ref('')
 const password = ref('')
-const showPassword = ref(false)
-const emailError = ref('')
-const passwordError = ref('')
+const mostrarPassword = ref(false)
+const errorCorreo = ref('')
+const errorPassword = ref('')
 const submitting = ref(false)
-const googleLoading = ref(false)
+const cargandoGoogle = ref(false)
 
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const patronCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function validate(): boolean {
-  emailError.value = ''
-  passwordError.value = ''
+  errorCorreo.value = ''
+  errorPassword.value = ''
   let valid = true
 
   const trimmed = email.value.trim()
   if (!trimmed) {
-    emailError.value = 'Ingresa tu correo institucional.'
+    errorCorreo.value = 'Ingresa tu correo institucional.'
     valid = false
-  } else if (!emailPattern.test(trimmed)) {
-    emailError.value = 'El correo no tiene un formato válido.'
+  } else if (!patronCorreo.test(trimmed)) {
+    errorCorreo.value = 'El correo no tiene un formato válido.'
     valid = false
   }
 
   if (!password.value) {
-    passwordError.value = 'Ingresa tu contraseña.'
+    errorPassword.value = 'Ingresa tu contraseña.'
     valid = false
   }
 
@@ -52,7 +52,7 @@ function validate(): boolean {
 /** Mensaje para el usuario: los errores del backend ya vienen redactados; los de Firebase se traducen. */
 function failureMessage(error: unknown): string | null {
   if (error instanceof Error && !(error as { code?: string }).code) return error.message
-  return firebaseErrorMessage(error)
+  return mensajeErrorFirebase(error)
 }
 
 async function submit() {
@@ -60,30 +60,30 @@ async function submit() {
   submitting.value = true
 
   try {
-    await auth.signInWithEmail(email.value.trim(), password.value)
-    toast.success('Bienvenido de nuevo', { description: auth.user?.name, icon: 'check-circle' })
+    await auth.iniciarSesionConCorreo(email.value.trim(), password.value)
+    toast.success('Bienvenido de nuevo', { description: auth.user?.nombre, icon: 'check-circle' })
     router.push(auth.homePath)
   } catch (error) {
     const message = failureMessage(error)
-    if (message) passwordError.value = message
+    if (message) errorPassword.value = message
   } finally {
     submitting.value = false
   }
 }
 
 async function loginWithGoogle() {
-  if (googleLoading.value) return
-  googleLoading.value = true
+  if (cargandoGoogle.value) return
+  cargandoGoogle.value = true
 
   try {
-    await auth.signInWithGoogle()
-    toast.success('Sesión iniciada con Google', { description: auth.user?.name, icon: 'check-circle' })
+    await auth.iniciarSesionConGoogle()
+    toast.success('Sesión iniciada con Google', { description: auth.user?.nombre, icon: 'check-circle' })
     router.push(auth.homePath)
   } catch (error) {
     const message = failureMessage(error)
     if (message) toast.error('No se pudo iniciar sesión', { description: message })
   } finally {
-    googleLoading.value = false
+    cargandoGoogle.value = false
   }
 }
 
@@ -174,10 +174,10 @@ const flow = ['Propuesta', 'Desarrollo', 'Jurado', 'Defensa']
           variant="outline"
           size="lg"
           block
-          :loading="googleLoading"
+          :loading="cargandoGoogle"
           @click="loginWithGoogle"
         >
-          <svg v-if="!googleLoading" viewBox="0 0 18 18" class="size-[18px] shrink-0" aria-hidden="true">
+          <svg v-if="!cargandoGoogle" viewBox="0 0 18 18" class="size-[18px] shrink-0" aria-hidden="true">
             <path
               fill="#4285F4"
               d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"
@@ -214,26 +214,26 @@ const flow = ['Propuesta', 'Desarrollo', 'Jurado', 'Defensa']
             placeholder="nombre@sistemas.edu.bo"
             icon="mail"
             autocomplete="username"
-            :error="emailError"
+            :error="errorCorreo"
             required
           />
 
           <UiInput
             v-model="password"
-            :type="showPassword ? 'text' : 'password'"
+            :type="mostrarPassword ? 'text' : 'password'"
             label="Contraseña"
             placeholder="••••••••"
             icon="lock"
             autocomplete="current-password"
-            :error="passwordError"
+            :error="errorPassword"
             required
           >
             <template #suffix>
               <UiIconButton
                 icon="eye"
-                :label="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                :label="mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
                 size="sm"
-                @click="showPassword = !showPassword"
+                @click="mostrarPassword = !mostrarPassword"
               />
             </template>
           </UiInput>

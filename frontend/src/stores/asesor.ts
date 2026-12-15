@@ -1,7 +1,7 @@
 import { aObservaciones, aTarea } from '@/models/tarea.mapper'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { AppError } from '@/lib/apiErrorMessage'
+import { ErrorApp } from '@/lib/mensajeErrorApi'
 import {
   actualizarAsignacion,
   crearAsignacion,
@@ -80,8 +80,8 @@ export const useAsesorStore = defineStore('asesor', () => {
         // Solo se revisa lo de una etapa que se sigue trabajando.
         if (!doc || !['en_desarrollo', 'observado_jurado'].includes(doc.estado)) continue
         const pendientes = doc.avances
-          .filter((a) => a.reviewStatus === 'pendiente')
-          .sort((x, y) => new Date(x.uploadedAt).getTime() - new Date(y.uploadedAt).getTime())
+          .filter((a) => a.estadoRevision === 'pendiente')
+          .sort((x, y) => new Date(x.subidoEn).getTime() - new Date(y.subidoEn).getTime())
         const ultimo = pendientes[pendientes.length - 1]
         if (!ultimo) continue
         lista.push({
@@ -90,9 +90,9 @@ export const useAsesorStore = defineStore('asesor', () => {
           tipo: doc.tipo,
           avance: ultimo,
           estadoDocumento: doc.estado,
-          entrega: tareaPorId(ultimo.taskId)?.titulo,
+          entrega: tareaPorId(ultimo.tareaId)?.titulo,
           anterioresPendientes: pendientes.length - 1,
-          fecha: ultimo.uploadedAt,
+          fecha: ultimo.subidoEn,
         })
       }
     }
@@ -153,16 +153,16 @@ export const useAsesorStore = defineStore('asesor', () => {
 
   function avisarFallidos(fallidos: string[]) {
     if (fallidos.length) {
-      throw new AppError(`La entrega se guardó, pero no se pudo subir: ${fallidos.join(', ')}.`)
+      throw new ErrorApp(`La entrega se guardó, pero no se pudo subir: ${fallidos.join(', ')}.`)
     }
   }
 
   async function crearMaestra(datos: DatosMaestra, archivos: File[] = []) {
     const data = await crearAsignacion({
-      title: datos.titulo,
-      description: datos.descripcion,
-      dueAt: datos.limite,
-      thesisIds: datos.estudianteIds,
+      titulo: datos.titulo,
+      descripcion: datos.descripcion,
+      venceEn: datos.limite,
+      tesisIds: datos.estudianteIds,
     })
     const fallidos = await subirMateriales(data.id, archivos)
     await cargar()
@@ -174,10 +174,10 @@ export const useAsesorStore = defineStore('asesor', () => {
     if (!m) return
 
     await actualizarAsignacion(id, {
-      title: datos.titulo,
-      description: datos.descripcion,
-      dueAt: datos.limite,
-      thesisIds: datos.estudianteIds,
+      titulo: datos.titulo,
+      descripcion: datos.descripcion,
+      venceEn: datos.limite,
+      tesisIds: datos.estudianteIds,
     })
     const conservados = new Set((datos.materiales ?? []).map((x) => x.id))
     await Promise.all(
@@ -239,13 +239,13 @@ export const useAsesorStore = defineStore('asesor', () => {
 
       // Los vencimientos de mis entregas ya salen de `maestras`: de la agenda tomo el resto.
       eventosFijos.value = agenda
-        .filter((i) => i.kind !== 'entrega')
+        .filter((i) => i.tipo !== 'entrega')
         .map<EventoAsesor>((i) => ({
-          id: `${i.ref.type}-${i.id}`,
-          titulo: i.title,
-          detalle: i.thesis ? `${i.thesis.studentName} · ${i.detail || i.thesis.code}` : i.detail,
-          at: i.startsAt,
-          tipo: i.kind,
+          id: `${i.ref.tipo}-${i.id}`,
+          titulo: i.titulo,
+          detalle: i.tesis ? `${i.tesis.nombreEstudiante} · ${i.detalle || i.tesis.codigo}` : i.detalle,
+          at: i.iniciaEn,
+          tipo: i.tipo,
         }))
 
       estudiantes.value = tesis
@@ -263,26 +263,26 @@ export const useAsesorStore = defineStore('asesor', () => {
       // Una «entrega maestra» agrupa las tareas que comparten entrega.
       const grupos = new Map<string, Maestra>()
       for (const t of tareas) {
-        let m = grupos.get(t.assignment.id)
+        let m = grupos.get(t.asignacion.id)
         if (!m) {
           m = {
-            id: t.assignment.id,
-            titulo: t.assignment.title,
-            descripcion: t.assignment.description,
-            limite: t.dueAt,
-            publicada: t.assignment.createdAt,
+            id: t.asignacion.id,
+            titulo: t.asignacion.titulo,
+            descripcion: t.asignacion.descripcion,
+            limite: t.venceEn,
+            publicada: t.asignacion.creadoEn,
             materiales: aTarea(t).materiales,
             estudianteIds: [],
           }
           grupos.set(m.id, m)
         }
-        m.estudianteIds.push(t.thesis.id)
+        m.estudianteIds.push(t.tesis.id)
       }
       maestras.value = [...grupos.values()].sort(
         (a, b) => new Date(b.publicada ?? b.limite).getTime() - new Date(a.publicada ?? a.limite).getTime(),
       )
 
-      tareasApi.value = tareas.map((t) => ({ estudianteId: t.thesis.id, tarea: aTarea(t) }))
+      tareasApi.value = tareas.map((t) => ({ estudianteId: t.tesis.id, tarea: aTarea(t) }))
       observacionesLocales.value = tareas.flatMap(aObservaciones)
 
       // Documentos de etapa de cada estudiante con tema aprobado (alimentan «por revisar»).

@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import type { Crumb, IconName, TabItem } from '@/ui'
-import { advisorColumns, juryColumns } from './designaciones/designaciones.utils'
+import { columnasAsesor, columnasJurado } from './designaciones/designaciones.utils'
 import { useAsignarAsesor } from './designaciones/useAsignarAsesor'
 import { useAsignarTutorLote } from './designaciones/useAsignarTutorLote'
 import { useDesignacionesDatos } from './designaciones/useDesignacionesDatos'
@@ -16,11 +16,11 @@ export function useDesignaciones() {
   const auth = useAuthStore()
 
   const datos = useDesignacionesDatos()
-  const { advisors, jurors, capacity, withoutQuota, pendingAdvisors, pendingJury, assignmentStudents } = datos
+  const { advisors, jurors, capacity, withoutQuota, asesoresPendientes, juradosPendientes, estudiantesAsignacion } = datos
 
   // Historial y contador de hoy: salen de la Auditoría. Se leen cuando ya hay códigos de tesis para rotularlos.
   const sesion = useDesignacionesSesion(datos.codigosTesis)
-  const { history, sessionCount } = sesion
+  const { history, cantidadSesiones } = sesion
   watch(
     () => datos.loading.value,
     (cargando) => {
@@ -32,15 +32,15 @@ export function useDesignaciones() {
   /** Lo comparten los modales de asesor y de jurado: solo uno guarda a la vez. */
   const saving = ref(false)
 
-  const asesor = useAsignarAsesor({ ...sesion, advisors, pendingAdvisors, saving })
+  const asesor = useAsignarAsesor({ ...sesion, advisors, asesoresPendientes, saving })
   const lote = useAsignarTutorLote({
     ...sesion,
     advisors,
-    pendingAdvisors,
-    assignmentStudents,
-    advisorOptions: asesor.advisorOptions,
+    asesoresPendientes,
+    estudiantesAsignacion,
+    opcionesAsesor: asesor.opcionesAsesor,
   })
-  const jurado = useDesignarJurado({ ...sesion, jurors, pendingJury, saving })
+  const jurado = useDesignarJurado({ ...sesion, jurors, juradosPendientes, saving })
 
   // ── Alcance ────────────────────────────────────────────────
 
@@ -48,22 +48,22 @@ export function useDesignaciones() {
   const scope = ref<Scope>('asesores')
 
   const tabs = computed<TabItem[]>(() => [
-    { value: 'asesores', label: 'Asesores', icon: 'user-check', count: pendingAdvisors.value.length },
-    { value: 'jurados', label: 'Jurados', icon: 'scale', count: pendingJury.value.length },
+    { value: 'asesores', label: 'Asesores', icon: 'user-check', count: asesoresPendientes.value.length },
+    { value: 'jurados', label: 'Jurados', icon: 'scale', count: juradosPendientes.value.length },
   ])
 
   const stats = computed(() => [
     {
       label: 'Propuestas sin asesor',
-      value: pendingAdvisors.value.length,
+      value: asesoresPendientes.value.length,
       icon: 'user-plus' as IconName,
-      tone: pendingAdvisors.value.length ? 'warning' as const : 'neutral' as const,
+      tone: asesoresPendientes.value.length ? 'warning' as const : 'neutral' as const,
     },
     {
       label: 'Expedientes sin jurado',
-      value: pendingJury.value.length,
+      value: juradosPendientes.value.length,
       icon: 'scale' as IconName,
-      tone: pendingJury.value.length ? 'warning' as const : 'neutral' as const,
+      tone: juradosPendientes.value.length ? 'warning' as const : 'neutral' as const,
     },
     {
       label: 'Docentes sin cupo',
@@ -75,23 +75,23 @@ export function useDesignaciones() {
     {
       label: 'Designaciones de hoy',
       hint: 'Según Auditoría',
-      value: sessionCount.value,
+      value: cantidadSesiones.value,
       icon: 'check-circle' as IconName,
       tone: 'success' as const,
     },
   ])
 
   const crumbs = computed<Crumb[]>(() => [
-    { label: 'Panel', to: `/${auth.user?.role ?? 'administrador'}`, icon: 'layout-dashboard' },
+    { label: 'Panel', to: `/${auth.user?.rol ?? 'administrador'}`, icon: 'layout-dashboard' },
     { label: 'Designaciones' },
   ])
 
   return {
     capacity,
-    pendingAdvisors,
-    pendingJury,
+    asesoresPendientes,
+    juradosPendientes,
     loading: datos.loading,
-    loadError: datos.loadError,
+    errorDeCarga: datos.errorDeCarga,
     scope,
     tabs,
     stats,
@@ -100,8 +100,8 @@ export function useDesignaciones() {
     ...asesor,
     ...lote,
     ...jurado,
-    advisorColumns,
-    juryColumns,
+    columnasAsesor,
+    columnasJurado,
     crumbs,
   }
 }

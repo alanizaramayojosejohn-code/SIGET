@@ -1,5 +1,5 @@
 import { onMounted, ref } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import type { LineaApi, PeriodoApi } from '@/models/catalogo.model'
 import {
   actualizarLinea,
@@ -26,7 +26,7 @@ export function useCatalogos() {
       lineas.value = l
       periodos.value = p
     } catch (error) {
-      errorCarga.value = apiErrorMessage(error, 'No pudimos cargar los catálogos.')
+      errorCarga.value = mensajeErrorApi(error, 'No pudimos cargar los catálogos.')
     } finally {
       cargando.value = false
     }

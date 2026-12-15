@@ -7,27 +7,27 @@ import type {
   RemoveEvent,
   UpdateEvent,
 } from 'typeorm';
-import { currentActorId } from '../../core/audit/audit-context.js';
-import { Notification } from './notificacion.entity.js';
+import { idActorActual } from '../../core/auditoria/contexto-auditoria.js';
+import { Notificacion } from './notificacion.entity.js';
 
-type Row = Record<string, unknown>;
+type Fila = Record<string, unknown>;
 
 interface Aviso {
-  kind: string;
-  title: string;
-  detail?: string;
-  link?: string | null;
+  tipo: string;
+  titulo: string;
+  detalle?: string;
+  enlace?: string | null;
 }
 
 interface TesisInfo {
   id: string;
-  code: string;
-  title: string;
-  student_id: string;
-  student: string;
+  codigo: string;
+  titulo: string;
+  estudiante_id: string;
+  estudiante: string;
 }
 
-const STATUS_LABEL: Record<string, string> = {
+const ETIQUETA_ESTADO: Record<string, string> = {
   propuesta: 'Propuesta',
   observada: 'Observada',
   tema_aprobado: 'Tema aprobado',
@@ -40,318 +40,322 @@ const STATUS_LABEL: Record<string, string> = {
   archivada: 'Archivada',
 };
 
-const ROLE_LABEL: Record<string, string> = {
+const ETIQUETA_ROL: Record<string, string> = {
   asesor: 'asesor principal',
   coasesor: 'co-asesor',
   metodologo: 'metodólogo',
 };
 
-const fecha = (value: unknown) =>
+const fecha = (valor: unknown) =>
   new Intl.DateTimeFormat('es-BO', {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: process.env.DISPLAY_TIMEZONE || 'America/La_Paz',
-  }).format(new Date(value as string | Date));
+  }).format(new Date(valor as string | Date));
 
 /** Cambió un campo entre el estado anterior y el guardado. */
-const changed = (before: Row, after: Row, field: string) =>
-  after[field] !== undefined && JSON.stringify(before[field] ?? null) !== JSON.stringify(after[field] ?? null);
+const cambio = (antes: Fila, despues: Fila, campo: string) =>
+  despues[campo] !== undefined && JSON.stringify(antes[campo] ?? null) !== JSON.stringify(despues[campo] ?? null);
 
 /**
  * Genera las notificaciones a partir de los cambios que se guardan, dentro de la misma transacción
  * (igual que la auditoría). Así cada módulo no necesita acordarse de avisar, y quien hizo el cambio
  * no se notifica a sí mismo.
  */
-export class NotificationsSubscriber implements EntitySubscriberInterface {
-  constructor( dataSource: DataSource) {
+export class NotificacionesSubscriber implements EntitySubscriberInterface {
+  constructor(dataSource: DataSource) {
     dataSource.subscribers.push(this);
   }
 
-  async afterInsert(event: InsertEvent<ObjectLiteral>) {
-    const table = event.metadata.tableName;
-    const row = event.entity as Row;
-    const m = event.manager;
-    switch (table) {
-      case 'tasks':
-        return this.onTask(m, row);
-      case 'thesis_tutors':
-        return this.onTutor(m, row);
-      case 'jury_members':
-        return this.onJuror(m, row);
-      case 'document_advances':
-        return this.onAdvance(m, row);
-      case 'formal_submissions':
+  async afterInsert(evento: InsertEvent<ObjectLiteral>) {
+    const tabla = evento.metadata.tableName;
+    const fila = evento.entity as Fila;
+    const m = evento.manager;
+    switch (tabla) {
+      case 'tareas':
+        return this.alCrearTarea(m, fila);
+      case 'tesis_tutores':
+        return this.alAsignarTutor(m, fila);
+      case 'miembros_jurado':
+        return this.alDesignarJurado(m, fila);
+      case 'avances_documento':
+        return this.alSubirAvance(m, fila);
+      case 'envios_formales':
         // Un envío nuevo avisa a coordinación (falta designar) o a los tribunales (ya están designados).
-        return this.onDocumentStatus(m, { id: row.documentId, estado: row.estado });
-      case 'advance_observations':
-        return this.onAdvanceObservation(m, row);
-      case 'defenses':
-        return this.onDefense(m, row, 'Defensa programada');
-      case 'events':
-        return this.onMeeting(m, row);
+        return this.alCambiarEstadoDocumento(m, { id: fila.documentoId, estado: fila.estado });
+      case 'observaciones_avance':
+        return this.alCrearObservacion(m, fila);
+      case 'defensas':
+        return this.alProgramarDefensa(m, fila, 'Defensa programada');
+      case 'eventos':
+        return this.alCrearEvento(m, fila);
     }
   }
 
-  async afterUpdate(event: UpdateEvent<ObjectLiteral>) {
-    const after = event.entity as Row | undefined;
-    const before = event.databaseEntity as Row | undefined;
-    if (!after || !before) return;
-    const row = { ...before, ...after };
-    const m = event.manager;
-    switch (event.metadata.tableName) {
-      case 'theses':
-        if (changed(before, after, 'estado')) return this.onThesisStatus(m, row);
+  async afterUpdate(evento: UpdateEvent<ObjectLiteral>) {
+    const despues = evento.entity as Fila | undefined;
+    const antes = evento.databaseEntity as Fila | undefined;
+    if (!despues || !antes) return;
+    const fila = { ...antes, ...despues };
+    const m = evento.manager;
+    switch (evento.metadata.tableName) {
+      case 'tesis':
+        if (cambio(antes, despues, 'estado')) return this.alCambiarEstadoTesis(m, fila);
         return;
-      case 'defenses':
-        if (changed(before, after, 'closedAt') && row.closedAt) return this.onRecordClosed(m, row);
-        if (row.status === 'programada' && (changed(before, after, 'startsAt') || changed(before, after, 'place'))) {
-          return this.onDefense(m, row, 'Defensa reprogramada');
+      case 'defensas':
+        if (cambio(antes, despues, 'cerradaEn') && fila.cerradaEn) return this.alCerrarActa(m, fila);
+        if (fila.estado === 'programada' && (cambio(antes, despues, 'iniciaEn') || cambio(antes, despues, 'lugar'))) {
+          return this.alProgramarDefensa(m, fila, 'Defensa reprogramada');
         }
         return;
-      case 'document_advances':
-        if (changed(before, after, 'reviewStatus') && row.reviewStatus !== 'pendiente') {
-          return this.onAdvanceReviewed(m, row);
+      case 'avances_documento':
+        if (cambio(antes, despues, 'estadoRevision') && fila.estadoRevision !== 'pendiente') {
+          return this.alRevisarAvance(m, fila);
         }
         return;
-      case 'formal_submissions':
-        if (changed(before, after, 'estado')) {
-          const estado = row.estado === 'aprobado' ? 'aprobado_jurado' : row.estado === 'observado' ? 'observado_jurado' : row.estado;
-          return this.onDocumentStatus(m, { id: row.documentId, estado });
+      case 'envios_formales':
+        if (cambio(antes, despues, 'estado')) {
+          const estado =
+            fila.estado === 'aprobado' ? 'aprobado_jurado' : fila.estado === 'observado' ? 'observado_jurado' : fila.estado;
+          return this.alCambiarEstadoDocumento(m, { id: fila.documentoId, estado });
         }
         return;
     }
   }
 
-  async afterRemove(event: RemoveEvent<ObjectLiteral>) {
-    if (event.metadata.tableName !== 'defenses') return;
-    const row = (event.databaseEntity ?? event.entity) as Row | undefined;
-    if (row?.thesisId) await this.onDefense(event.manager, row, 'Defensa cancelada');
+  async afterRemove(evento: RemoveEvent<ObjectLiteral>) {
+    if (evento.metadata.tableName !== 'defensas') return;
+    const fila = (evento.databaseEntity ?? evento.entity) as Fila | undefined;
+    if (fila?.tesisId) await this.alProgramarDefensa(evento.manager, fila, 'Defensa cancelada');
   }
 
-  // ── Destinatarios ────────────────────────────────────────────
+  // ── Destinatarios ─────────────────────────────────────────────
 
-  private async thesis(m: EntityManager, id: unknown): Promise<TesisInfo | null> {
+  private async tesis(m: EntityManager, id: unknown): Promise<TesisInfo | null> {
     const [t] = await m.query<TesisInfo[]>(
-      `SELECT t.id, t.code, t.title, t.student_id, u.name AS student
-         FROM theses t JOIN users u ON u.id = t.student_id WHERE t.id = $1`,
+      `SELECT t.id, t.codigo, t.titulo, t.estudiante_id, u.nombre AS estudiante
+         FROM tesis t JOIN usuarios u ON u.id = t.estudiante_id WHERE t.id = $1`,
       [id],
     );
     return t ?? null;
   }
 
-  private async tutors(m: EntityManager, thesisId: string, role?: string): Promise<string[]> {
-    const rows = await m.query<{ tutor_id: string }[]>(
-      `SELECT tutor_id FROM thesis_tutors WHERE thesis_id = $1 ${role ? 'AND role = $2' : ''}`,
-      role ? [thesisId, role] : [thesisId],
+  private async tutores(m: EntityManager, tesisId: string, rol?: string): Promise<string[]> {
+    const filas = await m.query<{ tutor_id: string }[]>(
+      `SELECT tutor_id FROM tesis_tutores WHERE tesis_id = $1 ${rol ? 'AND rol = $2' : ''}`,
+      rol ? [tesisId, rol] : [tesisId],
     );
-    return rows.map((r) => r.tutor_id);
+    return filas.map((f) => f.tutor_id);
   }
 
-  private async admins(m: EntityManager): Promise<string[]> {
-    const rows = await m.query<{ id: string }[]>(`SELECT id FROM users WHERE (role = 'administrador' OR 'administrador' = ANY(extra_roles)) AND active`);
-    return rows.map((r) => r.id);
+  private async administradores(m: EntityManager): Promise<string[]> {
+    const filas = await m.query<{ id: string }[]>(
+      `SELECT id FROM usuarios WHERE (rol = 'administrador' OR 'administrador' = ANY(roles_extra)) AND activo`,
+    );
+    return filas.map((f) => f.id);
   }
 
-  private async jurors(m: EntityManager, thesisId: string): Promise<{ id: string; role: string }[]> {
+  private async jurados(m: EntityManager, tesisId: string): Promise<{ id: string; rol: string }[]> {
     return m.query(
-      `SELECT j.juror_id AS id, u.role FROM jury_members j JOIN users u ON u.id = j.juror_id WHERE j.thesis_id = $1`,
-      [thesisId],
+      `SELECT j.jurado_id AS id, u.rol FROM miembros_jurado j JOIN usuarios u ON u.id = j.jurado_id WHERE j.tesis_id = $1`,
+      [tesisId],
     );
   }
 
   /** Guarda el aviso para cada destinatario, sin repetir y sin incluir a quien hizo el cambio. */
-  private async send(m: EntityManager, userIds: (string | null | undefined)[], aviso: Aviso) {
-    const actor = currentActorId();
-    const ids = [...new Set(userIds.filter((id): id is string => !!id && id !== actor))];
+  private async enviar(m: EntityManager, usuarioIds: (string | null | undefined)[], aviso: Aviso) {
+    const actor = idActorActual();
+    const ids = [...new Set(usuarioIds.filter((id): id is string => !!id && id !== actor))];
     if (!ids.length) return;
     // `create` instancia la entidad para que genere su UUIDv7.
     await m.insert(
-      Notification,
-      ids.map((userId) =>
-        m.create(Notification, {
-          userId,
-          kind: aviso.kind,
-          title: aviso.title.slice(0, 200),
-          detail: (aviso.detail ?? '').slice(0, 500),
-          link: aviso.link ?? null,
-          readAt: null,
+      Notificacion,
+      ids.map((usuarioId) =>
+        m.create(Notificacion, {
+          usuarioId,
+          tipo: aviso.tipo,
+          titulo: aviso.titulo.slice(0, 200),
+          detalle: (aviso.detalle ?? '').slice(0, 500),
+          enlace: aviso.enlace ?? null,
+          leidaEn: null,
         }),
       ),
     );
   }
 
-  // ── Casos ────────────────────────────────────────────────────
+  // ── Casos ─────────────────────────────────────────────────────
 
-  private async onTask(m: EntityManager, row: Row) {
-    const t = await this.thesis(m, row.thesisId);
-    const [a] = await m.query<{ title: string; due_at: Date }[]>(`SELECT title, due_at FROM assignments WHERE id = $1`, [
-      row.assignmentId,
-    ]);
+  private async alCrearTarea(m: EntityManager, fila: Fila) {
+    const t = await this.tesis(m, fila.tesisId);
+    const [a] = await m.query<{ titulo: string; vence_en: Date }[]>(
+      `SELECT titulo, vence_en FROM asignaciones WHERE id = $1`,
+      [fila.asignacionId],
+    );
     if (!t || !a) return;
-    await this.send(m, [t.student_id], {
-      kind: 'tarea',
-      title: `Nueva tarea: ${a.title}`,
-      detail: `Vence el ${fecha(a.due_at)}`,
-      link: `/tareas/${row.id as string}`,
+    await this.enviar(m, [t.estudiante_id], {
+      tipo: 'tarea',
+      titulo: `Nueva tarea: ${a.titulo}`,
+      detalle: `Vence el ${fecha(a.vence_en)}`,
+      enlace: `/tareas/${fila.id as string}`,
     });
   }
 
   /** El tutor cerró su revisión de un avance: se avisa al estudiante una sola vez. */
-  private async onAdvanceReviewed(m: EntityManager, row: Row) {
-    const d = await this.document(m, row.documentId);
+  private async alRevisarAvance(m: EntityManager, fila: Fila) {
+    const d = await this.documento(m, fila.documentoId);
     if (!d) return;
-    const t = await this.thesis(m, d.thesis_id);
+    const t = await this.tesis(m, d.tesis_id);
     if (!t) return;
-    const aprobado = row.reviewStatus === 'revisado';
-    await this.send(m, [t.student_id], {
-      kind: 'revision',
-      title: aprobado ? `Tu avance del ${d.type} fue revisado` : `Tu avance del ${d.type} tiene observaciones`,
-      detail: `${t.code} · v${String(row.version as number)}`,
-      link: '/mi-proyecto',
+    const revisado = fila.estadoRevision === 'revisado';
+    await this.enviar(m, [t.estudiante_id], {
+      tipo: 'revision',
+      titulo: revisado ? `Tu avance del ${d.tipo} fue revisado` : `Tu avance del ${d.tipo} tiene observaciones`,
+      detalle: `${t.codigo} · v${String(fila.version as number)}`,
+      enlace: '/mi-proyecto',
     });
   }
 
-  private async onTutor(m: EntityManager, row: Row) {
-    const t = await this.thesis(m, row.tesisId);
+  private async alAsignarTutor(m: EntityManager, fila: Fila) {
+    const t = await this.tesis(m, fila.tesisId);
     if (!t) return;
-    await this.send(m, [row.tutorId as string], {
-      kind: 'asignacion',
-      title: `Te asignaron como ${ROLE_LABEL[row.rol as string] ?? 'tutor'}`,
-      detail: `${t.code} · ${t.student}`,
-      link: '/mis-estudiantes',
+    await this.enviar(m, [fila.tutorId as string], {
+      tipo: 'asignacion',
+      titulo: `Te asignaron como ${ETIQUETA_ROL[fila.rol as string] ?? 'tutor'}`,
+      detalle: `${t.codigo} · ${t.estudiante}`,
+      enlace: '/mis-estudiantes',
     });
   }
 
-  private async onJuror(m: EntityManager, row: Row) {
-    const t = await this.thesis(m, row.tesisId);
+  private async alDesignarJurado(m: EntityManager, fila: Fila) {
+    const t = await this.tesis(m, fila.tesisId);
     if (!t) return;
-    await this.send(m, [row.juradoId as string], {
-      kind: 'jurado',
-      title: 'Te designaron miembro del jurado',
-      detail: `${t.code} · ${t.title}`,
-      link: '/tesis-asignadas',
+    await this.enviar(m, [fila.juradoId as string], {
+      tipo: 'jurado',
+      titulo: 'Te designaron miembro del jurado',
+      detalle: `${t.codigo} · ${t.titulo}`,
+      enlace: '/tesis-asignadas',
     });
   }
 
   /** Documento de etapa al que pertenece un avance u observación. */
-  private async document(m: EntityManager, id: unknown) {
-    const [d] = await m.query<{ thesis_id: string; type: string }[]>(
-      `SELECT thesis_id, type FROM thesis_documents WHERE id = $1`,
+  private async documento(m: EntityManager, id: unknown) {
+    const [d] = await m.query<{ tesis_id: string; tipo: string }[]>(
+      `SELECT tesis_id, tipo FROM documentos_tesis WHERE id = $1`,
       [id],
     );
     return d ?? null;
   }
 
-  private async onAdvance(m: EntityManager, row: Row) {
-    const d = await this.document(m, row.documentId);
+  private async alSubirAvance(m: EntityManager, fila: Fila) {
+    const d = await this.documento(m, fila.documentoId);
     if (!d) return;
-    const t = await this.thesis(m, d.thesis_id);
+    const t = await this.tesis(m, d.tesis_id);
     if (!t) return;
-    await this.send(m, await this.tutors(m, t.id), {
-      kind: 'entrega',
-      title: `Nuevo avance del ${d.type}`,
-      detail: `${t.student} · v${String(row.version as number)}`,
-      link: `/mis-estudiantes/${t.id}`,
+    await this.enviar(m, await this.tutores(m, t.id), {
+      tipo: 'entrega',
+      titulo: `Nuevo avance del ${d.tipo}`,
+      detalle: `${t.estudiante} · v${String(fila.version as number)}`,
+      enlace: `/mis-estudiantes/${t.id}`,
     });
   }
 
-  private async onAdvanceObservation(m: EntityManager, row: Row) {
-    const d = await this.document(m, row.documentId);
+  private async alCrearObservacion(m: EntityManager, fila: Fila) {
+    const d = await this.documento(m, fila.documentoId);
     if (!d) return;
-    const t = await this.thesis(m, d.thesis_id);
+    const t = await this.tesis(m, d.tesis_id);
     if (!t) return;
-    await this.send(m, [t.student_id], {
-      kind: 'revision',
-      title: `Nueva observación en tu ${d.type}`,
-      detail: String(row.detail as string),
-      link: '/mi-proyecto',
+    await this.enviar(m, [t.estudiante_id], {
+      tipo: 'revision',
+      titulo: `Nueva observación en tu ${d.tipo}`,
+      detalle: String(fila.detalle as string),
+      enlace: '/mi-proyecto',
     });
   }
 
-  private async onDocumentStatus(m: EntityManager, row: Row) {
-    const d = await this.document(m, row.id);
+  private async alCambiarEstadoDocumento(m: EntityManager, fila: Fila) {
+    const d = await this.documento(m, fila.id);
     if (!d) return;
-    const t = await this.thesis(m, d.thesis_id);
+    const t = await this.tesis(m, d.tesis_id);
     if (!t) return;
-    const detalle = `${t.code} · ${t.student}`;
+    const detalle = `${t.codigo} · ${t.estudiante}`;
     const alEstudiante = '/mi-proyecto';
     const alTutor = `/mis-estudiantes/${t.id}`;
-    switch (row.estado) {
+    switch (fila.estado) {
       case 'en_designacion':
-        return this.send(m, await this.admins(m), {
-          kind: 'jurado',
-          title: `El ${d.type} espera la designación del tribunal`,
-          detail: detalle,
-          link: '/designaciones',
+        return this.enviar(m, await this.administradores(m), {
+          tipo: 'jurado',
+          titulo: `El ${d.tipo} espera la designación del tribunal`,
+          detalle,
+          enlace: '/designaciones',
         });
       case 'en_revision_jurado':
-        return this.send(m, (await this.jurors(m, t.id)).map((j) => j.id), {
-          kind: 'jurado',
-          title: `El ${d.type} está listo para dictaminar`,
-          detail: detalle,
-          link: '/tesis-asignadas',
+        return this.enviar(m, (await this.jurados(m, t.id)).map((j) => j.id), {
+          tipo: 'jurado',
+          titulo: `El ${d.tipo} está listo para dictaminar`,
+          detalle,
+          enlace: '/tesis-asignadas',
         });
       case 'aprobado_jurado':
       case 'observado_jurado': {
-        const aprobado = row.estado === 'aprobado_jurado';
+        const aprobado = fila.estado === 'aprobado_jurado';
         const aviso = {
-          kind: 'dictamen',
-          title: `El tribunal ${aprobado ? 'aprobó' : 'observó'} el ${d.type}`,
-          detail: t.code,
+          tipo: 'dictamen',
+          titulo: `El tribunal ${aprobado ? 'aprobó' : 'observó'} el ${d.tipo}`,
+          detalle: t.codigo,
         };
-        await this.send(m, [t.student_id], { ...aviso, link: alEstudiante });
-        return this.send(m, await this.tutors(m, t.id), { ...aviso, link: alTutor });
+        await this.enviar(m, [t.estudiante_id], { ...aviso, enlace: alEstudiante });
+        return this.enviar(m, await this.tutores(m, t.id), { ...aviso, enlace: alTutor });
       }
     }
   }
 
-  private async onDefense(m: EntityManager, row: Row, title: string) {
-    const t = await this.thesis(m, row.thesisId);
+  private async alProgramarDefensa(m: EntityManager, fila: Fila, titulo: string) {
+    const t = await this.tesis(m, fila.tesisId);
     if (!t) return;
-    const jurors = (await this.jurors(m, t.id)).map((j) => j.id);
-    const cancelada = title.endsWith('cancelada');
-    await this.send(m, [t.student_id, ...(await this.tutors(m, t.id)), ...jurors], {
-      kind: 'sustentacion',
-      title,
-      detail: cancelada ? `${t.code} · ${t.student}` : `${t.code} · ${fecha(row.startsAt)} · ${String(row.place ?? '')}`,
-      link: '/agenda',
+    const jurados = (await this.jurados(m, t.id)).map((j) => j.id);
+    const cancelada = titulo.endsWith('cancelada');
+    await this.enviar(m, [t.estudiante_id, ...(await this.tutores(m, t.id)), ...jurados], {
+      tipo: 'sustentacion',
+      titulo,
+      detalle: cancelada
+        ? `${t.codigo} · ${t.estudiante}`
+        : `${t.codigo} · ${fecha(fila.iniciaEn)} · ${String(fila.lugar ?? '')}`,
+      enlace: '/agenda',
     });
   }
 
-  private async onRecordClosed(m: EntityManager, row: Row) {
-    const t = await this.thesis(m, row.thesisId);
+  private async alCerrarActa(m: EntityManager, fila: Fila) {
+    const t = await this.tesis(m, fila.tesisId);
     if (!t) return;
-    const resultado = row.result === 'aprobado' ? 'aprobada' : 'desaprobada';
-    await this.send(m, [t.student_id, ...(await this.tutors(m, t.id))], {
-      kind: 'acta',
-      title: `Acta cerrada: defensa ${resultado}`,
-      detail: `${t.code} · nota final ${String(row.finalScore ?? '—')}`,
-      link: '/agenda',
+    const resultado = fila.resultado === 'aprobado' ? 'aprobada' : 'desaprobada';
+    await this.enviar(m, [t.estudiante_id, ...(await this.tutores(m, t.id))], {
+      tipo: 'acta',
+      titulo: `Acta cerrada: defensa ${resultado}`,
+      detalle: `${t.codigo} · nota final ${String(fila.notaFinal ?? '—')}`,
+      enlace: '/agenda',
     });
   }
 
-  private async onMeeting(m: EntityManager, row: Row) {
-    if (row.kind !== 'reunion' || !row.thesisId) return;
-    const t = await this.thesis(m, row.thesisId);
+  private async alCrearEvento(m: EntityManager, fila: Fila) {
+    if (fila.tipo !== 'reunion' || !fila.tesisId) return;
+    const t = await this.tesis(m, fila.tesisId);
     if (!t) return;
-    await this.send(m, [t.student_id], {
-      kind: 'reunion',
-      title: `Nueva reunión: ${String(row.title)}`,
-      detail: `${fecha(row.startsAt)}${row.location ? ` · ${String(row.location)}` : ''}`,
-      link: '/agenda',
+    await this.enviar(m, [t.estudiante_id], {
+      tipo: 'reunion',
+      titulo: `Nueva reunión: ${String(fila.titulo)}`,
+      detalle: `${fecha(fila.iniciaEn)}${fila.lugar ? ` · ${String(fila.lugar)}` : ''}`,
+      enlace: '/agenda',
     });
   }
 
-  private async onThesisStatus(m: EntityManager, row: Row) {
-    const t = await this.thesis(m, row.id);
+  private async alCambiarEstadoTesis(m: EntityManager, fila: Fila) {
+    const t = await this.tesis(m, fila.id);
     if (!t) return;
-    await this.send(m, [t.student_id], {
-      kind: 'estado',
-      title: `Tu tesis pasó a «${STATUS_LABEL[row.estado as string] ?? String(row.estado)}»`,
-      detail: t.code,
-      link: '/mi-proyecto',
+    await this.enviar(m, [t.estudiante_id], {
+      tipo: 'estado',
+      titulo: `Tu tesis pasó a «${ETIQUETA_ESTADO[fila.estado as string] ?? String(fila.estado)}»`,
+      detalle: t.codigo,
+      enlace: '/mi-proyecto',
     });
   }
-
 }
-

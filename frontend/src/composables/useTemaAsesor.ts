@@ -1,5 +1,5 @@
 import { onMounted, ref, type Ref } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import type { TesisApiCompleta } from '@/models/tesis.model'
 import { dictaminarTema, obtenerTesis } from '@/services/tesis.service'
 import { useToast } from '@/ui'
@@ -17,7 +17,7 @@ export function useTemaAsesor(tesisId: Ref<string>, alCambiar: () => void) {
     try {
       tesis.value = await obtenerTesis(tesisId.value)
     } catch (error) {
-      toast.error('No se pudo cargar el tema', { description: apiErrorMessage(error) })
+      toast.error('No se pudo cargar el tema', { description: mensajeErrorApi(error) })
     } finally {
       cargando.value = false
     }
@@ -39,7 +39,7 @@ export function useTemaAsesor(tesisId: Ref<string>, alCambiar: () => void) {
       })
       alCambiar()
     } catch (error) {
-      toast.error('No se pudo registrar la decisión', { description: apiErrorMessage(error) })
+      toast.error('No se pudo registrar la decisión', { description: mensajeErrorApi(error) })
     } finally {
       enviando.value = false
     }

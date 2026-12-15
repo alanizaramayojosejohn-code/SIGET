@@ -1,30 +1,30 @@
 import { Column, Entity } from 'typeorm';
-import { BaseEntity } from '../../database/base.entity.js';
-import { USER_ROLES, type UserRole } from './rol-usuario.js';
+import { EntidadBase } from '../../database/entidad-base.js';
+import { ROLES_USUARIO, type RolUsuario } from './rol-usuario.js';
 
-@Entity('users')
-export class User extends BaseEntity {
+@Entity('usuarios')
+export class Usuario extends EntidadBase {
   /** Identificador del usuario en Firebase Authentication; `null` mientras está pre-registrado y no ha ingresado. */
   @Column({ type: 'varchar', length: 128, unique: true, nullable: true })
-  firebaseUid: string | null;
+  uidFirebase: string | null;
 
   /** Correo institucional, siempre en minúsculas. */
   @Column({ type: 'varchar', length: 255, unique: true })
-  email: string;
+  correo: string;
 
   @Column({ type: 'varchar', length: 200 })
-  name: string;
+  nombre: string;
 
-  @Column({ type: 'enum', enum: USER_ROLES, enumName: 'user_role', default: 'universitario' })
-  role: UserRole;
+  @Column({ type: 'enum', enum: ROLES_USUARIO, enumName: 'rol_usuario', default: 'universitario' })
+  rol: RolUsuario;
 
   /** Roles adicionales al principal (p. ej. un docente que además integra tribunales). */
-  @Column({ type: 'enum', enum: USER_ROLES, enumName: 'user_role', array: true, default: () => "'{}'" })
-  extraRoles: UserRole[];
+  @Column({ type: 'enum', enum: ROLES_USUARIO, enumName: 'rol_usuario', array: true, default: () => "'{}'" })
+  rolesExtra: RolUsuario[];
 
   /** Código universitario del estudiante (solo universitarios). */
   @Column({ type: 'varchar', length: 20, nullable: true, unique: true })
-  studentCode: string | null;
+  codigoEstudiante: string | null;
 
   /** Área o especialidad del docente. */
   @Column({ type: 'varchar', length: 120, nullable: true })
@@ -32,21 +32,21 @@ export class User extends BaseEntity {
 
   /** Carrera del estudiante. */
   @Column({ type: 'varchar', length: 120, nullable: true })
-  career: string | null;
+  carrera: string | null;
 
   /** Mención del estudiante dentro de su carrera. */
   @Column({ type: 'varchar', length: 120, nullable: true })
-  mention: string | null;
+  mencion: string | null;
 
   /** Un usuario inactivo no puede usar la API aunque su token sea válido. */
   @Column({ type: 'boolean', default: true })
-  active: boolean;
+  activo: boolean;
 
   /** Cuenta creada en lote con contraseña provisional: no puede usar la API hasta cambiarla. */
   @Column({ type: 'boolean', default: false })
-  mustChangePassword: boolean;
+  debeCambiarPassword: boolean;
 
   /** Última petición autenticada del usuario (se refresca como máximo cada pocos minutos). */
   @Column({ type: 'timestamptz', nullable: true })
-  lastAccessAt: Date | null;
+  ultimoAccesoEn: Date | null;
 }

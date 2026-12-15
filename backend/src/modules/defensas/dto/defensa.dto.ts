@@ -26,42 +26,42 @@ const aBooleano = ({ value }: { value: unknown }) =>
 
 export class CrearDefensaDto {
   @IsUUID()
-  thesisId: string;
+  tesisId: string;
 
   @IsISO8601({ strict: true })
-  startsAt: string;
+  iniciaEn: string;
 
   @IsIn(MODALIDADES_DEFENSA)
-  mode: ModalidadDefensa;
+  modalidad: ModalidadDefensa;
 
   @IsString()
   @Length(2, 200)
-  place: string;
+  lugar: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(500)
-  note?: string;
+  anotacion?: string;
 }
 
 export class ActualizarDefensaDto {
   @IsOptional()
   @IsISO8601({ strict: true })
-  startsAt?: string;
+  iniciaEn?: string;
 
   @IsOptional()
   @IsIn(MODALIDADES_DEFENSA)
-  mode?: ModalidadDefensa;
+  modalidad?: ModalidadDefensa;
 
   @IsOptional()
   @IsString()
   @Length(2, 200)
-  place?: string;
+  lugar?: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(500)
-  note?: string;
+  anotacion?: string;
 }
 
 export class ListarDefensasDto {
@@ -85,7 +85,7 @@ export class ListarDefensasDto {
   /** Filtra las defensas en las que participa un miembro del jurado concreto. */
   @IsOptional()
   @IsUUID()
-  juryMember?: string;
+  juradoId?: string;
 
   @IsOptional()
   @IsIn(ESTADOS_DEFENSA)
@@ -109,10 +109,10 @@ export class NotaDefensaDto {
   @IsNumber({ allowNaN: false, allowInfinity: false })
   @Min(0)
   @Max(NOTA_MAXIMA)
-  score: number;
+  nota: number;
 
   @IsOptional()
   @IsString()
   @MaxLength(500)
-  observations?: string;
+  observaciones?: string;
 }

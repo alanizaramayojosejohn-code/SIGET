@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import type { AuthenticateDeps } from '../../core/auth/authenticate.js';
-import { protectedRouter } from '../../core/http/protected-router.js';
-import { validateBody } from '../../core/http/validate.js';
-import type { User } from '../usuarios/usuario.entity.js';
+import type { DependenciasAutenticacion } from '../../core/autenticacion/autenticar.js';
+import { routerProtegido } from '../../core/http/router-protegido.js';
+import { validarCuerpo } from '../../core/http/validar.js';
+import type { Usuario } from '../usuarios/usuario.entity.js';
 import { AuthService } from './auth.service.js';
 import { CambiarPasswordDto } from './dto/cambiar-password.dto.js';
 
@@ -10,16 +10,16 @@ import { CambiarPasswordDto } from './dto/cambiar-password.dto.js';
 export class AuthController {
   readonly router: Router;
 
-  constructor(private readonly servicio: AuthService, deps: AuthenticateDeps) {
+  constructor(private readonly servicio: AuthService, dependencias: DependenciasAutenticacion) {
     // Las dos rutas funcionan incluso con contraseña provisional pendiente.
-    const router = protectedRouter(deps, { permitirPasswordPendiente: true });
+    const router = routerProtegido(dependencias, { permitirPasswordPendiente: true });
 
-    router.get('/me', (req, res) => {
-      res.json(this.servicio.perfil(req.user as User));
+    router.get('/yo', (req, res) => {
+      res.json(this.servicio.perfil(req.usuario as Usuario));
     });
 
-    router.post('/password', validateBody(CambiarPasswordDto), async (req, res) => {
-      await this.servicio.cambiarPassword(req.user as User, (req.body as CambiarPasswordDto).newPassword);
+    router.post('/password', validarCuerpo(CambiarPasswordDto), async (req, res) => {
+      await this.servicio.cambiarPassword(req.usuario as Usuario, (req.body as CambiarPasswordDto).passwordNueva);
       res.status(204).end();
     });
 

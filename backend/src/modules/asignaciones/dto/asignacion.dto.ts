@@ -24,38 +24,38 @@ import { ESTADOS_TAREA, type EstadoTarea } from '../constantes.js';
 export class CrearAsignacionDto {
   @IsString()
   @Length(3, 200)
-  title: string;
+  titulo: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(2000)
-  description?: string;
+  descripcion?: string;
 
   @IsISO8601({ strict: true })
-  dueAt: string;
+  venceEn: string;
 
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(200)
   @ArrayUnique()
   @IsUUID('all', { each: true })
-  thesisIds: string[];
+  tesisIds: string[];
 }
 
 export class ActualizarAsignacionDto {
   @IsOptional()
   @IsString()
   @Length(3, 200)
-  title?: string;
+  titulo?: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(2000)
-  description?: string;
+  descripcion?: string;
 
   @IsOptional()
   @IsISO8601({ strict: true })
-  dueAt?: string;
+  venceEn?: string;
 
   @IsOptional()
   @IsArray()
@@ -63,7 +63,7 @@ export class ActualizarAsignacionDto {
   @ArrayMaxSize(200)
   @ArrayUnique()
   @IsUUID('all', { each: true })
-  thesisIds?: string[];
+  tesisIds?: string[];
 }
 
 export class ConsultaPagina {
@@ -99,5 +99,5 @@ export class EnviarTareaDto {
   @IsOptional()
   @IsString()
   @MaxLength(1000)
-  comment?: string;
+  comentario?: string;
 }

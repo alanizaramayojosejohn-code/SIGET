@@ -1,6 +1,6 @@
 import { Transform } from 'class-transformer';
 import { IsArray, IsIn, IsOptional } from 'class-validator';
-import { USER_ROLES as ROLES_USUARIO, type UserRole as RolUsuario } from '../rol-usuario.js';
+import { ROLES_USUARIO as ROLES_USUARIO, type RolUsuario as RolUsuario } from '../rol-usuario.js';
 
 export class ListarUsuariosDto {
   @IsOptional()

@@ -1,0 +1,287 @@
+import { vi } from 'vitest';
+import type { DataSource } from 'typeorm';
+import { bearer, crearAppDePrueba, reiniciarBaseDatos, token } from './helpers.js';
+
+vi.hoisted(() => {
+  process.env.BOOTSTRAP_ADMIN_EMAIL = 'admin@sistemas.edu.bo';
+});
+
+const T = {
+  admin: token('a1', 'admin@sistemas.edu.bo', true, 'Coordinación'),
+  diego: token('s1', 'diego@sistemas.edu.bo', true, 'Diego Mamani Peralta'),
+  mariana: token('s2', 'mariana@sistemas.edu.bo', true, 'Mariana Huanca'),
+  jorge: token('s3', 'jorge@sistemas.edu.bo', true, 'Jorge Luna'),
+  carla: token('d1', 'carla@sistemas.edu.bo', true, 'Carla Meneses'),
+  hernan: token('d2', 'hernan@sistemas.edu.bo', true, 'Hernán Cáceres'),
+  lucia: token('d3', 'lucia@sistemas.edu.bo', true, 'Lucía Paredes'),
+  edwin: token('d4', 'edwin@sistemas.edu.bo', true, 'Edwin Quispe'),
+  raul: token('j1', 'raul@sistemas.edu.bo', true, 'Raúl Ticona'),
+  sofia: token('j2', 'sofia@sistemas.edu.bo', true, 'Sofía Ninaja'),
+};
+
+describe('Designaciones: cupo de asesores y jurado (e2e)', () => {
+  let app: Awaited<ReturnType<typeof crearAppDePrueba>>['app'];
+  let db: DataSource;
+  let http: Awaited<ReturnType<typeof crearAppDePrueba>>['http'];
+  const ids: Record<string, string> = {};
+
+  beforeAll(async () => {
+    ({ app, db, http } = await crearAppDePrueba());
+  });
+
+  beforeEach(async () => {
+    await reiniciarBaseDatos(db);
+    for (const [nombre, t] of Object.entries(T)) {
+      ids[nombre] = (await http().get('/api/auth/yo').set(bearer(t))).body.id;
+    }
+    const rol = (who: string, r: string) =>
+      http().patch(`/api/usuarios/${ids[who]}`).set(bearer(T.admin)).send({ rol: r }).expect(200);
+    for (const d of ['carla', 'hernan', 'lucia', 'edwin']) await rol(d, 'docente');
+    for (const j of ['raul', 'sofia']) await rol(j, 'jurado');
+  });
+
+  afterAll(async () => {
+    await reiniciarBaseDatos(db);
+    await app.close();
+  });
+
+  const admin = () => ({ Authorization: `Bearer ${T.admin}` });
+
+  const crearTesis = (estudiante: string, tutores: { tutor: string; rol: string }[] = []) =>
+    http()
+      .post('/api/tesis')
+      .set(admin())
+      .send({
+        estudianteId: ids[estudiante],
+        titulo: `Tesis de ${estudiante}`,
+        linea: 'Ciencia de datos',
+        modalidad: 'tesis',
+        periodo: '2026-II',
+        tutores: tutores.map((t) => ({ tutorId: ids[t.tutor], rol: t.rol })),
+      });
+
+  const setStatus = (tesisId: string, estado: string) =>
+    http().patch(`/api/tesis/${tesisId}`).set(admin()).send({ estado: estado }).expect(200);
+
+  /** Tesis de Diego con Carla de asesora, ya en revisión (lista para jurado). */
+  async function readyThesis() {
+    const id = (await crearTesis('diego', [{ tutor: 'carla', rol: 'asesor' }]).expect(201)).body.id as string;
+    await setStatus(id, 'en_revision');
+    return id;
+  }
+
+  const designate = (tesisId: string, body: Record<string, string | string[]>, who = T.admin) =>
+    http().put(`/api/tesis/${tesisId}/jurado`).set(bearer(who)).send(body);
+
+  const jurado = (p: string, s: string, v: string) => ({ juradoIds: [ids[p], ids[s], ids[v]] });
+
+  describe('cupo de asesoría', () => {
+    it('un docente no supera el cupo como asesor principal', async () => {
+      await crearTesis('diego', [{ tutor: 'carla', rol: 'asesor' }]).expect(201);
+      await crearTesis('mariana', [{ tutor: 'carla', rol: 'asesor' }]).expect(201);
+
+      // Cupo de pruebas = 2: la tercera asignación se rechaza, al crear o al asignar después.
+      const r = await crearTesis('jorge', [{ tutor: 'carla', rol: 'asesor' }]);
+      expect(r.status).toBe(409);
+      expect(await db.query('SELECT count(*)::int AS n FROM "tesis"')).toEqual([{ n: 2 }]);
+
+      const jorge = (await crearTesis('jorge').expect(201)).body.id;
+      await http().put(`/api/tesis/${jorge}/tutores/${ids.carla}`).set(admin()).send({ rol: 'asesor' }).expect(409);
+    });
+
+    it('ser coasesor o metodólogo no consume cupo', async () => {
+      await crearTesis('diego', [{ tutor: 'carla', rol: 'asesor' }]).expect(201);
+      await crearTesis('mariana', [{ tutor: 'carla', rol: 'asesor' }]).expect(201);
+      await crearTesis('jorge', [{ tutor: 'carla', rol: 'coasesor' }]).expect(201);
+    });
+
+    it('reasignar el mismo asesor a la misma tesis no cuenta doble', async () => {
+      const diego = (await crearTesis('diego', [{ tutor: 'carla', rol: 'asesor' }]).expect(201)).body.id;
+      await crearTesis('mariana', [{ tutor: 'carla', rol: 'asesor' }]).expect(201);
+      await http().put(`/api/tesis/${diego}/tutores/${ids.carla}`).set(admin()).send({ rol: 'asesor' }).expect(200);
+    });
+
+    it('dos asignaciones simultáneas no superan el cupo', async () => {
+      await crearTesis('diego', [{ tutor: 'carla', rol: 'asesor' }]).expect(201);
+      const [a, b] = await Promise.all([
+        crearTesis('mariana', [{ tutor: 'carla', rol: 'asesor' }]),
+        crearTesis('jorge', [{ tutor: 'carla', rol: 'asesor' }]),
+      ]);
+      expect([a.status, b.status].sort((x, y) => x - y)).toEqual([201, 409]);
+    });
+
+    it('GET /api/asesores/carga muestra la carga de cada docente', async () => {
+      await crearTesis('diego', [{ tutor: 'carla', rol: 'asesor' }]).expect(201);
+      await crearTesis('mariana', [{ tutor: 'carla', rol: 'asesor' }]).expect(201);
+      await crearTesis('jorge', [{ tutor: 'hernan', rol: 'asesor' }]).expect(201);
+      await http().patch(`/api/usuarios/${ids.edwin}`).set(admin()).send({ activo: false }).expect(200);
+
+      const res = await http().get('/api/asesores/carga').set(admin()).expect(200);
+      expect(res.body.capacidad).toBe(2);
+      expect(res.body.datos.map((a: { nombre: string; carga: number; lleno: boolean }) => [a.nombre, a.carga, a.lleno])).toEqual([
+        ['Carla Meneses', 2, true],
+        ['Hernán Cáceres', 1, false],
+        ['Lucía Paredes', 0, false],
+      ]); // Edwin está inactivo; los jurados y estudiantes no son asesores
+
+      await http().get('/api/asesores/carga').set(bearer(T.carla)).expect(403);
+    });
+  });
+
+  describe('bandejas de coordinación', () => {
+    it('filtra tesis sin asesor y sin jurado', async () => {
+      const sinAsesor = (await crearTesis('mariana').expect(201)).body.id;
+      const conAsesor = await readyThesis();
+      const list = async (qs: string) =>
+        (await http().get(`/api/tesis?${qs}`).set(admin()).expect(200)).body.datos.map((t: { id: string }) => t.id);
+
+      expect(await list('sinAsesor=true')).toEqual([sinAsesor]);
+      expect(await list('sinAsesor=false')).toEqual([conAsesor]);
+      expect(await list('estado=en_revision&sinJurado=true')).toEqual([conAsesor]);
+
+      await designate(conAsesor, jurado('raul', 'sofia', 'hernan')).expect(200);
+      expect(await list('estado=en_revision&sinJurado=true')).toEqual([]);
+      expect(await list('sinJurado=false')).toEqual([conAsesor]);
+      await http().get('/api/tesis?sinJurado=quizas').set(admin()).expect(400);
+    });
+
+    it('el filtro de usuarios acepta varios roles', async () => {
+      const res = await http().get('/api/usuarios?rol=docente,jurado').set(admin()).expect(200);
+      expect(res.body).toHaveLength(6);
+      await http().get('/api/usuarios?rol=docente,rey').set(admin()).expect(400);
+    });
+  });
+
+  describe('designar jurado', () => {
+    it('designa tres tribunales sin cargos, y la tesis pasa a jurado', async () => {
+      const id = await readyThesis();
+      const res = await designate(id, jurado('raul', 'hernan', 'lucia')).expect(200);
+
+      expect(res.body.estado).toBe('jurado');
+      expect(res.body.jurado.map((j: { nombre: string }) => j.nombre)).toEqual([
+        'Hernán Cáceres', 'Lucía Paredes', 'Raúl Ticona',
+      ]);
+    });
+
+    it('solo el administrador designa', async () => {
+      const id = await readyThesis();
+      await designate(id, jurado('raul', 'hernan', 'lucia'), T.carla).expect(403);
+      await designate(id, jurado('raul', 'hernan', 'lucia'), T.raul).expect(403);
+      await designate(id, jurado('raul', 'hernan', 'lucia'), T.diego).expect(403);
+    });
+
+    it('exige que el informe esté en revisión', async () => {
+      const id = (await crearTesis('diego', [{ tutor: 'carla', rol: 'asesor' }]).expect(201)).body.id;
+      await designate(id, jurado('raul', 'hernan', 'lucia')).expect(409); // aún «propuesta»
+      await setStatus(id, 'sustentacion');
+      await designate(id, jurado('raul', 'hernan', 'lucia')).expect(409);
+    });
+
+    it('rechaza jurados repetidos, tutores de la tesis y usuarios no habilitados', async () => {
+      const id = await readyThesis();
+      await designate(id, jurado('raul', 'raul', 'lucia')).expect(400);
+      await designate(id, jurado('carla', 'raul', 'lucia')).expect(400); // Carla es la asesora
+      await designate(id, { juradoIds: [ids.raul, ids.sofia, ids.diego] }).expect(400); // estudiante
+      await designate(id, { juradoIds: [ids.raul, ids.sofia, ids.admin] }).expect(400); // administrador
+      await designate(id, { juradoIds: [ids.raul, ids.sofia, '0190a1b2-0000-7000-8000-000000000000'] }).expect(400);
+
+      await http().patch(`/api/usuarios/${ids.lucia}`).set(admin()).send({ activo: false }).expect(200);
+      await designate(id, jurado('raul', 'sofia', 'lucia')).expect(400); // inactiva
+
+      // Ninguno de los intentos cambió la tesis.
+      const t = await http().get(`/api/tesis/${id}`).set(admin());
+      expect(t.body).toMatchObject({ estado: 'en_revision', jurado: [] });
+    });
+
+    it('un coasesor tampoco puede ser jurado', async () => {
+      const id = await readyThesis();
+      await http().put(`/api/tesis/${id}/tutores/${ids.hernan}`).set(admin()).send({ rol: 'coasesor' }).expect(200);
+      await designate(id, jurado('raul', 'hernan', 'lucia')).expect(400);
+    });
+
+    it('valida el cuerpo', async () => {
+      const id = await readyThesis();
+      await designate(id, { juradoIds: [ids.raul] }).expect(400);
+      await designate(id, { ...jurado('raul', 'sofia', 'lucia'), extra: 'x' }).expect(400);
+      await designate(id, { juradoIds: [ids.raul, ids.sofia, 'no-uuid'] }).expect(400);
+      await designate('0190a1b2-0000-7000-8000-000000000000', jurado('raul', 'sofia', 'lucia')).expect(404);
+    });
+
+    it('rehacer el jurado reemplaza al anterior', async () => {
+      const id = await readyThesis();
+      await designate(id, jurado('raul', 'hernan', 'lucia')).expect(200);
+      const res = await designate(id, jurado('sofia', 'edwin', 'raul')).expect(200);
+      expect(res.body.jurado.map((j: { nombre: string }) => j.nombre)).toEqual(['Edwin Quispe', 'Raúl Ticona', 'Sofía Ninaja']);
+      expect(await db.query('SELECT count(*)::int AS n FROM "miembros_jurado"')).toEqual([{ n: 3 }]);
+    });
+
+    it('dos designaciones simultáneas dejan un jurado completo y coherente', async () => {
+      const id = await readyThesis();
+      const [a, b] = await Promise.all([
+        designate(id, jurado('raul', 'hernan', 'lucia')),
+        designate(id, jurado('sofia', 'edwin', 'raul')),
+      ]);
+      expect([a.status, b.status]).toEqual([200, 200]);
+      const t = await http().get(`/api/tesis/${id}`).set(admin());
+      expect(t.body.jurado).toHaveLength(3);
+      expect(new Set(t.body.jurado.map((j: { id: string }) => j.id)).size).toBe(3);
+    });
+
+    it('quitar el jurado devuelve la tesis a revisión, solo antes de la defensa', async () => {
+      const id = await readyThesis();
+      await http().delete(`/api/tesis/${id}/jurado`).set(admin()).expect(404); // aún no tiene jurado
+
+      await designate(id, jurado('raul', 'hernan', 'lucia')).expect(200);
+      await http().delete(`/api/tesis/${id}/jurado`).set(bearer(T.carla)).expect(403);
+      await http().delete(`/api/tesis/${id}/jurado`).set(admin()).expect(204);
+
+      const t = await http().get(`/api/tesis/${id}`).set(admin());
+      expect(t.body).toMatchObject({ estado: 'en_revision', jurado: [] });
+
+      await designate(id, jurado('raul', 'hernan', 'lucia')).expect(200);
+      await setStatus(id, 'sustentacion');
+      await http().delete(`/api/tesis/${id}/jurado`).set(admin()).expect(409);
+    });
+  });
+
+  describe('visibilidad del jurado', () => {
+    let id: string;
+
+    beforeEach(async () => {
+      id = await readyThesis();
+      await designate(id, jurado('raul', 'hernan', 'lucia')).expect(200);
+    });
+
+    it('un jurado designado ve la tesis, y quien no lo es, no', async () => {
+      const mine = await http().get('/api/tesis').set(bearer(T.raul)).expect(200);
+      expect(mine.body.datos.map((t: { id: string }) => t.id)).toEqual([id]);
+      await http().get(`/api/tesis/${id}`).set(bearer(T.raul)).expect(200);
+
+      expect((await http().get('/api/tesis').set(bearer(T.sofia)).expect(200)).body.total).toBe(0);
+      await http().get(`/api/tesis/${id}`).set(bearer(T.sofia)).expect(403);
+    });
+
+    it('un docente designado jurado también ve la tesis de otro asesor', async () => {
+      await http().get(`/api/tesis/${id}`).set(bearer(T.hernan)).expect(200);
+      expect((await http().get('/api/tesis').set(bearer(T.hernan))).body.total).toBe(1);
+      await http().get(`/api/tesis/${id}`).set(bearer(T.edwin)).expect(403);
+    });
+
+    it('el jurado ve la tesis pero no sus tareas ni puede cambiarla', async () => {
+      expect((await http().get('/api/tareas').set(bearer(T.raul)).expect(200)).body.total).toBe(0);
+      await http().patch(`/api/tesis/${id}`).set(bearer(T.raul)).send({ estado: 'aprobada' }).expect(403);
+    });
+
+    it('el estudiante y sus tutores ven quién es el jurado', async () => {
+      for (const who of [T.diego, T.carla]) {
+        const t = await http().get(`/api/tesis/${id}`).set(bearer(who)).expect(200);
+        expect(t.body.jurado).toHaveLength(3);
+      }
+    });
+
+    it('con la tesis en jurado, el asesor ya no puede cambiar su estado', async () => {
+      await http().patch(`/api/tesis/${id}`).set(bearer(T.carla)).send({ estado: 'en_desarrollo' }).expect(403);
+      await http().patch(`/api/tesis/${id}`).set(admin()).send({ estado: 'sustentacion' }).expect(200);
+    });
+  });
+});

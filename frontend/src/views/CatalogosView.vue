@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { useCatalogos } from '@/composables/useCatalogos'
 import type { LineaApi, PeriodoApi } from '@/models/catalogo.model'
 import {
@@ -89,7 +89,7 @@ async function guardarLinea() {
     }
     lineaModal.value = false
   } catch (error) {
-    toast.error('No se pudo guardar', { description: apiErrorMessage(error) })
+    toast.error('No se pudo guardar', { description: mensajeErrorApi(error) })
   } finally {
     guardandoLinea.value = false
   }
@@ -102,7 +102,7 @@ async function alternarLinea(l: LineaApi, activo: boolean) {
     await actualizarLinea(l.id, { activo })
   } catch (error) {
     l.activo = antes
-    toast.error('No se pudo actualizar', { description: apiErrorMessage(error) })
+    toast.error('No se pudo actualizar', { description: mensajeErrorApi(error) })
   }
 }
 
@@ -112,7 +112,7 @@ async function borrarLinea(l: LineaApi) {
     lineas.value = lineas.value.filter((x) => x.id !== l.id)
     toast.warning('Línea eliminada', { description: l.nombre, icon: 'trash' })
   } catch (error) {
-    toast.error('No se pudo eliminar', { description: apiErrorMessage(error) })
+    toast.error('No se pudo eliminar', { description: mensajeErrorApi(error) })
   }
 }
 
@@ -179,7 +179,7 @@ async function guardarPeriodo() {
     }
     periodoModal.value = false
   } catch (error) {
-    toast.error('No se pudo guardar', { description: apiErrorMessage(error) })
+    toast.error('No se pudo guardar', { description: mensajeErrorApi(error) })
   } finally {
     guardandoPeriodo.value = false
   }
@@ -191,7 +191,7 @@ async function hacerVigente(p: PeriodoApi) {
     marcarVigenteLocal(p.id)
     toast.success('Periodo vigente', { description: p.codigo, icon: 'calendar-check' })
   } catch (error) {
-    toast.error('No se pudo actualizar', { description: apiErrorMessage(error) })
+    toast.error('No se pudo actualizar', { description: mensajeErrorApi(error) })
   }
 }
 </script>

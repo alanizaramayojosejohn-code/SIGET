@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
-import { firebaseErrorMessage } from '@/lib/firebase'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
+import { mensajeErrorFirebase } from '@/lib/firebase'
 import { useAuthStore } from '@/stores/auth'
 import {
   UiAlert,
@@ -15,7 +15,7 @@ import {
   UiRadioGroup,
   formatDateTime,
   formatRelative,
-  roleMeta,
+  metaRol,
   useTheme,
   useToast,
   type DescriptionItem,
@@ -27,19 +27,19 @@ const toast = useToast()
 const theme = useTheme()
 
 const user = computed(() => auth.user)
-const rol = computed(() => (user.value ? roleMeta[user.value.role] : null))
+const rol = computed(() => (user.value ? metaRol[user.value.rol] : null))
 
 const datos = computed<DescriptionItem[]>(() => {
   const u = user.value
   if (!u) return []
   const items: DescriptionItem[] = [
-    { key: 'email', label: 'Correo institucional', value: u.email, icon: 'mail' },
+    { key: 'email', label: 'Correo institucional', value: u.correo, icon: 'mail' },
     { key: 'role', label: 'Rol', value: rol.value?.label, icon: rol.value?.icon },
   ]
-  if (u.role === 'universitario') items.push({ key: 'code', label: 'Código universitario', value: u.studentCode ?? '—', icon: 'folder' })
+  if (u.rol === 'universitario') items.push({ key: 'code', label: 'Código universitario', value: u.codigoEstudiante ?? '—', icon: 'folder' })
   else items.push({ key: 'area', label: 'Área', value: u.area ?? '—', icon: 'tag' })
-  if (u.createdAt) items.push({ key: 'created', label: 'Cuenta creada', value: formatDateTime(u.createdAt), icon: 'calendar' })
-  if (u.lastAccessAt) items.push({ key: 'access', label: 'Último ingreso', value: formatRelative(u.lastAccessAt), icon: 'clock' })
+  if (u.creadoEn) items.push({ key: 'created', label: 'Cuenta creada', value: formatDateTime(u.creadoEn), icon: 'calendar' })
+  if (u.ultimoAccesoEn) items.push({ key: 'access', label: 'Último ingreso', value: formatRelative(u.ultimoAccesoEn), icon: 'clock' })
   return items
 })
 
@@ -89,9 +89,9 @@ async function cambiar() {
     toast.success('Contraseña actualizada', { icon: 'lock' })
   } catch (error) {
     errorServidor.value =
-      firebaseErrorMessage(error) === 'Correo o contraseña incorrectos.'
+      mensajeErrorFirebase(error) === 'Correo o contraseña incorrectos.'
         ? 'La contraseña actual no es correcta.'
-        : (firebaseErrorMessage(error) ?? apiErrorMessage(error, 'No se pudo cambiar la contraseña.'))
+        : (mensajeErrorFirebase(error) ?? mensajeErrorApi(error, 'No se pudo cambiar la contraseña.'))
   } finally {
     guardando.value = false
   }
@@ -106,9 +106,9 @@ async function cambiar() {
       <div class="flex min-w-0 flex-col gap-5 lg:col-span-3">
         <UiCard>
           <div class="flex items-center gap-4">
-            <UiAvatar :name="user.name" size="xl" />
+            <UiAvatar :name="user.nombre" size="xl" />
             <div class="min-w-0">
-              <p class="truncate text-[18px] font-semibold text-text">{{ user.name }}</p>
+              <p class="truncate text-[18px] font-semibold text-text">{{ user.nombre }}</p>
               <UiBadge v-if="rol" :tone="rol.tone" :icon="rol.icon" class="mt-1">{{ rol.label }}</UiBadge>
             </div>
           </div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { agendaTipoMeta, type AgendaItemApi, type AgendaTipo } from '@/lib/agenda'
 import { useAgenda } from '@/composables/useAgenda'
 import { useAuthStore } from '@/stores/auth'
@@ -28,7 +28,7 @@ import {
 const auth = useAuthStore()
 const toast = useToast()
 
-const rol = computed(() => auth.user?.role ?? 'universitario')
+const rol = computed(() => auth.user?.rol ?? 'universitario')
 const esAdmin = computed(() => rol.value === 'administrador')
 const puedeCitar = computed(() => rol.value === 'docente' || rol.value === 'administrador')
 
@@ -53,7 +53,7 @@ async function cargar() {
       .filter((t) => esAdmin.value || t.tutores.some((x) => x.id === auth.user?.id))
       .map((t) => ({ value: t.id, label: `${t.codigo} · ${t.estudiante.nombre}` }))
   } catch (error) {
-    errorCarga.value = apiErrorMessage(error, 'No pudimos cargar tu agenda.')
+    errorCarga.value = mensajeErrorApi(error, 'No pudimos cargar tu agenda.')
   } finally {
     cargando.value = false
   }
@@ -76,13 +76,13 @@ const tipoOpciones: SelectOption[] = [
   ...(Object.keys(agendaTipoMeta) as AgendaTipo[]).map((k) => ({ value: k, label: agendaTipoMeta[k].label })),
 ]
 
-const pasado = (i: AgendaItemApi) => new Date(i.startsAt).getTime() < Date.now()
+const pasado = (i: AgendaItemApi) => new Date(i.iniciaEn).getTime() < Date.now()
 
 const visibles = computed(() => {
   const lista = items.value
     .filter((i) => (filtro.value === 'pasados' ? pasado(i) : !pasado(i)))
-    .filter((i) => !tipo.value || i.kind === tipo.value)
-  const orden = (a: AgendaItemApi, b: AgendaItemApi) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()
+    .filter((i) => !tipo.value || i.tipo === tipo.value)
+  const orden = (a: AgendaItemApi, b: AgendaItemApi) => new Date(a.iniciaEn).getTime() - new Date(b.iniciaEn).getTime()
   return filtro.value === 'pasados' ? lista.sort((a, b) => orden(b, a)) : lista.sort(orden)
 })
 
@@ -93,9 +93,9 @@ const fmtHora = new Intl.DateTimeFormat('es-PE', { hour: '2-digit', minute: '2-d
 const grupos = computed(() => {
   const mapa = new Map<string, { dia: string; at: string; items: AgendaItemApi[] }>()
   for (const i of visibles.value) {
-    const k = claveDia(i.startsAt)
-    const dia = fmtDia.format(new Date(i.startsAt))
-    if (!mapa.has(k)) mapa.set(k, { dia: dia.charAt(0).toUpperCase() + dia.slice(1), at: i.startsAt, items: [] })
+    const k = claveDia(i.iniciaEn)
+    const dia = fmtDia.format(new Date(i.iniciaEn))
+    if (!mapa.has(k)) mapa.set(k, { dia: dia.charAt(0).toUpperCase() + dia.slice(1), at: i.iniciaEn, items: [] })
     mapa.get(k)!.items.push(i)
   }
   return [...mapa.values()]
@@ -103,7 +103,7 @@ const grupos = computed(() => {
 
 /** Solo los eventos guardados se editan, y solo los propios (el administrador, todos). */
 const editable = (i: AgendaItemApi) =>
-  i.ref.type === 'event' && (esAdmin.value || i.createdBy?.id === auth.user?.id)
+  i.ref.tipo === 'evento' && (esAdmin.value || i.creadoPor?.id === auth.user?.id)
 
 // ── Alta y edición ───────────────────────────────────────────
 
@@ -136,14 +136,14 @@ function abrirNuevo(kind: 'reunion' | 'hito') {
 
 function abrirEdicion(i: AgendaItemApi) {
   editando.value = i
-  nuevoTipo.value = i.kind
-  titulo.value = i.title
-  detalle.value = i.detail
-  const at = new Date(i.startsAt)
+  nuevoTipo.value = i.tipo
+  titulo.value = i.titulo
+  detalle.value = i.detalle
+  const at = new Date(i.iniciaEn)
   fecha.value = fechaLocal(at)
   hora.value = `${dos(at.getHours())}:${dos(at.getMinutes())}`
-  lugar.value = i.location ?? ''
-  tesisId.value = i.thesis?.id ?? null
+  lugar.value = i.lugar ?? ''
+  tesisId.value = i.tesis?.id ?? null
   modalAbierto.value = true
 }
 
@@ -160,25 +160,25 @@ async function guardar() {
   if (!valido.value || guardando.value) return
   const startsAt = new Date(`${fecha.value}T${hora.value}`).toISOString()
   const base = {
-    title: String(titulo.value).trim(),
-    detail: detalle.value.trim(),
-    startsAt,
-    ...(String(lugar.value ?? '').trim() ? { location: String(lugar.value).trim() } : {}),
+    titulo: String(titulo.value).trim(),
+    detalle: detalle.value.trim(),
+    iniciaEn: startsAt,
+    ...(String(lugar.value ?? '').trim() ? { lugar: String(lugar.value).trim() } : {}),
   }
   guardando.value = true
   try {
     if (editando.value) {
       await actualizarEvento(editando.value.id, base)
-      toast.success('Evento actualizado', { description: base.title, icon: 'check-circle' })
+      toast.success('Evento actualizado', { description: base.titulo, icon: 'check-circle' })
     } else {
-      const body = { kind: nuevoTipo.value, ...base, ...(esReunion.value ? { thesisId: tesisId.value } : {}) }
-      await crearEvento({ ...body, kind: nuevoTipo.value as AgendaTipo })
-      toast.success(esReunion.value ? 'Reunión agendada' : 'Hito creado', { description: base.title, icon: 'calendar-check' })
+      const body = { tipo: nuevoTipo.value, ...base, ...(esReunion.value ? { tesisId: tesisId.value } : {}) }
+      await crearEvento({ ...body, tipo: nuevoTipo.value as AgendaTipo })
+      toast.success(esReunion.value ? 'Reunión agendada' : 'Hito creado', { description: base.titulo, icon: 'calendar-check' })
     }
     modalAbierto.value = false
     await cargar()
   } catch (error) {
-    toast.error('No se pudo guardar', { description: apiErrorMessage(error) })
+    toast.error('No se pudo guardar', { description: mensajeErrorApi(error) })
   } finally {
     guardando.value = false
   }
@@ -202,10 +202,10 @@ async function confirmarBorrado() {
   try {
     await eliminarEvento(i.id)
     items.value = items.value.filter((x) => x !== i)
-    toast.warning('Evento eliminado', { description: i.title, icon: 'trash' })
+    toast.warning('Evento eliminado', { description: i.titulo, icon: 'trash' })
     borrando.value = null
   } catch (error) {
-    toast.error('No se pudo eliminar', { description: apiErrorMessage(error) })
+    toast.error('No se pudo eliminar', { description: mensajeErrorApi(error) })
   } finally {
     eliminando.value = false
   }
@@ -247,23 +247,23 @@ async function confirmarBorrado() {
         </h2>
         <UiCard padding="none">
           <ul class="divide-y divide-border-subtle">
-            <li v-for="i in g.items" :key="`${i.ref.type}-${i.id}`" class="flex items-start gap-3 px-4 py-3.5">
+            <li v-for="i in g.items" :key="`${i.ref.tipo}-${i.id}`" class="flex items-start gap-3 px-4 py-3.5">
               <span
                 class="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-3 text-text-muted"
               >
-                <UiIcon :name="agendaTipoMeta[i.kind].icon" :size="17" />
+                <UiIcon :name="agendaTipoMeta[i.tipo].icon" :size="17" />
               </span>
               <div class="min-w-0 flex-1">
                 <p class="flex flex-wrap items-center gap-2">
-                  <span class="text-[13.5px] font-medium text-text">{{ i.title }}</span>
-                  <UiBadge :tone="agendaTipoMeta[i.kind].tone" size="sm">{{ agendaTipoMeta[i.kind].label }}</UiBadge>
+                  <span class="text-[13.5px] font-medium text-text">{{ i.titulo }}</span>
+                  <UiBadge :tone="agendaTipoMeta[i.tipo].tone" size="sm">{{ agendaTipoMeta[i.tipo].label }}</UiBadge>
                 </p>
                 <p class="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-text-subtle">
-                  <span class="inline-flex items-center gap-1"><UiIcon name="clock" :size="12" />{{ fmtHora.format(new Date(i.startsAt)) }}</span>
-                  <span v-if="i.location" class="inline-flex items-center gap-1"><UiIcon name="map-pin" :size="12" />{{ i.location }}</span>
-                  <span v-if="i.thesis" class="inline-flex items-center gap-1"><UiIcon name="graduation-cap" :size="12" />{{ i.thesis.studentName }} · {{ i.thesis.code }}</span>
+                  <span class="inline-flex items-center gap-1"><UiIcon name="clock" :size="12" />{{ fmtHora.format(new Date(i.iniciaEn)) }}</span>
+                  <span v-if="i.lugar" class="inline-flex items-center gap-1"><UiIcon name="map-pin" :size="12" />{{ i.lugar }}</span>
+                  <span v-if="i.tesis" class="inline-flex items-center gap-1"><UiIcon name="graduation-cap" :size="12" />{{ i.tesis.nombreEstudiante }} · {{ i.tesis.codigo }}</span>
                 </p>
-                <p v-if="i.detail" class="mt-1 text-[12.5px] text-text-muted">{{ i.detail }}</p>
+                <p v-if="i.detalle" class="mt-1 text-[12.5px] text-text-muted">{{ i.detalle }}</p>
               </div>
               <div v-if="editable(i)" class="flex shrink-0 gap-1">
                 <UiIconButton icon="pencil" label="Editar" size="sm" @click="abrirEdicion(i)" />
@@ -319,7 +319,7 @@ async function confirmarBorrado() {
     <UiModal
       v-model:open="borrarAbierto"
       title="¿Eliminar el evento?"
-      :description="borrando?.title"
+      :description="borrando?.titulo"
       icon="trash"
       tone="danger"
       size="sm"

@@ -1,4 +1,4 @@
-import type { UserRole } from '@/models/usuario.model'
+import type { RolUsuario } from '@/models/usuario.model'
 
 /**
  * Rol con el que la persona actúa en esta pestaña. Vive en `sessionStorage`: sobrevive a recargar la
@@ -6,15 +6,15 @@ import type { UserRole } from '@/models/usuario.model'
  */
 const CLAVE = 'siget.rolActivo'
 
-export function leerRolActivo(): UserRole | null {
+export function leerRolActivo(): RolUsuario | null {
   try {
-    return (sessionStorage.getItem(CLAVE) as UserRole | null) || null
+    return (sessionStorage.getItem(CLAVE) as RolUsuario | null) || null
   } catch {
     return null
   }
 }
 
-export function guardarRolActivo(rol: UserRole | null): void {
+export function guardarRolActivo(rol: RolUsuario | null): void {
   try {
     if (rol) sessionStorage.setItem(CLAVE, rol)
     else sessionStorage.removeItem(CLAVE)

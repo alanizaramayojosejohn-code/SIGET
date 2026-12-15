@@ -21,7 +21,7 @@ import {
   UiTimeline,
   formatDateTime,
   formatRelative,
-  thesisStatusMeta,
+  metaEstadoTesis,
 } from '@/ui'
 import { metaEstadoDocumento } from '@/models/documento.model'
 import CambiarAsesorModal from '@/components/CambiarAsesorModal.vue'
@@ -89,7 +89,7 @@ const asesorActual = computed(() => (tesis.value ? asesorDe(tesis.value) : null)
     </template>
 
     <template v-else>
-      <UiPageHeader :title="tesis.titulo" :description="thesisStatusMeta[tesis.estado].pista" icon="book-open">
+      <UiPageHeader :title="tesis.titulo" :description="metaEstadoTesis[tesis.estado].pista" icon="book-open">
         <template #meta>
           <UiBadge tone="outline" icon="folder">{{ tesis.codigo }}</UiBadge>
           <UiStatusBadge :status="tesis.estado" with-icon />
@@ -217,17 +217,17 @@ const asesorActual = computed(() => (tesis.value ? asesorDe(tesis.value) : null)
             <div v-if="sustentaciones.length" class="flex flex-col gap-4">
               <div v-for="s in sustentaciones" :key="s.id" class="flex flex-col gap-2 text-[13px]">
                 <p class="flex items-center gap-2 font-medium text-text">
-                  <UiIcon name="calendar" :size="14" />{{ formatDateTime(s.startsAt) }}
+                  <UiIcon name="calendar" :size="14" />{{ formatDateTime(s.iniciaEn) }}
                 </p>
                 <p class="flex items-center gap-2 text-text-muted">
-                  <UiIcon :name="s.mode === 'virtual' ? 'video' : 'map-pin'" :size="14" />{{ s.place }}
+                  <UiIcon :name="s.modalidad === 'virtual' ? 'video' : 'map-pin'" :size="14" />{{ s.lugar }}
                 </p>
                 <div class="flex flex-wrap gap-2">
-                  <UiBadge size="sm" :tone="s.status === 'realizada' ? 'success' : 'info'">
-                    {{ s.status === 'realizada' ? 'Realizada' : 'Programada' }}
+                  <UiBadge size="sm" :tone="s.estado === 'realizada' ? 'success' : 'info'">
+                    {{ s.estado === 'realizada' ? 'Realizada' : 'Programada' }}
                   </UiBadge>
-                  <UiBadge v-if="s.acta.closed && s.acta.result" size="sm" :tone="s.acta.result === 'aprobado' ? 'success' : 'danger'">
-                    Acta: {{ s.acta.result }} · {{ s.acta.finalScore ?? '—' }} / 100
+                  <UiBadge v-if="s.acta.cerrada && s.acta.resultado" size="sm" :tone="s.acta.resultado === 'aprobado' ? 'success' : 'danger'">
+                    Acta: {{ s.acta.resultado }} · {{ s.acta.notaFinal ?? '—' }} / 100
                   </UiBadge>
                 </div>
               </div>
@@ -242,7 +242,7 @@ const asesorActual = computed(() => (tesis.value ? asesorDe(tesis.value) : null)
     <UiModal
       v-model:open="estadoAbierto"
       title="Cambiar estado"
-      :description="tesis ? `${tesis.codigo} · ahora «${thesisStatusMeta[tesis.estado].etiqueta}»` : ''"
+      :description="tesis ? `${tesis.codigo} · ahora «${metaEstadoTesis[tesis.estado].etiqueta}»` : ''"
       icon="workflow"
       size="sm"
     >

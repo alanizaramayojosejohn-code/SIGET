@@ -4,7 +4,7 @@ import DocumentoObservaciones from '@/components/avances/DocumentoObservaciones.
 import DocumentoViewer from '@/components/DocumentoViewer.vue'
 import ChecklistPerfilModal from '@/components/proyecto/ChecklistPerfilModal.vue'
 import ChecklistPerfilResumen from '@/components/proyecto/ChecklistPerfilResumen.vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { itemsConObservacion, type ItemChecklistApi } from '@/models/checklist-perfil'
 import {
   metaEstadoDocumento,
@@ -89,13 +89,13 @@ const avances = computed(() => [...(documento.value?.avances ?? [])].reverse())
 
 const avanceSeleccionado = computed<AvanceApi | null>(() => {
   const lista = documento.value?.avances ?? []
-  return lista.find((a) => a.id === avanceSeleccionadoId.value) ?? documento.value?.latestAdvance ?? null
+  return lista.find((a) => a.id === avanceSeleccionadoId.value) ?? documento.value?.ultimoAvance ?? null
 })
 
 watch(
   () => documento.value?.id,
   () => {
-    avanceSeleccionadoId.value = documento.value?.latestAdvance?.id ?? null
+    avanceSeleccionadoId.value = documento.value?.ultimoAvance?.id ?? null
   },
   { immediate: true },
 )
@@ -103,7 +103,7 @@ watch(
 // ── Rol del usuario en esta tesis ─────────────────────────────
 
 const usuarioId = computed(() => auth.user?.id ?? '')
-const esAdmin = computed(() => auth.user?.role === 'administrador')
+const esAdmin = computed(() => auth.user?.rol === 'administrador')
 const esEstudiante = computed(() => !!tesis.value && tesis.value.estudiante.id === usuarioId.value)
 const esTutor = computed(() => !!tesis.value && tesis.value.tutores.some((t) => t.id === usuarioId.value))
 const esJurado = computed(() => !!tesis.value && tesis.value.jurado.some((j) => j.id === usuarioId.value))
@@ -121,11 +121,11 @@ const puedeSubir = computed(
 )
 
 /** El estudiante puede enviar formalmente la versión que tiene seleccionada. */
-const puedeEnviarSeleccionado = computed(() => esEstudiante.value && !!avanceSeleccionado.value?.sendable)
+const puedeEnviarSeleccionado = computed(() => esEstudiante.value && !!avanceSeleccionado.value?.enviable)
 
 const bloqueantesAbiertas = computed(
-  () => (documento.value?.latestAdvance?.observations ?? []).filter(
-    (o) => o.blocking && ['abierta', 'atendida'].includes(o.status),
+  () => (documento.value?.ultimoAvance?.observaciones ?? []).filter(
+    (o) => o.bloqueante && ['abierta', 'atendida'].includes(o.estado),
   ),
 )
 
@@ -142,14 +142,14 @@ const destinoEnvio = computed(() =>
 /** Por qué el estudiante todavía no puede enviar (solo cuando tiene asesor). */
 const motivoSinEnvio = computed(() => {
   const doc = documento.value
-  if (!esEstudiante.value || !doc || !tieneAsesor.value || doc.canSend) return ''
+  if (!esEstudiante.value || !doc || !tieneAsesor.value || doc.puedeEnviar) return ''
   if (!['en_desarrollo', 'observado_jurado'].includes(doc.estado)) return ''
   return doc.avances.length
     ? 'Tu asesor debe aprobar una versión (sin observaciones pendientes) para que puedas enviarla.'
     : 'Sube un avance para empezar: tu asesor lo revisa y, al aprobarlo, podrás enviarlo.'
 })
 
-const yaVote = computed(() => !!documento.value?.jury.decisions.some((d) => d.actor.id === usuarioId.value))
+const yaVote = computed(() => !!documento.value?.jurado.dictamenes.some((d) => d.actor.id === usuarioId.value))
 const puedeVotar = computed(
   () => esJurado.value && documento.value?.estado === 'en_revision_jurado' && !yaVote.value,
 )
@@ -202,7 +202,7 @@ async function subir() {
     comentario.value = ''
     avanceSeleccionadoId.value = avance.id
   } catch (error) {
-    toast.error('No se pudo subir el avance', { description: apiErrorMessage(error) })
+    toast.error('No se pudo subir el avance', { description: mensajeErrorApi(error) })
   } finally {
     subiendo.value = false
   }
@@ -220,7 +220,7 @@ async function enviarAvance() {
     await refrescarTesis()
     toast.success(`${documentoEtapaLabel[tipoActivo.value]} enviado`, { description: destinoEnvio.value, icon: 'send' })
   } catch (error) {
-    toast.error('No se pudo enviar', { description: apiErrorMessage(error) })
+    toast.error('No se pudo enviar', { description: mensajeErrorApi(error) })
   } finally {
     enviando.value = false
   }
@@ -240,7 +240,7 @@ async function enviarAlJurado() {
     await refrescarTesis()
     toast.success('Enviado al tribunal', { description: 'Los tribunales recibieron la versión.' })
   } catch (error) {
-    toast.error('No se pudo enviar al tribunal', { description: apiErrorMessage(error) })
+    toast.error('No se pudo enviar al tribunal', { description: mensajeErrorApi(error) })
   } finally {
     enviandoJurado.value = false
   }
@@ -273,7 +273,7 @@ async function votar(decision: 'aprobado' | 'observado') {
       { description: resultado === 'pendiente' ? 'Faltan votos de otros miembros del tribunal.' : undefined },
     )
   } catch (error) {
-    toast.error('No se pudo registrar el voto', { description: apiErrorMessage(error) })
+    toast.error('No se pudo registrar el voto', { description: mensajeErrorApi(error) })
   } finally {
     votando.value = false
   }
@@ -285,11 +285,11 @@ const evaluandoPerfil = ref(false)
 
 /** Mi voto en la ronda anterior, si el perfil se devolvió: precarga el formulario. */
 const miVotoPrevio = computed(
-  () => documento.value?.jury.previousDecisions?.find((d) => d.actor.id === usuarioId.value) ?? null,
+  () => documento.value?.jurado.dictamenesPrevios?.find((d) => d.actor.id === usuarioId.value) ?? null,
 )
 
 /** Votos del perfil con formulario, para mostrarlos a todos los que ven el expediente. */
-const evaluacionesPerfil = computed(() => (store.perfil?.jury.decisions ?? []).filter((d) => d.checklist?.length))
+const evaluacionesPerfil = computed(() => (store.perfil?.jurado.dictamenes ?? []).filter((d) => d.checklist?.length))
 
 /** Con el perfil aprobado, las sugerencias pendientes de cada miembro (los que dejaron algo por corregir). */
 const sugerenciasPerfil = computed(() =>
@@ -314,7 +314,7 @@ async function evaluarPerfil(datos: { decision: 'aprobado' | 'observado'; commen
       { description: resultado === 'pendiente' ? 'Faltan las evaluaciones de otros miembros del tribunal.' : undefined },
     )
   } catch (error) {
-    toast.error('No se pudo registrar la evaluación', { description: apiErrorMessage(error) })
+    toast.error('No se pudo registrar la evaluación', { description: mensajeErrorApi(error) })
   } finally {
     votando.value = false
   }
@@ -327,7 +327,7 @@ const revisando = ref(false)
 async function revisarAvance(decision: 'revisado' | 'observado') {
   const avance = avanceSeleccionado.value
   if (!avance || revisando.value) return
-  if (decision === 'observado' && !avance.openObservations && comentarioDictamen.value.trim().length < 3) {
+  if (decision === 'observado' && !avance.observacionesAbiertas && comentarioDictamen.value.trim().length < 3) {
     toast.error('Agrega una observación o un comentario general')
     return
   }
@@ -337,7 +337,7 @@ async function revisarAvance(decision: 'revisado' | 'observado') {
     comentarioDictamen.value = ''
     toast.success(decision === 'revisado' ? 'Avance aprobado: el estudiante ya puede enviarlo' : 'Avance devuelto con observaciones', { icon: 'check-circle' })
   } catch (error) {
-    toast.error('No se pudo cerrar la revisión', { description: apiErrorMessage(error) })
+    toast.error('No se pudo cerrar la revisión', { description: mensajeErrorApi(error) })
   } finally {
     revisando.value = false
   }
@@ -363,18 +363,18 @@ async function observar(payload: {
   if (!avance) return
   try {
     await store.observar(tesisId.value, avance.id, {
-      detail: payload.detalle,
-      page: payload.pagina,
-      quote: payload.cita,
+      detalle: payload.detalle,
+      pagina: payload.pagina,
+      cita: payload.cita,
       x: payload.x,
       y: payload.y,
-      width: payload.width,
-      height: payload.height,
-      blocking: payload.bloqueante,
+      ancho: payload.width,
+      alto: payload.height,
+      bloqueante: payload.bloqueante,
     })
     toast.success('Observación registrada')
   } catch (error) {
-    toast.error('No se pudo registrar la observación', { description: apiErrorMessage(error) })
+    toast.error('No se pudo registrar la observación', { description: mensajeErrorApi(error) })
   }
 }
 
@@ -387,7 +387,7 @@ async function responder(observacion: ObservacionDocumentoApi) {
     respondiendo.value = null
     toast.success('Respuesta enviada')
   } catch (error) {
-    toast.error('No se pudo responder', { description: apiErrorMessage(error) })
+    toast.error('No se pudo responder', { description: mensajeErrorApi(error) })
   } finally {
     procesando.value = null
   }
@@ -399,7 +399,7 @@ async function cerrarObservacion(observacion: ObservacionDocumentoApi, accion: '
     await store.actualizarObservacion(tesisId.value, observacion.id, accion)
     toast.success(accion === 'resolver' ? 'Observación resuelta' : 'Observación descartada')
   } catch (error) {
-    toast.error('No se pudo actualizar la observación', { description: apiErrorMessage(error) })
+    toast.error('No se pudo actualizar la observación', { description: mensajeErrorApi(error) })
   } finally {
     procesando.value = null
   }
@@ -412,7 +412,7 @@ async function marcarAtendida(observacion: ObservacionDocumentoApi) {
     respondiendo.value = null
     toast.success('Observación atendida')
   } catch (error) {
-    toast.error('No se pudo actualizar la observación', { description: apiErrorMessage(error) })
+    toast.error('No se pudo actualizar la observación', { description: mensajeErrorApi(error) })
   } finally {
     procesando.value = null
   }
@@ -475,40 +475,40 @@ const etapaBloqueada = computed(() => !store.perfil || !store.proyecto)
                 <UiBadge :tone="metaEstadoDocumento(documento.estado).tono" dot>
                   {{ metaEstadoDocumento(documento.estado).label }}
                 </UiBadge>
-                <UiBadge v-if="documento.openObservations" tone="danger" icon="message-square" size="sm">
-                  {{ documento.openObservations }} abierta{{ documento.openObservations === 1 ? '' : 's' }}
+                <UiBadge v-if="documento.observacionesAbiertas" tone="danger" icon="message-square" size="sm">
+                  {{ documento.observacionesAbiertas }} abierta{{ documento.observacionesAbiertas === 1 ? '' : 's' }}
                 </UiBadge>
               </div>
               <p class="mt-1 text-[12.5px] text-text-muted">{{ metaEstadoDocumento(documento.estado).pista }}</p>
             </div>
             <div class="text-right text-[12px] text-text-subtle">
-              <p>{{ documento.currentVersion }} versión{{ documento.currentVersion === 1 ? '' : 'es' }}</p>
-              <p :title="formatDateTime(documento.updatedAt)">Último cambio {{ formatRelative(documento.updatedAt) }}</p>
+              <p>{{ documento.versionActual }} versión{{ documento.versionActual === 1 ? '' : 'es' }}</p>
+              <p :title="formatDateTime(documento.actualizadoEn)">Último cambio {{ formatRelative(documento.actualizadoEn) }}</p>
             </div>
           </div>
 
           <!-- Resultado del tribunal -->
           <div
-            v-if="documento.jury.total"
+            v-if="documento.jurado.total"
             class="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-border-subtle bg-surface-2 px-3 py-2 text-[12.5px]"
           >
             <UiIcon name="scale" :size="15" class="text-text-muted" />
             <span class="font-medium text-text">Tribunal</span>
             <span class="text-text-muted">
-              {{ documento.jury.approvals }} aprueban · {{ documento.jury.observed }} observan ·
-              {{ documento.jury.votes }}/{{ documento.jury.total }} votos
+              {{ documento.jurado.aprobaciones }} aprueban · {{ documento.jurado.observados }} observan ·
+              {{ documento.jurado.votos }}/{{ documento.jurado.total }} votos
             </span>
             <UiBadge
               size="sm"
               :tone="
-                documento.jury.result === 'aprobado'
+                documento.jurado.resultado === 'aprobado'
                   ? 'success'
-                  : documento.jury.result === 'observado'
+                  : documento.jurado.resultado === 'observado'
                     ? 'warning'
                     : 'info'
               "
             >
-              {{ documento.jury.result }}
+              {{ documento.jurado.resultado }}
             </UiBadge>
           </div>
 
@@ -568,12 +568,12 @@ const etapaBloqueada = computed(() => !store.perfil || !store.proyecto)
           <ul class="divide-y divide-border-subtle">
             <li v-for="v in evaluacionesPerfil" :key="v.id" class="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="text-[13.5px] font-medium text-text">{{ v.actor.name }}</span>
+                <span class="text-[13.5px] font-medium text-text">{{ v.actor.nombre }}</span>
                 <UiBadge :tone="v.decision === 'aprobado' ? 'success' : 'warning'" size="sm">
                   {{ v.decision === 'aprobado' ? 'Tema aprobado' : 'Rechazado' }}
                 </UiBadge>
               </div>
-              <p v-if="v.comment" class="text-[12.5px] text-text-muted">{{ v.comment }}</p>
+              <p v-if="v.comentario" class="text-[12.5px] text-text-muted">{{ v.comentario }}</p>
               <ChecklistPerfilResumen :checklist="v.checklist" />
             </li>
           </ul>
@@ -588,7 +588,7 @@ const etapaBloqueada = computed(() => !store.perfil || !store.proyecto)
         >
           <ul class="divide-y divide-border-subtle">
             <li v-for="v in sugerenciasPerfil" :key="v.id" class="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-              <span class="text-[13px] font-medium text-text">{{ v.actor.name }}</span>
+              <span class="text-[13px] font-medium text-text">{{ v.actor.nombre }}</span>
               <ChecklistPerfilResumen :checklist="v.checklist" />
             </li>
           </ul>
@@ -623,17 +623,17 @@ const etapaBloqueada = computed(() => !store.perfil || !store.proyecto)
                     </span>
                     <span class="min-w-0 flex-1">
                       <span class="flex flex-wrap items-center gap-2 text-[13.5px] font-medium text-text">
-                        <span class="truncate">{{ avance.originalName }}</span>
+                        <span class="truncate">{{ avance.nombreOriginal }}</span>
                         <UiBadge size="sm" tone="neutral">v{{ avance.version }}</UiBadge>
-                        <UiBadge v-if="avance.sentVersion" size="sm" tone="info" icon="send">Enviado (envío {{ avance.sentVersion }})</UiBadge>
-                        <UiBadge v-else-if="avance.reviewStatus === 'revisado'" size="sm" tone="success">Aprobada por el tutor</UiBadge>
-                        <UiBadge v-else-if="avance.reviewStatus === 'observado'" size="sm" tone="warning">Con observaciones</UiBadge>
-                        <UiBadge v-if="avance.openObservations" size="sm" tone="danger">
-                          {{ avance.openObservations }}
+                        <UiBadge v-if="avance.versionEnviada" size="sm" tone="info" icon="send">Enviado (envío {{ avance.versionEnviada }})</UiBadge>
+                        <UiBadge v-else-if="avance.estadoRevision === 'revisado'" size="sm" tone="success">Aprobada por el tutor</UiBadge>
+                        <UiBadge v-else-if="avance.estadoRevision === 'observado'" size="sm" tone="warning">Con observaciones</UiBadge>
+                        <UiBadge v-if="avance.observacionesAbiertas" size="sm" tone="danger">
+                          {{ avance.observacionesAbiertas }}
                         </UiBadge>
                       </span>
-                      <span class="mt-0.5 block text-[12px] text-text-subtle" :title="formatDateTime(avance.uploadedAt)">
-                        {{ formatRelative(avance.uploadedAt) }} · {{ formatBytes(avance.sizeBytes) }}
+                      <span class="mt-0.5 block text-[12px] text-text-subtle" :title="formatDateTime(avance.subidoEn)">
+                        {{ formatRelative(avance.subidoEn) }} · {{ formatBytes(avance.tamanoBytes) }}
                         <template v-if="avance.origen === 'programada'"> · Entrega programada</template>
                       </span>
                     </span>
@@ -685,10 +685,10 @@ const etapaBloqueada = computed(() => !store.perfil || !store.proyecto)
             >
               <div class="flex flex-col gap-3">
                 <UiBadge
-                  :tone="avanceSeleccionado.reviewStatus === 'revisado' ? 'success' : avanceSeleccionado.reviewStatus === 'observado' ? 'warning' : 'neutral'"
+                  :tone="avanceSeleccionado.estadoRevision === 'revisado' ? 'success' : avanceSeleccionado.estadoRevision === 'observado' ? 'warning' : 'neutral'"
                   class="self-start"
                 >
-                  {{ avanceSeleccionado.reviewStatus === 'revisado' ? 'Revisado' : avanceSeleccionado.reviewStatus === 'observado' ? 'Devuelto con observaciones' : 'Pendiente de revisión' }}
+                  {{ avanceSeleccionado.estadoRevision === 'revisado' ? 'Revisado' : avanceSeleccionado.estadoRevision === 'observado' ? 'Devuelto con observaciones' : 'Pendiente de revisión' }}
                 </UiBadge>
                 <UiTextarea
                   v-model="comentarioDictamen"
@@ -772,22 +772,22 @@ const etapaBloqueada = computed(() => !store.perfil || !store.proyecto)
                 <div class="flex items-center gap-2 border-b border-border-subtle px-4 py-3">
                   <UiIcon name="message-square" :size="15" class="text-text-muted" />
                   <h4 class="text-[13.5px] font-semibold text-text">Observaciones</h4>
-                  <UiBadge v-if="avanceSeleccionado?.observations.length" size="sm" tone="neutral">
-                    {{ avanceSeleccionado.observations.length }}
+                  <UiBadge v-if="avanceSeleccionado?.observaciones.length" size="sm" tone="neutral">
+                    {{ avanceSeleccionado.observaciones.length }}
                   </UiBadge>
                   <span v-if="!avanceSeleccionado" class="text-[12px] text-text-subtle">Selecciona una versión.</span>
                 </div>
 
                 <div class="min-h-0 flex-1 overflow-y-auto p-4">
                   <DocumentoObservaciones
-                    :observaciones="avanceSeleccionado?.observations ?? []"
+                    :observaciones="avanceSeleccionado?.observaciones ?? []"
                     :activa="foco?.id"
                     vacio="Esta versión no tiene observaciones del tutor ni del tribunal."
                     @activar="activarObservacion"
                   >
                     <template #acciones="{ observacion }">
                       <div
-                        v-if="['abierta', 'atendida'].includes(observacion.status) && (esEstudiante || esTutor || esJurado || esAdmin)"
+                        v-if="['abierta', 'atendida'].includes(observacion.estado) && (esEstudiante || esTutor || esJurado || esAdmin)"
                         class="mt-3 flex flex-wrap gap-2 border-t border-border-subtle pt-3"
                       >
                         <template v-if="esEstudiante">
@@ -842,18 +842,18 @@ const etapaBloqueada = computed(() => !store.perfil || !store.proyecto)
         </div>
 
         <!-- Votos del tribunal -->
-        <UiCard v-if="documento.jury.decisions.length" title="Votos del tribunal" icon="scale">
+        <UiCard v-if="documento.jurado.dictamenes.length" title="Votos del tribunal" icon="scale">
           <ul class="divide-y divide-border-subtle">
             <li
-              v-for="voto in documento.jury.decisions"
+              v-for="voto in documento.jurado.dictamenes"
               :key="voto.id"
               class="flex flex-wrap items-start gap-2 py-3 first:pt-0 last:pb-0"
             >
               <UiBadge :tone="voto.decision === 'aprobado' ? 'success' : 'warning'" size="sm">
                 Tribunal · {{ voto.decision }}
               </UiBadge>
-              <span class="min-w-0 flex-1 text-[13px] text-text">{{ voto.comment || 'Sin comentario' }}</span>
-              <span class="text-[11px] text-text-subtle">{{ voto.actor.name }}</span>
+              <span class="min-w-0 flex-1 text-[13px] text-text">{{ voto.comentario || 'Sin comentario' }}</span>
+              <span class="text-[11px] text-text-subtle">{{ voto.actor.nombre }}</span>
             </li>
           </ul>
         </UiCard>

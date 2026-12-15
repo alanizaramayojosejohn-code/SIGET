@@ -1,43 +1,43 @@
-import type { UserRole } from './usuario.model'
+import type { RolUsuario } from './usuario.model'
 
 /** Cambio de un campo tal como lo registra la auditoría. */
 export interface CambioApi {
-  from: unknown
-  to: unknown
+  desde: unknown
+  hasta: unknown
 }
 
 /** Entrada del historial (`GET /theses/:id/history` y `GET /audit`). */
 export interface AuditoriaApi {
   id: string
-  at: string
-  entity: string
-  entityId: string
-  thesisId: string | null
-  action: 'create' | 'update' | 'delete'
-  actor: { id: string; name: string; role: UserRole } | null
-  changes: Record<string, CambioApi>
+  en: string
+  entidad: string
+  entidadId: string
+  tesisId: string | null
+  accion: 'crear' | 'actualizar' | 'eliminar'
+  actor: { id: string; nombre: string; rol: RolUsuario } | null
+  cambios: Record<string, CambioApi>
 }
 
 /** Parámetros de listado de auditoría (`GET /audit`). */
 export type ListarAuditoriaParams = {
   pagina?: number
   limite?: number
-  /** Tabla de la entidad, p. ej. theses. */
+  /** Tabla de la entidad, p. ej. tesis. */
   entidad?: string
   /** Id de la entidad auditada. */
-  idEntidad?: string
+  entidadId?: string
   /** Usuario que hizo el cambio. */
-  idActor?: string
+  actorId?: string
   /** Tesis relacionada. */
   tesisId?: string
   /** Acción auditada: alta, cambio o baja. */
-  accion?: AuditoriaApi['action']
+  accion?: AuditoriaApi['accion']
 }
 
 /** Parámetros de listado del historial de una tesis (`GET /theses/:id/history`). */
 export type ListarHistorialTesisParams = {
   pagina?: number
   limite?: number
-  /** Tabla de la entidad, p. ej. theses. */
+  /** Tabla de la entidad, p. ej. tesis. */
   entidad?: string
 }

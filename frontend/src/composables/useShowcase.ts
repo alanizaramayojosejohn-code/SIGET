@@ -1,8 +1,8 @@
 import { computed, ref } from 'vue'
 import {
   formatDate,
-  thesisFlow,
-  thesisStatusMeta,
+  flujoTesis,
+  metaEstadoTesis,
   useToast,
   type ChartDatum,
   type DescriptionItem,
@@ -16,7 +16,7 @@ import {
   type EstadoTesis,
   type TimelineItem,
 } from '@/ui'
-import type { ThesisRow } from '@/models/vistas.model'
+import type { FilaTesisPanel } from '@/models/vistas.model'
 
 /**
  * Estado de la demostración del design system. Es una página interna de referencia:
@@ -30,10 +30,10 @@ export function useShowcase() {
   const page = ref(1)
   const sort = ref<TableSort | null>({ key: 'codigo', dir: 'desc' })
   const selected = ref<(string | number)[]>([])
-  const modalOpen = ref(false)
-  const confirmOpen = ref(false)
-  const drawerOpen = ref(false)
-  const loadingTable = ref(false)
+  const modalAbierto = ref(false)
+  const confirmacionAbierta = ref(false)
+  const cajonAbierto = ref(false)
+  const cargandoTabla = ref(false)
 
   const form = ref({
     titulo: 'Arquitectura de microservicios para la gestión académica universitaria',
@@ -80,7 +80,7 @@ export function useShowcase() {
     },
   ]
 
-  const rowMenu: DropdownItem[] = [
+  const menuFila: DropdownItem[] = [
     { label: 'Ver expediente', icon: 'eye' },
     { label: 'Registrar avance', icon: 'list-checks' },
     { label: 'Designar jurado', icon: 'scale' },
@@ -89,7 +89,7 @@ export function useShowcase() {
   ]
 
   /* ── Datos simulados ─────────────────────────────────────── */
-  const rows = ref<ThesisRow[]>([
+  const rows = ref<FilaTesisPanel[]>([
     {
       id: 1,
       codigo: 'EXP-2026-0188',
@@ -151,10 +151,10 @@ export function useShowcase() {
     { key: 'actualizado', label: 'Actualizado', align: 'right', hideOnMobile: true, width: '8rem' },
   ]
 
-  const steps: Step[] = thesisFlow.map((key) => ({
+  const steps: Step[] = flujoTesis.map((key) => ({
     key,
-    label: thesisStatusMeta[key].etiqueta,
-    icon: thesisStatusMeta[key].icono,
+    label: metaEstadoTesis[key].etiqueta,
+    icon: metaEstadoTesis[key].icono,
   }))
 
   const historial: TimelineItem[] = [
@@ -239,13 +239,13 @@ export function useShowcase() {
     { label: 'lg', class: 'shadow-lg' },
   ]
 
-  const statusKeys = Object.keys(thesisStatusMeta) as EstadoTesis[]
+  const clavesEstado = Object.keys(metaEstadoTesis) as EstadoTesis[]
 
   const paged = computed(() => rows.value)
 
-  function demoLoading() {
-    loadingTable.value = true
-    setTimeout(() => (loadingTable.value = false), 1400)
+  function cargandoDemo() {
+    cargandoTabla.value = true
+    setTimeout(() => (cargandoTabla.value = false), 1400)
   }
 
   function notify(kind: 'success' | 'error' | 'warning' | 'info') {
@@ -270,9 +270,9 @@ export function useShowcase() {
 
   // ── Gráficas ───────────────────────────────────────────────
 
-  const chartFunnel: ChartDatum[] = thesisFlow.map((key, i) => ({
+  const chartFunnel: ChartDatum[] = flujoTesis.map((key, i) => ({
     key,
-    label: thesisStatusMeta[key].etiqueta,
+    label: metaEstadoTesis[key].etiqueta,
     value: [8, 6, 14, 11, 5, 2, 19][i] ?? 0,
   }))
 
@@ -296,16 +296,16 @@ export function useShowcase() {
     page,
     sort,
     selected,
-    modalOpen,
-    confirmOpen,
-    drawerOpen,
-    loadingTable,
+    modalAbierto,
+    confirmacionAbierta,
+    cajonAbierto,
+    cargandoTabla,
     form,
     archivos,
     tabs,
     lineas,
     modalidades,
-    rowMenu,
+    menuFila,
     rows,
     columns,
     steps,
@@ -315,9 +315,9 @@ export function useShowcase() {
     palette,
     surfaces,
     elevations,
-    statusKeys,
+    clavesEstado,
     paged,
-    demoLoading,
+    cargandoDemo,
     notify,
     chartFunnel,
     chartStates,

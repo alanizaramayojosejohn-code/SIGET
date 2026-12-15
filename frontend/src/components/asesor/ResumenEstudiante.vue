@@ -39,7 +39,7 @@ const pasos = computed(() => pasosConEstado(etapa.value).map((p) => ({ ...p, des
 
 const documentoActivo = computed(() => {
   const doc = docs.value?.proyecto ?? docs.value?.perfil
-  return doc ? `${documentoEtapaLabel[doc.tipo]} · ${metaEstadoDocumento(doc.estado).label} · v${doc.currentVersion}` : ''
+  return doc ? `${documentoEtapaLabel[doc.tipo]} · ${metaEstadoDocumento(doc.estado).label} · v${doc.versionActual}` : ''
 })
 
 // ── Línea de tiempo ──────────────────────────────────────────

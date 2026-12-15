@@ -1,17 +1,17 @@
 import { Router } from 'express';
-import type { AuthenticateDeps } from '../../core/auth/authenticate.js';
-import { authorize } from '../../core/auth/authorize.js';
-import { protectedRouter } from '../../core/http/protected-router.js';
+import type { DependenciasAutenticacion } from '../../core/autenticacion/autenticar.js';
+import { autorizar } from '../../core/autenticacion/autorizar.js';
+import { routerProtegido } from '../../core/http/router-protegido.js';
 import type { TesisService } from './tesis.service.js';
 
-/** Endpoints de designaciones (`/api/advisors`). */
+/** Endpoints de designaciones (`/api/asesores`). */
 export class AsesoresController {
   readonly router: Router;
 
-  constructor(private readonly tesis: TesisService, deps: AuthenticateDeps) {
-    const router = protectedRouter(deps);
+  constructor(private readonly tesis: TesisService, dependencias: DependenciasAutenticacion) {
+    const router = routerProtegido(dependencias);
 
-    router.get('/load', authorize('administrador'), async (_req, res) => {
+    router.get('/carga', autorizar('administrador'), async (_req, res) => {
       res.json(await this.tesis.cargaAsesores());
     });
 

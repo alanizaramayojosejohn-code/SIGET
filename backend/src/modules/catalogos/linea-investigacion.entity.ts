@@ -1,12 +1,12 @@
 import { Column, Entity } from 'typeorm';
-import { BaseEntity } from '../../database/base.entity.js';
+import { EntidadBase } from '../../database/entidad-base.js';
 
 /** Línea de investigación de la escuela. Una desactivada ya no se ofrece para tesis nuevas. */
-@Entity('research_lines')
-export class LineaInvestigacion extends BaseEntity {
-  @Column({ name: 'name', type: 'varchar', length: 120 })
+@Entity('lineas_investigacion')
+export class LineaInvestigacion extends EntidadBase {
+  @Column({ type: 'varchar', length: 120 })
   nombre: string;
 
-  @Column({ name: 'active', type: 'boolean', default: true })
+  @Column({ type: 'boolean', default: true })
   activo: boolean;
 }

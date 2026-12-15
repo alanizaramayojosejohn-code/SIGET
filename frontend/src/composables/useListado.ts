@@ -1,5 +1,5 @@
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 
 export interface OpcionesListado<T> {
   /** Obtiene la lista desde el service correspondiente. */
@@ -63,7 +63,7 @@ export function useListado<T>(opciones: OpcionesListado<T>) {
     try {
       items.value = await opciones.cargar()
     } catch (e) {
-      error.value = apiErrorMessage(e, opciones.mensajeError)
+      error.value = mensajeErrorApi(e, opciones.mensajeError)
     } finally {
       if (!silencioso) cargando.value = false
     }

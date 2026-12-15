@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import type { UserRole } from '@/ui'
+import type { RolUsuario } from '@/ui'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -10,9 +10,9 @@ declare module 'vue-router' {
     /** Requiere sesión pero se muestra sin el AppShell (p. ej. cambio de contraseña). */
     bare?: boolean
     /** Panel propio de este rol: solo accesible si coincide con el rol de la sesión. */
-    role?: UserRole
+    role?: RolUsuario
     /** Pantalla compartida por varios roles: solo accesible para los que se listan. */
-    roles?: UserRole[]
+    roles?: RolUsuario[]
   }
 }
 
@@ -213,25 +213,25 @@ router.beforeEach(async (to) => {
   await auth.init()
 
   if (to.meta.public) {
-    if (auth.isAuthenticated && to.name === 'login') return { path: auth.homePath }
+    if (auth.estaAutenticado && to.name === 'login') return { path: auth.homePath }
     return true
   }
 
-  if (!auth.isAuthenticated) return { path: '/login' }
+  if (!auth.estaAutenticado) return { path: '/login' }
 
   // Con contraseña provisional solo se puede cambiarla; después, esa pantalla ya no tiene sentido.
-  const pending = Boolean(auth.user!.mustChangePassword)
+  const pending = Boolean(auth.user!.debeCambiarPassword)
   if (pending && to.name !== 'cambiar-clave') return { name: 'cambiar-clave' }
   if (!pending && to.name === 'cambiar-clave') return { path: auth.homePath }
 
   // Con varios roles, nada se abre hasta elegir con cuál se actúa; con uno solo, el selector sobra.
-  if (auth.needsRoleSelection && to.name !== 'elegir-rol') return { name: 'elegir-rol' }
-  if (!auth.needsRoleSelection && to.name === 'elegir-rol' && auth.user!.roles.length < 2) return { path: auth.homePath }
+  if (auth.requiereElegirRol && to.name !== 'elegir-rol') return { name: 'elegir-rol' }
+  if (!auth.requiereElegirRol && to.name === 'elegir-rol' && auth.user!.roles.length < 2) return { path: auth.homePath }
 
   // El panel de cada rol solo es visible para la sesión de ese mismo rol.
-  if (to.meta.role && to.meta.role !== auth.user!.role) return { path: `/${auth.user!.role}` }
+  if (to.meta.role && to.meta.role !== auth.user!.rol) return { path: `/${auth.user!.rol}` }
   // Las pantallas compartidas solo se abren a los roles que las usan (p. ej. el estudiante no ve el cronograma).
-  if (to.meta.roles && !to.meta.roles.includes(auth.user!.role)) return { path: `/${auth.user!.role}` }
+  if (to.meta.roles && !to.meta.roles.includes(auth.user!.rol)) return { path: `/${auth.user!.rol}` }
 
   return true
 })

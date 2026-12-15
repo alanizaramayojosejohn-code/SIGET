@@ -1,125 +1,125 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { asignarTutorAEstudiante } from '@/services/usuarios.service'
 import { useToast, type SelectOption } from '@/ui'
-import type { Advisor, PendingAdvisor } from '@/models/vistas.model'
-import type { AssignmentStudent } from './useDesignacionesDatos'
+import type { AsesorCarga, AsesorPendiente } from '@/models/vistas.model'
+import type { EstudianteAsignacion } from './useDesignacionesDatos'
 import type { DesignacionesSesion } from './useDesignacionesSesion'
 
 interface Deps extends DesignacionesSesion {
-  advisors: Ref<Advisor[]>
-  pendingAdvisors: Ref<PendingAdvisor[]>
-  assignmentStudents: Ref<AssignmentStudent[]>
-  advisorOptions: ComputedRef<SelectOption[]>
+  advisors: Ref<AsesorCarga[]>
+  asesoresPendientes: Ref<AsesorPendiente[]>
+  estudiantesAsignacion: Ref<EstudianteAsignacion[]>
+  opcionesAsesor: ComputedRef<SelectOption[]>
 }
 
 /** Modal para asignar un mismo tutor a varios estudiantes a la vez (tengan o no tesis). */
 export function useAsignarTutorLote({
   advisors,
-  pendingAdvisors,
-  assignmentStudents,
-  advisorOptions,
+  asesoresPendientes,
+  estudiantesAsignacion,
+  opcionesAsesor,
   cargarRecientes,
 }: Deps) {
   const toast = useToast()
 
   // ── Modal: asignar tutor en lote ───────────────────────────
 
-  const bulkTutorModalOpen = ref(false)
-  const bulkTutorId = ref<string | number | null>(null)
-  const bulkStudentIds = ref<(string | number)[]>([])
-  const bulkSearch = ref('')
-  const bulkSaving = ref(false)
+  const modalTutorMasivoAbierto = ref(false)
+  const tutorMasivoId = ref<string | number | null>(null)
+  const estudianteIdsMasivo = ref<(string | number)[]>([])
+  const busquedaMasiva = ref('')
+  const guardandoMasivo = ref(false)
 
-  const bulkTutorOptions = advisorOptions
+  const opcionesTutorMasivo = opcionesAsesor
 
-  const filteredBulkStudents = computed(() => {
-    const term = bulkSearch.value.trim().toLowerCase()
-    if (!term) return assignmentStudents.value
-    return assignmentStudents.value.filter(
+  const estudiantesMasivosFiltrados = computed(() => {
+    const term = busquedaMasiva.value.trim().toLowerCase()
+    if (!term) return estudiantesAsignacion.value
+    return estudiantesAsignacion.value.filter(
       (student) =>
         student.name.toLowerCase().includes(term) || student.code.toLowerCase().includes(term),
     )
   })
 
-  const selectableBulkStudents = computed(() => filteredBulkStudents.value.filter((s) => !s.hasAdvisor))
+  const estudiantesMasivosSeleccionables = computed(() => estudiantesMasivosFiltrados.value.filter((s) => !s.tieneAsesor))
 
-  const allBulkSelected = computed(
+  const todosMasivosSeleccionados = computed(
     () =>
-      selectableBulkStudents.value.length > 0 &&
-      selectableBulkStudents.value.every((student) => bulkStudentIds.value.includes(student.id)),
+      estudiantesMasivosSeleccionables.value.length > 0 &&
+      estudiantesMasivosSeleccionables.value.every((student) => estudianteIdsMasivo.value.includes(student.id)),
   )
 
-  const someBulkSelected = computed(() => {
-    const selected = selectableBulkStudents.value.filter((student) =>
-      bulkStudentIds.value.includes(student.id),
+  const algunosMasivosSeleccionados = computed(() => {
+    const selected = estudiantesMasivosSeleccionables.value.filter((student) =>
+      estudianteIdsMasivo.value.includes(student.id),
     ).length
-    return selected > 0 && selected < selectableBulkStudents.value.length
+    return selected > 0 && selected < estudiantesMasivosSeleccionables.value.length
   })
 
-  const selectedTutorStudents = computed(() =>
-    assignmentStudents.value.filter((student) => bulkStudentIds.value.includes(student.id)),
+  const estudiantesTutorSeleccionados = computed(() =>
+    estudiantesAsignacion.value.filter((student) => estudianteIdsMasivo.value.includes(student.id)),
   )
 
-  const bulkTutor = computed(() => advisors.value.find((a) => a.id === bulkTutorId.value))
+  const tutorMasivo = computed(() => advisors.value.find((a) => a.id === tutorMasivoId.value))
 
   const bulkRemainingQuota = computed(() => {
-    const found = bulkTutor.value
+    const found = tutorMasivo.value
     return found ? Math.max(0, found.capacity - found.load) : 0
   })
 
   const bulkNeedsMoreQuota = computed(
-    () => Boolean(bulkTutor.value) && selectedTutorStudents.value.length > bulkRemainingQuota.value,
+    () => Boolean(tutorMasivo.value) && estudiantesTutorSeleccionados.value.length > bulkRemainingQuota.value,
   )
 
-  function toggleAllBulk(checked: boolean | (string | number)[]) {
-    bulkStudentIds.value =
+  function alternarTodosMasivos(checked: boolean | (string | number)[]) {
+    estudianteIdsMasivo.value =
       checked === true || (Array.isArray(checked) && checked.length)
-        ? selectableBulkStudents.value.map((student) => student.id)
+        ? estudiantesMasivosSeleccionables.value.map((student) => student.id)
         : []
   }
 
-  function openBulkTutorModal() {
-    bulkTutorId.value = null
-    bulkStudentIds.value = []
-    bulkSearch.value = ''
-    bulkTutorModalOpen.value = true
+  function abrirModalTutorMasivo() {
+    tutorMasivoId.value = null
+    estudianteIdsMasivo.value = []
+    busquedaMasiva.value = ''
+    modalTutorMasivoAbierto.value = true
   }
 
-  async function confirmBulkTutor() {
-    if (!bulkTutor.value || !selectedTutorStudents.value.length || bulkSaving.value) return
-    const tutor = bulkTutor.value
-    const targets = [...selectedTutorStudents.value]
+  async function confirmarTutorMasivo() {
+    if (!tutorMasivo.value || !estudiantesTutorSeleccionados.value.length || guardandoMasivo.value) return
+    const tutor = tutorMasivo.value
+    const targets = [...estudiantesTutorSeleccionados.value]
 
-    bulkSaving.value = true
-    const done: AssignmentStudent[] = []
-    const failed: { row: AssignmentStudent; message: string }[] = []
+    guardandoMasivo.value = true
+    const done: EstudianteAsignacion[] = []
+    const failed: { row: EstudianteAsignacion; message: string }[] = []
 
     for (const target of targets) {
       try {
         await asignarTutorAEstudiante(target.id, tutor.id)
         done.push(target)
       } catch (error) {
-        failed.push({ row: target, message: apiErrorMessage(error) })
+        failed.push({ row: target, message: mensajeErrorApi(error) })
       }
     }
 
     if (done.length) {
       const doneIds = new Set(done.map((student) => student.id))
-      const doneTheses = new Set(done.map((student) => student.thesisId).filter((id): id is string => Boolean(id)))
-      for (const student of assignmentStudents.value) {
-        if (doneIds.has(student.id)) student.hasAdvisor = true
+      const doneTheses = new Set(done.map((student) => student.tesisId).filter((id): id is string => Boolean(id)))
+      for (const student of estudiantesAsignacion.value) {
+        if (doneIds.has(student.id)) student.tieneAsesor = true
       }
-      pendingAdvisors.value = pendingAdvisors.value.filter((row) => !doneTheses.has(row.id))
-      bulkStudentIds.value = bulkStudentIds.value.filter((id) => !doneIds.has(String(id)))
+      asesoresPendientes.value = asesoresPendientes.value.filter((row) => !doneTheses.has(row.id))
+      estudianteIdsMasivo.value = estudianteIdsMasivo.value.filter((id) => !doneIds.has(String(id)))
       tutor.load += done.length
       void cargarRecientes()
     }
 
-    bulkSaving.value = false
+    guardandoMasivo.value = false
 
     if (!failed.length) {
-      bulkTutorModalOpen.value = false
+      modalTutorMasivoAbierto.value = false
       toast.success(
         done.length === 1 ? 'Tutor asignado' : `Tutor asignado a ${done.length} estudiantes`,
         { description: tutor.name, icon: 'user-check' },
@@ -136,22 +136,22 @@ export function useAsignarTutorLote({
   }
 
   return {
-    bulkTutorModalOpen,
-    bulkTutorId,
-    bulkStudentIds,
-    bulkSearch,
-    filteredBulkStudents,
-    selectableBulkStudents,
-    bulkSaving,
-    bulkTutorOptions,
-    allBulkSelected,
-    someBulkSelected,
-    selectedTutorStudents,
-    bulkTutor,
+    modalTutorMasivoAbierto,
+    tutorMasivoId,
+    estudianteIdsMasivo,
+    busquedaMasiva,
+    estudiantesMasivosFiltrados,
+    estudiantesMasivosSeleccionables,
+    guardandoMasivo,
+    opcionesTutorMasivo,
+    todosMasivosSeleccionados,
+    algunosMasivosSeleccionados,
+    estudiantesTutorSeleccionados,
+    tutorMasivo,
     bulkRemainingQuota,
     bulkNeedsMoreQuota,
-    toggleAllBulk,
-    openBulkTutorModal,
-    confirmBulkTutor,
+    alternarTodosMasivos,
+    abrirModalTutorMasivo,
+    confirmarTutorMasivo,
   }
 }

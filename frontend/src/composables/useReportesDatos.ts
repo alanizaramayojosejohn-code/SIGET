@@ -1,6 +1,6 @@
 import type { AsesorCargaApi, TesisApiCompleta } from '@/models/tesis.model'
 import { onMounted, ref } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import type { DefensaReporteApi } from '@/models/vistas.model'
 import { listarDefensasGestion } from '@/services/defensas.service'
 import { listarTesis } from '@/services/tesis.service'
@@ -23,7 +23,7 @@ export function useReportesDatos() {
       defensas.value = d
       asesores.value = a.datos
     } catch (error) {
-      errorCarga.value = apiErrorMessage(error, 'No pudimos cargar los datos de los reportes.')
+      errorCarga.value = mensajeErrorApi(error, 'No pudimos cargar los datos de los reportes.')
     } finally {
       cargando.value = false
     }

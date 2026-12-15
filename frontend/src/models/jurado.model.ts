@@ -15,18 +15,18 @@ export interface TesisAsignada {
 /** Defensa tal como la devuelve `GET /defenses`. */
 export interface SustentacionApi {
   id: string
-  startsAt: string
-  mode: 'presencial' | 'virtual'
-  place: string
-  status: 'programada' | 'realizada'
-  thesis: { id: string }
-  jury: { id: string; name: string }[]
+  iniciaEn: string
+  modalidad: 'presencial' | 'virtual'
+  lugar: string
+  estado: 'programada' | 'realizada'
+  tesis: { id: string }
+  jurado: { id: string; nombre: string }[]
   acta: {
-    closed: boolean
-    finalScore: number | null
-    result: 'aprobado' | 'desaprobado' | null
-    observations?: string
-    gradedBy: { id: string; name: string } | null
+    cerrada: boolean
+    notaFinal: number | null
+    resultado: 'aprobado' | 'desaprobado' | null
+    observaciones?: string
+    calificadaPor: { id: string; nombre: string } | null
   }
 }
 

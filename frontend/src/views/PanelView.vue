@@ -20,8 +20,8 @@ import {
   cn,
   formatDateTime,
   formatRelative,
-  thesisFlow,
-  thesisStatusMeta,
+  flujoTesis,
+  metaEstadoTesis,
   useToast,
   type BadgeTone,
   type DropdownItem,
@@ -114,10 +114,10 @@ const funnelCounts: Partial<Record<EstadoTesis, number>> = {
 }
 
 const funnel = computed(() =>
-  thesisFlow.map((status) => ({
+  flujoTesis.map((status) => ({
     status,
     count: funnelCounts[status] ?? 0,
-    meta: thesisStatusMeta[status],
+    meta: metaEstadoTesis[status],
   })),
 )
 
@@ -139,9 +139,9 @@ const barClass: Record<BadgeTone, string> = {
 
 // ── Bandeja de pendientes ──────────────────────────────────
 
-type PendingKind = 'dictamen' | 'revision' | 'jurado' | 'programar'
+type TipoPendiente = 'dictamen' | 'revision' | 'jurado' | 'programar'
 
-interface PendingItem {
+interface ElementoPendiente {
   id: string
   code: string
   title: string
@@ -149,10 +149,10 @@ interface PendingItem {
   advisor: string
   status: EstadoTesis
   dueAt: string
-  kind: PendingKind
+  kind: TipoPendiente
 }
 
-const pending: PendingItem[] = [
+const pending: ElementoPendiente[] = [
   {
     id: 'p1',
     code: 'EXP-2026-0203',
@@ -245,7 +245,7 @@ const pending: PendingItem[] = [
   },
 ]
 
-const count = (kind: PendingKind) => pending.filter((item) => item.kind === kind).length
+const count = (kind: TipoPendiente) => pending.filter((item) => item.kind === kind).length
 
 const tabs: TabItem[] = [
   { value: 'dictamen', label: 'Por dictaminar', icon: 'clipboard-list', count: count('dictamen') },
@@ -259,7 +259,7 @@ const tabs: TabItem[] = [
   },
 ]
 
-const tab = ref<PendingKind>('dictamen')
+const tab = ref<TipoPendiente>('dictamen')
 
 const visible = computed(() => pending.filter((item) => item.kind === tab.value))
 
@@ -272,7 +272,7 @@ const columns: TableColumn[] = [
   { key: 'dueAt', label: 'Plazo', width: '9rem', align: 'right' },
 ]
 
-const rowMenu: DropdownItem[] = [
+const menuFila: DropdownItem[] = [
   { label: 'Abrir expediente', icon: 'external-link' },
   { label: 'Emitir dictamen', icon: 'file-check' },
   { label: 'Registrar observación', icon: 'message-square' },
@@ -317,7 +317,7 @@ const defenses = [
 
 // ── Carga de asesores ──────────────────────────────────────
 
-const advisorLoad = [
+const cargaAsesor = [
   { name: 'Dr. Raúl Ticona Flores', load: 8, capacity: 8 },
   { name: 'Dr. Edwin Quispe Mamani', load: 7, capacity: 8 },
   { name: 'Dr. Hernán Cáceres Loayza', load: 6, capacity: 8 },
@@ -327,10 +327,10 @@ const advisorLoad = [
 ]
 
 const withoutQuota = computed(
-  () => advisorLoad.filter((advisor) => advisor.load >= advisor.capacity).length,
+  () => cargaAsesor.filter((advisor) => advisor.load >= advisor.capacity).length,
 )
 
-function loadTone(pct: number) {
+function tonoCarga(pct: number) {
   if (pct >= 100) return 'danger' as const
   if (pct >= 85) return 'warning' as const
   return 'accent' as const
@@ -381,7 +381,7 @@ const activity: TimelineItem[] = [
   },
 ]
 
-const exportMenu: DropdownItem[] = [
+const menuExportar: DropdownItem[] = [
   { header: 'Descargar' },
   { label: 'Resumen del periodo (PDF)', icon: 'file-text' },
   { label: 'Expedientes activos (XLSX)', icon: 'bar-chart' },
@@ -418,7 +418,7 @@ function notImplemented(what: string) {
           />
         </UiTooltip>
 
-        <UiDropdown align="end" :items="exportMenu" label="Exportar">
+        <UiDropdown align="end" :items="menuExportar" label="Exportar">
           <template #trigger>
             <UiButton variant="secondary" icon="download" icon-right="chevron-down">
               Exportar
@@ -569,7 +569,7 @@ function notImplemented(what: string) {
               />
             </UiTooltip>
 
-            <UiDropdown align="end" :items="rowMenu" label="Acciones del expediente">
+            <UiDropdown align="end" :items="menuFila" label="Acciones del expediente">
               <template #trigger>
                 <UiIconButton icon="more-vertical" label="Más acciones" size="sm" />
               </template>
@@ -665,7 +665,7 @@ function notImplemented(what: string) {
         icon="user-check"
       >
         <ul class="flex flex-col gap-3.5">
-          <li v-for="advisor in advisorLoad" :key="advisor.name">
+          <li v-for="advisor in cargaAsesor" :key="advisor.name">
             <div class="mb-1.5 flex items-center justify-between gap-3">
               <div class="flex min-w-0 items-center gap-2">
                 <UiAvatar :name="advisor.name" size="xs" />
@@ -687,7 +687,7 @@ function notImplemented(what: string) {
               :value="advisor.load"
               :max="advisor.capacity"
               size="xs"
-              :tone="loadTone((advisor.load / advisor.capacity) * 100)"
+              :tone="tonoCarga((advisor.load / advisor.capacity) * 100)"
             />
           </li>
         </ul>

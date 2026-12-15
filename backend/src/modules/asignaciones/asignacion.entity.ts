@@ -1,31 +1,31 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, type Relation } from 'typeorm';
-import { BaseEntity } from '../../database/base.entity.js';
-import { User } from '../usuarios/usuario.entity.js';
-import { AssignmentMaterial } from './material-asignacion.entity.js';
-import { Task } from './tarea.entity.js';
+import { EntidadBase } from '../../database/entidad-base.js';
+import { Usuario } from '../usuarios/usuario.entity.js';
+import { MaterialAsignacion } from './material-asignacion.entity.js';
+import { Tarea } from './tarea.entity.js';
 
 /** Entrega que un docente crea y asigna a uno o varios estudiantes. */
-@Entity('assignments')
-export class Assignment extends BaseEntity {
+@Entity('asignaciones')
+export class Asignacion extends EntidadBase {
   @Column({ type: 'varchar', length: 200 })
-  title: string;
+  titulo: string;
 
   @Column({ type: 'text', default: '' })
-  description: string;
+  descripcion: string;
 
   @Column({ type: 'timestamptz' })
-  dueAt: Date;
+  venceEn: Date;
 
-  @Column({ name: 'created_by', type: 'uuid' })
-  createdBy: string;
+  @Column({ type: 'uuid' })
+  creadoPor: string;
 
-  @ManyToOne(() => User, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'created_by' })
-  creator: Relation<User>;
+  @ManyToOne(() => Usuario, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'creado_por' })
+  creador: Relation<Usuario>;
 
-  @OneToMany(() => Task, (t) => t.assignment)
-  tasks: Task[];
+  @OneToMany(() => Tarea, (t) => t.asignacion)
+  tareas: Tarea[];
 
-  @OneToMany(() => AssignmentMaterial, (m) => m.assignment)
-  materials: AssignmentMaterial[];
+  @OneToMany(() => MaterialAsignacion, (m) => m.asignacion)
+  materiales: MaterialAsignacion[];
 }

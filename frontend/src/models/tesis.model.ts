@@ -100,20 +100,20 @@ export type ListarTesisParams = {
 
 /** Tesis a crear en `POST /theses` (contrato de entrada del backend). */
 export interface CrearTesisRequest {
-  studentId: string
-  title: string
-  line: string
-  modality: ModalidadApi
-  period: string
-  tutors?: { tutorId: string; role: string }[]
+  estudianteId: string
+  titulo: string
+  linea: string
+  modalidad: ModalidadApi
+  periodo: string
+  tutores?: { tutorId: string; rol: string }[]
 }
 
 /** Tema que registra el estudiante en `POST /theses/mine` (crea su proyecto de grado). */
 export interface TemaRequest {
-  title: string
-  description: string
-  line: string
-  modality: ModalidadApi
+  titulo: string
+  descripcion: string
+  linea: string
+  modalidad: ModalidadApi
 }
 
 /** Campos de tesis editables en `PATCH /theses/:id` (contrato de entrada del backend). */

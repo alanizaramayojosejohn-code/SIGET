@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import type { DataSource } from 'typeorm';
-import { ServiceUnavailableError } from '../../core/http/errors.js';
+import { ErrorServicioNoDisponible } from '../../core/http/errores.js';
 
-/** Estado del servicio y de la base de datos (`GET /api/health`, público). */
+/** Estado del servicio y de la base de datos (`GET /api/salud`, público). */
 export class SaludController {
   readonly router = Router();
 
@@ -11,14 +11,14 @@ export class SaludController {
       try {
         await this.db.query('SELECT 1');
       } catch {
-        throw new ServiceUnavailableError({ status: 'error', database: 'down' });
+        throw new ErrorServicioNoDisponible({ estado: 'error', baseDatos: 'caida' });
       }
       res.json({
-        status: 'ok',
-        service: 'siget-api',
-        database: 'up',
-        uptime: Math.round(process.uptime()),
-        timestamp: new Date().toISOString(),
+        estado: 'ok',
+        servicio: 'siget-api',
+        baseDatos: 'activa',
+        tiempoActivoSegundos: Math.round(process.uptime()),
+        fechaHora: new Date().toISOString(),
       });
     });
   }

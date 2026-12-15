@@ -1,7 +1,7 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToOne, type Relation } from 'typeorm';
-import { BaseEntity } from '../../database/base.entity.js';
+import { EntidadBase } from '../../database/entidad-base.js';
 import { Tesis } from '../tesis/tesis.entity.js';
-import { User } from '../usuarios/usuario.entity.js';
+import { Usuario } from '../usuarios/usuario.entity.js';
 import {
   MODALIDADES_DEFENSA,
   RESULTADOS_DEFENSA,
@@ -12,42 +12,42 @@ import {
 } from './constantes.js';
 
 /** Defensa de una tesis: fecha, lugar y modalidad. Cada tesis tiene una sola. */
-@Entity('defenses')
-export class Defense extends BaseEntity {
-  @Column({ name: 'thesis_id', type: 'uuid', unique: true })
-  thesisId: string;
+@Entity('defensas')
+export class Defensa extends EntidadBase {
+  @Column({ type: 'uuid', unique: true })
+  tesisId: string;
 
   @OneToOne(() => Tesis, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'thesis_id' })
-  thesis: Relation<Tesis>;
+  @JoinColumn({ name: 'tesis_id' })
+  tesis: Relation<Tesis>;
 
   @Column({ type: 'timestamptz' })
-  startsAt: Date;
+  iniciaEn: Date;
 
-  @Column({ type: 'enum', enum: MODALIDADES_DEFENSA, enumName: 'defense_mode' })
-  mode: ModalidadDefensa;
+  @Column({ type: 'enum', enum: MODALIDADES_DEFENSA, enumName: 'modalidad_defensa' })
+  modalidad: ModalidadDefensa;
 
   /** Aula, auditorio o enlace de la sala virtual. */
   @Column({ type: 'varchar', length: 200 })
-  place: string;
+  lugar: string;
 
   @Column({ type: 'text', default: '' })
-  note: string;
+  anotacion: string;
 
-  @Column({ type: 'enum', enum: ESTADOS_DEFENSA, enumName: 'defense_status', default: 'programada' })
-  status: EstadoDefensa;
+  @Column({ type: 'enum', enum: ESTADOS_DEFENSA, enumName: 'estado_defensa', default: 'programada' })
+  estado: EstadoDefensa;
 
   /** Cuántas veces se cambió la fecha/hora. El máximo lo valida el servicio. */
-  @Column({ name: 'reschedule_count', type: 'int', default: 0 })
-  rescheduleCount: number;
+  @Column({ type: 'int', default: 0 })
+  cantidadReprogramaciones: number;
 
   /** Cuándo se dio por realizada. */
   @Column({ type: 'timestamptz', nullable: true })
-  heldAt: Date | null;
+  realizadaEn: Date | null;
 
   /** Cuándo se cerró el acta. Con el acta cerrada ya no cambian las notas. */
   @Column({ type: 'timestamptz', nullable: true })
-  closedAt: Date | null;
+  cerradaEn: Date | null;
 
   /** Calificación final del tribunal (0–100); solo existe con el acta cerrada. */
   @Column({
@@ -57,27 +57,27 @@ export class Defense extends BaseEntity {
     nullable: true,
     transformer: { to: (v: number | null) => v, from: (v: string | null) => (v === null ? null : Number(v)) },
   })
-  finalScore: number | null;
+  notaFinal: number | null;
 
-  @Column({ type: 'enum', enum: RESULTADOS_DEFENSA, enumName: 'defense_result', nullable: true })
-  result: ResultadoDefensa | null;
+  @Column({ type: 'enum', enum: RESULTADOS_DEFENSA, enumName: 'resultado_defensa', nullable: true })
+  resultado: ResultadoDefensa | null;
 
   /** Observaciones del tribunal sobre la defensa (opcional, máximo 500 caracteres). */
   @Column({ type: 'text', default: '' })
-  finalObservations: string;
+  observacionesFinales: string;
 
   /** Quién registró la calificación final. */
-  @Column({ name: 'graded_by', type: 'uuid', nullable: true })
-  gradedBy: string | null;
+  @Column({ type: 'uuid', nullable: true })
+  calificadaPor: string | null;
 
-  @ManyToOne(() => User, { onDelete: 'RESTRICT', nullable: true })
-  @JoinColumn({ name: 'graded_by' })
-  grader: Relation<User> | null;
+  @ManyToOne(() => Usuario, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'calificada_por' })
+  calificador: Relation<Usuario> | null;
 
-  @Column({ name: 'scheduled_by', type: 'uuid' })
-  scheduledBy: string;
+  @Column({ type: 'uuid' })
+  programadaPor: string;
 
-  @ManyToOne(() => User, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'scheduled_by' })
-  scheduler: Relation<User>;
+  @ManyToOne(() => Usuario, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'programada_por' })
+  programador: Relation<Usuario>;
 }

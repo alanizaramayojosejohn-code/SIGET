@@ -14,36 +14,36 @@ import {
   UiThemeToggle,
   UiTooltip,
   cn,
-  roleMeta,
+  metaRol,
   type DropdownItem,
   formatRelative,
 } from '@/ui'
-import type { UserRole } from '@/models/usuario.model'
+import type { RolUsuario } from '@/models/usuario.model'
 import type { NavSection } from '@/models/vistas.model'
 
 const router = useRouter()
 const auth = useAuthStore()
 
-const userName = computed(() => auth.user?.name ?? '')
-const userRole = computed(() => auth.user?.role ?? 'administrador')
-const userEmail = computed(() => auth.user?.email ?? '')
+const nombreUsuario = computed(() => auth.user?.nombre ?? '')
+const rolUsuario = computed(() => auth.user?.rol ?? 'administrador')
+const correoUsuario = computed(() => auth.user?.correo ?? '')
 
 const collapsed = ref(false)
 
 /** Activo también en sus subrutas (p. ej. /tesis/123 marca «Tesis»). */
 const route = useRoute()
-const isActive = (to?: string) =>
-  !!to && (route.path === to || (to !== `/${userRole.value}` && route.path.startsWith(`${to}/`)))
+const estaActivo = (to?: string) =>
+  !!to && (route.path === to || (to !== `/${rolUsuario.value}` && route.path.startsWith(`${to}/`)))
 
 /** El encabezado gana sombra solo cuando el contenido pasa por debajo. */
 const scrolled = ref(false)
-const onScroll = () => (scrolled.value = window.scrollY > 4)
-onMounted(() => window.addEventListener('scroll', onScroll, { passive: true }))
-onUnmounted(() => window.removeEventListener('scroll', onScroll))
-const mobileOpen = ref(false)
+const alDesplazar = () => (scrolled.value = window.scrollY > 4)
+onMounted(() => window.addEventListener('scroll', alDesplazar, { passive: true }))
+onUnmounted(() => window.removeEventListener('scroll', alDesplazar))
+const movilAbierto = ref(false)
 const search = ref('')
 
-const sectionsByRole: NavSection[] = [
+const seccionesPorRol: NavSection[] = [
   {
     title: 'Principal',
     links: [
@@ -84,22 +84,22 @@ const sectionsByRole: NavSection[] = [
 ]
 
 const sections = computed<NavSection[]>(() =>
-  sectionsByRole
+  seccionesPorRol
     .map((section) => ({
       ...section,
       links: section.links
-        .filter((link) => !link.roles || link.roles.includes(userRole.value))
-        .map((link) => (link.label === 'Panel' ? { ...link, to: `/${userRole.value}` } : link)),
+        .filter((link) => !link.roles || link.roles.includes(rolUsuario.value))
+        .map((link) => (link.label === 'Panel' ? { ...link, to: `/${rolUsuario.value}` } : link)),
     }))
     .filter((section) => section.links.length > 0),
 )
 
-const role = computed(() => roleMeta[userRole.value])
+const role = computed(() => metaRol[rolUsuario.value])
 
 /** Otros roles de la cuenta, para cambiar sin cerrar sesión. */
-const otrosRoles = computed(() => (auth.user?.roles ?? []).filter((r) => r !== userRole.value))
+const otrosRoles = computed(() => (auth.user?.roles ?? []).filter((r) => r !== rolUsuario.value))
 
-const userMenu = computed<DropdownItem[]>(() => [
+const menuUsuario = computed<DropdownItem[]>(() => [
   { header: 'Sesión' },
   { label: 'Mi perfil', icon: 'user', value: 'profile' },
   { label: 'Preferencias', icon: 'settings', value: 'profile' },
@@ -108,8 +108,8 @@ const userMenu = computed<DropdownItem[]>(() => [
         { divider: true },
         { header: 'Cambiar de rol' },
         ...otrosRoles.value.map((r) => ({
-          label: `Ingresar como ${roleMeta[r].label.toLowerCase()}`,
-          icon: roleMeta[r].icon,
+          label: `Ingresar como ${metaRol[r].label.toLowerCase()}`,
+          icon: metaRol[r].icon,
           value: `switch:${r}`,
         })),
       ]
@@ -118,10 +118,10 @@ const userMenu = computed<DropdownItem[]>(() => [
   { label: 'Cerrar sesión', icon: 'log-out', danger: true, value: 'logout' },
 ])
 
-async function onUserMenuSelect(item: DropdownItem) {
+async function alElegirMenuUsuario(item: DropdownItem) {
   const value = String(item.value ?? '')
   if (value.startsWith('switch:')) {
-    await auth.selectRole(value.slice(7) as UserRole)
+    await auth.elegirRol(value.slice(7) as RolUsuario)
     router.push(auth.homePath)
     return
   }
@@ -142,7 +142,7 @@ onUnmounted(() => avisos.detener())
 function abrirAviso(n: NotificacionApi) {
   void avisos.marcarLeida(n.id)
   bell.value?.close()
-  if (n.link) router.push(n.link)
+  if (n.enlace) router.push(n.enlace)
 }
 </script>
 
@@ -155,7 +155,7 @@ function abrirAviso(n: NotificacionApi) {
           'fixed inset-y-0 left-0 z-40 flex shrink-0 flex-col border-r border-border bg-surface/85 backdrop-blur-xl transition-[width,transform] duration-300 ease-[var(--ease-snap)]',
           'lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0',
           collapsed ? 'w-[72px]' : 'w-[264px]',
-          mobileOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full',
+          movilAbierto ? 'translate-x-0 shadow-xl' : '-translate-x-full',
         )
       "
     >
@@ -198,7 +198,7 @@ function abrirAviso(n: NotificacionApi) {
                   :class="
                     cn(
                       'relative grid size-11 place-items-center rounded-xl transition-colors',
-                      isActive(link.to)
+                      estaActivo(link.to)
                         ? 'bg-primary-soft text-primary-soft-fg'
                         : 'text-text-muted hover:bg-surface-3 hover:text-text',
                     )
@@ -220,7 +220,7 @@ function abrirAviso(n: NotificacionApi) {
                 :class="
                   cn(
                     'group relative flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-[13.5px] font-medium transition-[background-color,color,box-shadow] duration-200',
-                    isActive(link.to)
+                    estaActivo(link.to)
                       ? 'bg-gradient-to-r from-primary-soft to-accent-soft/60 text-primary-soft-fg shadow-[inset_0_0_0_1px_rgb(from_var(--accent)_r_g_b/0.12)]'
                       : 'text-text-muted hover:bg-surface-3 hover:text-text',
                   )
@@ -231,7 +231,7 @@ function abrirAviso(n: NotificacionApi) {
                   enter-from-class="scale-y-0 opacity-0"
                 >
                   <span
-                    v-if="isActive(link.to)"
+                    v-if="estaActivo(link.to)"
                     class="absolute inset-y-2 left-0 w-1 origin-center rounded-full bg-gradient-to-b from-accent to-primary shadow-[0_0_10px_rgb(from_var(--accent)_r_g_b/0.6)]"
                   />
                 </Transition>
@@ -241,7 +241,7 @@ function abrirAviso(n: NotificacionApi) {
                   :class="
                     cn(
                       'shrink-0 transition-transform duration-300 ease-[var(--ease-premium)] group-hover:translate-x-0.5',
-                      isActive(link.to) && 'text-accent',
+                      estaActivo(link.to) && 'text-accent',
                     )
                   "
                 />
@@ -268,9 +268,9 @@ function abrirAviso(n: NotificacionApi) {
           v-else
           class="flex items-center gap-2.5 rounded-xl bg-surface-2 p-2.5 ring-1 ring-border-subtle"
         >
-          <UiAvatar :name="userName" size="sm" />
+          <UiAvatar :name="nombreUsuario" size="sm" />
           <div class="min-w-0 flex-1">
-            <p class="truncate text-[12.5px] font-semibold text-text">{{ userName }}</p>
+            <p class="truncate text-[12.5px] font-semibold text-text">{{ nombreUsuario }}</p>
             <p class="truncate text-[11px] text-text-subtle">{{ role.label }}</p>
           </div>
         </div>
@@ -280,9 +280,9 @@ function abrirAviso(n: NotificacionApi) {
     <!-- Velo para móvil -->
     <Transition name="fade">
       <div
-        v-if="mobileOpen"
+        v-if="movilAbierto"
         class="fixed inset-0 z-30 bg-overlay backdrop-blur-[2px] lg:hidden"
-        @click="mobileOpen = false"
+        @click="movilAbierto = false"
       />
     </Transition>
 
@@ -300,7 +300,7 @@ function abrirAviso(n: NotificacionApi) {
           icon="menu"
           label="Abrir menú"
           class="lg:hidden"
-          @click="mobileOpen = true"
+          @click="movilAbierto = true"
         />
 
         <div class="hidden w-full max-w-sm md:block">
@@ -359,26 +359,26 @@ function abrirAviso(n: NotificacionApi) {
                   type="button"
                   :class="[
                     'flex w-full gap-2.5 rounded-lg p-2.5 text-left transition-colors hover:bg-surface-3',
-                    !n.readAt && 'bg-accent-soft/40',
+                    !n.leidaEn && 'bg-accent-soft/40',
                   ]"
                   @click="abrirAviso(n)"
                 >
                   <UiBadge
-                    :tone="(avisoMeta[n.kind] ?? avisoPorDefecto).tone"
+                    :tone="(avisoMeta[n.tipo] ?? avisoPorDefecto).tone"
                     size="sm"
                     class="mt-0.5 size-6 justify-center px-0!"
                   >
-                    <UiIcon :name="(avisoMeta[n.kind] ?? avisoPorDefecto).icon" :size="12" />
+                    <UiIcon :name="(avisoMeta[n.tipo] ?? avisoPorDefecto).icon" :size="12" />
                   </UiBadge>
                   <span class="min-w-0 flex-1">
                     <span class="flex items-center gap-1.5 text-[12.5px] font-semibold text-text">
-                      <span class="min-w-0 flex-1">{{ n.title }}</span>
-                      <span v-if="!n.readAt" class="size-1.5 shrink-0 rounded-full bg-accent" aria-label="Sin leer" />
+                      <span class="min-w-0 flex-1">{{ n.titulo }}</span>
+                      <span v-if="!n.leidaEn" class="size-1.5 shrink-0 rounded-full bg-accent" aria-label="Sin leer" />
                     </span>
-                    <span v-if="n.detail" class="mt-0.5 block text-[11.5px] leading-relaxed text-text-muted">
-                      {{ n.detail }}
+                    <span v-if="n.detalle" class="mt-0.5 block text-[11.5px] leading-relaxed text-text-muted">
+                      {{ n.detalle }}
                     </span>
-                    <span class="mt-1 block text-[10.5px] text-text-subtle">{{ formatRelative(n.createdAt) }}</span>
+                    <span class="mt-1 block text-[10.5px] text-text-subtle">{{ formatRelative(n.creadoEn) }}</span>
                   </span>
                 </button>
               </li>
@@ -390,16 +390,16 @@ function abrirAviso(n: NotificacionApi) {
 
           <span class="mx-1 h-6 w-px bg-border" />
 
-          <UiDropdown align="end" :items="userMenu" label="Cuenta" @select="onUserMenuSelect">
+          <UiDropdown align="end" :items="menuUsuario" label="Cuenta" @select="alElegirMenuUsuario">
             <template #trigger>
               <button
                 type="button"
                 class="flex items-center gap-2 rounded-xl py-1 pr-2 pl-1 transition-colors hover:bg-surface-3"
               >
-                <UiAvatar :name="userName" size="sm" />
+                <UiAvatar :name="nombreUsuario" size="sm" />
                 <span class="hidden min-w-0 text-left sm:block">
                   <span class="block max-w-[10rem] truncate text-[12.5px] font-semibold text-text">
-                    {{ userName }}
+                    {{ nombreUsuario }}
                   </span>
                   <span class="block text-[11px] text-text-subtle">{{ role.label }}</span>
                 </span>
@@ -421,7 +421,7 @@ function abrirAviso(n: NotificacionApi) {
           class="mx-auto flex w-full max-w-[90rem] flex-col items-center justify-between gap-2 text-[11.5px] text-text-subtle sm:flex-row"
         >
           <p>SIGET · Sistema de Gestión de Proyectos de Grado — Escuela Profesional de Ingeniería de Sistemas</p>
-          <p>{{ userEmail }}</p>
+          <p>{{ correoUsuario }}</p>
         </div>
       </footer>
     </div>

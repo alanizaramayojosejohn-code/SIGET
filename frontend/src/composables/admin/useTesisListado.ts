@@ -3,7 +3,7 @@ import { asesorDe, avanceDe, modalidadLabel } from '@/models/tesis.mapper'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { ColumnaExport } from '@/lib/exportar'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { useListado } from '@/composables/useListado'
 import { useExportar } from '@/composables/useExportar'
 import { useAuthStore } from '@/stores/auth'
@@ -11,7 +11,7 @@ import { asignarTutor, listarCargaDocente } from '@/services/usuarios.service'
 import { listarTesis } from '@/services/tesis.service'
 import {
   formatDateTime,
-  thesisStatusMeta,
+  metaEstadoTesis,
   useToast,
   type Crumb,
   type DropdownItem,
@@ -21,11 +21,11 @@ import {
   type TableSort,
   type EstadoTesis,
 } from '@/ui'
-import type { TesisRow } from '@/models/vistas.model'
+import type { FilaTesis } from '@/models/vistas.model'
 
 type Scope = 'todas' | 'activas' | 'observadas' | 'por_sustentar' | 'cerradas'
 
-const scopeMatchers: Record<Scope, (row: TesisRow) => boolean> = {
+const scopeMatchers: Record<Scope, (row: FilaTesis) => boolean> = {
   todas: () => true,
   activas: (row) => !['aprobada', 'desaprobada', 'archivada'].includes(row.status),
   observadas: (row) => row.openObservations > 0,
@@ -33,13 +33,13 @@ const scopeMatchers: Record<Scope, (row: TesisRow) => boolean> = {
   cerradas: (row) => ['aprobada', 'desaprobada', 'archivada'].includes(row.status),
 }
 
-function toRow(t: TesisApiCompleta): TesisRow {
+function aFila(t: TesisApiCompleta): FilaTesis {
   return {
     id: t.id,
     code: t.codigo,
     title: t.titulo,
     line: t.linea,
-    modality: modalidadLabel[t.modalidad] as TesisRow['modality'],
+    modality: modalidadLabel[t.modalidad] as FilaTesis['modality'],
     status: t.estado,
     student: t.estudiante.nombre,
     studentCode: t.estudiante.codigoEstudiante ?? '—',
@@ -74,7 +74,7 @@ export function useTesisListado() {
 
   const sort = ref<TableSort | null>({ key: 'updatedAt', dir: 'desc' })
 
-  const sorters: Record<string, (row: TesisRow) => string | number> = {
+  const sorters: Record<string, (row: FilaTesis) => string | number> = {
     code: (row) => row.code,
     student: (row) => row.student,
     progress: (row) => row.progress,
@@ -83,8 +83,8 @@ export function useTesisListado() {
 
   // ── Expedientes ────────────────────────────────────────────
 
-  const listado = useListado<TesisRow>({
-    cargar: async () => (await listarTesis()).map(toRow),
+  const listado = useListado<FilaTesis>({
+    cargar: async () => (await listarTesis()).map(aFila),
     coincide: (row, termino) =>
       [row.code, row.title, row.student, row.studentCode].some((field) => field.toLowerCase().includes(termino)),
     filtrar: () => (row) => {
@@ -114,7 +114,7 @@ export function useTesisListado() {
   const {
     items: rows,
     cargando: loading,
-    error: loadError,
+    error: errorDeCarga,
     busqueda: search,
     pagina: page,
     porPagina: perPage,
@@ -141,20 +141,20 @@ export function useTesisListado() {
     })),
   )
 
-  const statusOptions: SelectOption[] = [
+  const opcionesEstado: SelectOption[] = [
     { value: '', label: 'Todos los estados' },
-    ...(Object.keys(thesisStatusMeta) as EstadoTesis[]).map((key) => ({
+    ...(Object.keys(metaEstadoTesis) as EstadoTesis[]).map((key) => ({
       value: key,
-      label: thesisStatusMeta[key].etiqueta,
+      label: metaEstadoTesis[key].etiqueta,
     })),
   ]
 
-  const lineOptions = computed<SelectOption[]>(() => [
+  const opcionesLinea = computed<SelectOption[]>(() => [
     { value: '', label: 'Todas las líneas' },
     ...[...new Set(rows.value.map((row) => row.line))].sort().map((value) => ({ value, label: value })),
   ])
 
-  const advisorOptions = computed<SelectOption[]>(() => [
+  const opcionesAsesor = computed<SelectOption[]>(() => [
     { value: '', label: 'Todos los asesores' },
     ...[...new Set(rows.value.map((row) => row.advisor).filter((name): name is string => Boolean(name)))]
       .sort()
@@ -162,11 +162,11 @@ export function useTesisListado() {
     { value: '__sin__', label: 'Sin asesor asignado' },
   ])
 
-  const hasFilters = computed(
+  const hayFiltros = computed(
     () => Boolean(search.value || status.value || line.value || advisor.value),
   )
 
-  function clearFilters() {
+  function limpiarFiltros() {
     search.value = ''
     status.value = ''
     line.value = ''
@@ -196,13 +196,13 @@ export function useTesisListado() {
   ]
 
   /** Fila a la que se le cambia el asesor (modal `CambiarAsesorModal`). */
-  const changeAdvisorRow = ref<TesisRow | null>(null)
-  const changeAdvisorOpen = ref(false)
+  const filaCambiarAsesor = ref<FilaTesis | null>(null)
+  const cambiarAsesorAbierto = ref(false)
 
-  const rowMenu = computed<DropdownItem[]>(() => [
+  const menuFila = computed<DropdownItem[]>(() => [
     { header: 'Expediente' },
     { label: 'Abrir expediente', icon: 'external-link', value: 'open' },
-    ...(auth.user?.role === 'administrador'
+    ...(auth.user?.rol === 'administrador'
       ? [
           { label: 'Cambiar asesor', icon: 'repeat' as const, value: 'advisor' },
           { label: 'Designar tribunal', icon: 'scale' as const, value: 'jury' },
@@ -213,33 +213,33 @@ export function useTesisListado() {
 
   // ── Navegación ─────────────────────────────────────────────
 
-  function openThesis(row: { id: string }) {
+  function abrirTesis(row: { id: string }) {
     router.push({ name: 'tesis-detalle', params: { id: row.id } })
   }
 
-  function onRowMenu(row: TesisRow, item: DropdownItem) {
-    if (item.value === 'open') openThesis(row)
+  function alElegirAccionFila(row: FilaTesis, item: DropdownItem) {
+    if (item.value === 'open') abrirTesis(row)
     else if (item.value === 'advisor') {
-      changeAdvisorRow.value = row
-      changeAdvisorOpen.value = true
+      filaCambiarAsesor.value = row
+      cambiarAsesorAbierto.value = true
     } else if (item.value === 'jury') router.push('/designaciones')
     else if (item.value === 'defense') router.push({ path: '/gestion/sustentaciones', query: { tesis: row.id } })
   }
 
   const crumbs = computed<Crumb[]>(() => [
-    { label: 'Panel', to: `/${auth.user?.role ?? 'administrador'}`, icon: 'layout-dashboard' },
+    { label: 'Panel', to: `/${auth.user?.rol ?? 'administrador'}`, icon: 'layout-dashboard' },
     { label: 'Proyectos de grado' },
   ])
 
   // ── Exportaciones ──────────────────────────────────────────
 
-  const exportMenu: DropdownItem[] = [
+  const menuExportar: DropdownItem[] = [
     { header: 'Descargar' },
     { label: 'Resultado filtrado (XLSX)', icon: 'bar-chart', value: 'xlsx' },
     { label: 'Listado oficial del periodo (PDF)', icon: 'file-text', value: 'pdf' },
   ]
 
-  const exportColumns: ColumnaExport<TesisRow>[] = [
+  const columnasExportar: ColumnaExport<FilaTesis>[] = [
     { titulo: 'Expediente', valor: (r) => r.code, ancho: 16 },
     { titulo: 'Título', valor: (r) => r.title, ancho: 60 },
     { titulo: 'Estudiante', valor: (r) => r.student, ancho: 30 },
@@ -247,34 +247,34 @@ export function useTesisListado() {
     { titulo: 'Asesor', valor: (r) => r.advisor ?? 'Sin asesor', ancho: 30 },
     { titulo: 'Línea', valor: (r) => r.line, ancho: 24 },
     { titulo: 'Modalidad', valor: (r) => r.modality, ancho: 22 },
-    { titulo: 'Estado', valor: (r) => thesisStatusMeta[r.status].etiqueta, ancho: 16 },
+    { titulo: 'Estado', valor: (r) => metaEstadoTesis[r.status].etiqueta, ancho: 16 },
     { titulo: 'Avance (%)', valor: (r) => r.progress, ancho: 11 },
     { titulo: 'Último movimiento', valor: (r) => formatDateTime(r.updatedAt), ancho: 20 },
   ]
 
-  async function exportRows(list: TesisRow[], format: 'xlsx' | 'pdf') {
+  async function exportarFilas(list: FilaTesis[], format: 'xlsx' | 'pdf') {
     if (!list.length) {
       toast.info('Nada que exportar', { description: 'No hay expedientes con los filtros actuales.' })
       return
     }
     if (format === 'xlsx') {
-      await xlsx('tesis', 'Tesis', exportColumns, list)
+      await xlsx('tesis', 'Tesis', columnasExportar, list)
       return
     }
     imprimir({
       titulo: 'Listado de expedientes de tesis',
       subtitulo: `${list.length} expediente${list.length === 1 ? '' : 's'}`,
       columnas: ['Expediente', 'Título', 'Estudiante', 'Asesor', 'Estado'],
-      filas: list.map((r) => [r.code, r.title, r.student, r.advisor ?? 'Sin asesor', thesisStatusMeta[r.status].etiqueta]),
+      filas: list.map((r) => [r.code, r.title, r.student, r.advisor ?? 'Sin asesor', metaEstadoTesis[r.status].etiqueta]),
     })
   }
 
-  function onExport(item: DropdownItem) {
-    if (item.value === 'xlsx') exportRows(filtered.value, 'xlsx')
-    else if (item.value === 'pdf') exportRows([...rows.value].sort((a, b) => a.code.localeCompare(b.code)), 'pdf')
+  function alExportar(item: DropdownItem) {
+    if (item.value === 'xlsx') exportarFilas(filtered.value, 'xlsx')
+    else if (item.value === 'pdf') exportarFilas([...rows.value].sort((a, b) => a.code.localeCompare(b.code)), 'pdf')
   }
 
-  function progressTone(row: TesisRow) {
+  function tonoAvance(row: FilaTesis) {
     if (row.status === 'desaprobada') return 'danger' as const
     if (row.status === 'aprobada') return 'success' as const
     if (row.status === 'observada') return 'warning' as const
@@ -283,57 +283,57 @@ export function useTesisListado() {
 
   // ── Asignar asesor en masa ─────────────────────────────────
 
-  const advisorModalOpen = ref(false)
-  const advisorChoice = ref<string | number | null>(null)
-  const advisorList = ref<AsesorCargaApi[]>([])
-  const advisorSaving = ref(false)
+  const modalAsesorAbierto = ref(false)
+  const eleccionAsesor = ref<string | number | null>(null)
+  const listaAsesores = ref<AsesorCargaApi[]>([])
+  const guardandoAsesor = ref(false)
 
-  const canAssignAdvisor = computed(() => auth.user?.role === 'administrador')
+  const puedeAsignarAsesor = computed(() => auth.user?.rol === 'administrador')
 
   /** Solo las tesis seleccionadas que aún no tienen asesor; las demás se omiten. */
-  const selectedWithoutAdvisor = computed(() =>
+  const seleccionadosSinAsesor = computed(() =>
     rows.value.filter((row) => selected.value.includes(row.id) && !row.advisor),
   )
 
-  const advisorChoiceOptions = computed<SelectOption[]>(() =>
-    advisorList.value.map((a) => ({
+  const opcionesEleccionAsesor = computed<SelectOption[]>(() =>
+    listaAsesores.value.map((a) => ({
       value: a.id,
       label: `${a.nombre} · ${a.carga}/${a.capacidad}${a.lleno ? ' (sin cupo)' : ''}`,
       disabled: a.lleno,
     })),
   )
 
-  const chosenAdvisor = computed(() => advisorList.value.find((a) => a.id === advisorChoice.value))
-  const remainingQuota = computed(() => (chosenAdvisor.value ? chosenAdvisor.value.capacidad - chosenAdvisor.value.carga : 0))
+  const asesorElegido = computed(() => listaAsesores.value.find((a) => a.id === eleccionAsesor.value))
+  const remainingQuota = computed(() => (asesorElegido.value ? asesorElegido.value.capacidad - asesorElegido.value.carga : 0))
 
-  async function openAdvisorModal() {
-    advisorChoice.value = null
-    advisorModalOpen.value = true
+  async function abrirModalAsesor() {
+    eleccionAsesor.value = null
+    modalAsesorAbierto.value = true
     try {
-      advisorList.value = (await listarCargaDocente()).datos
+      listaAsesores.value = (await listarCargaDocente()).datos
     } catch (error) {
-      toast.error('No se pudo cargar a los docentes', { description: apiErrorMessage(error), icon: 'x-circle' })
+      toast.error('No se pudo cargar a los docentes', { description: mensajeErrorApi(error), icon: 'x-circle' })
     }
   }
 
-  async function assignAdvisor() {
-    const advisor = chosenAdvisor.value
-    if (!advisor || advisorSaving.value) return
-    advisorSaving.value = true
+  async function asignarAsesor() {
+    const advisor = asesorElegido.value
+    if (!advisor || guardandoAsesor.value) return
+    guardandoAsesor.value = true
 
     const failures: string[] = []
     let done = 0
     // Una por una: el backend comprueba el cupo en cada asignación.
-    for (const row of selectedWithoutAdvisor.value) {
+    for (const row of seleccionadosSinAsesor.value) {
       try {
         await asignarTutor(row.id, advisor.id)
         done += 1
       } catch (error) {
-        failures.push(`${row.code}: ${apiErrorMessage(error)}`)
+        failures.push(`${row.code}: ${mensajeErrorApi(error)}`)
       }
     }
-    advisorSaving.value = false
-    advisorModalOpen.value = false
+    guardandoAsesor.value = false
+    modalAsesorAbierto.value = false
     selected.value = []
     await loadTheses()
 
@@ -349,23 +349,23 @@ export function useTesisListado() {
   }
 
   return {
-    changeAdvisorRow,
-    changeAdvisorOpen,
+    filaCambiarAsesor,
+    cambiarAsesorAbierto,
     loadTheses,
     rows,
     loading,
-    loadError,
+    errorDeCarga,
     scope,
     search,
     status,
     line,
     advisor,
     tabs,
-    statusOptions,
-    lineOptions,
-    advisorOptions,
-    hasFilters,
-    clearFilters,
+    opcionesEstado,
+    opcionesLinea,
+    opcionesAsesor,
+    hayFiltros,
+    limpiarFiltros,
     filtered,
     sorted,
     page,
@@ -374,23 +374,23 @@ export function useTesisListado() {
     selected,
     sort,
     columns,
-    rowMenu,
-    openThesis,
-    onRowMenu,
+    menuFila,
+    abrirTesis,
+    alElegirAccionFila,
     crumbs,
-    exportMenu,
-    exportRows,
-    onExport,
-    progressTone,
-    advisorModalOpen,
-    advisorChoice,
-    advisorChoiceOptions,
-    advisorSaving,
-    selectedWithoutAdvisor,
-    canAssignAdvisor,
-    openAdvisorModal,
-    assignAdvisor,
-    chosenAdvisor,
+    menuExportar,
+    exportarFilas,
+    alExportar,
+    tonoAvance,
+    modalAsesorAbierto,
+    eleccionAsesor,
+    opcionesEleccionAsesor,
+    guardandoAsesor,
+    seleccionadosSinAsesor,
+    puedeAsignarAsesor,
+    abrirModalAsesor,
+    asignarAsesor,
+    asesorElegido,
     remainingQuota,
   }
 }

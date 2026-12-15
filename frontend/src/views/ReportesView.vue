@@ -12,7 +12,7 @@ import {
   UiSelect,
   UiSkeleton,
   UiStatCard,
-  thesisStatusMeta,
+  metaEstadoTesis,
   type SelectOption,
   type EstadoTesis,
 } from '@/ui'
@@ -33,8 +33,8 @@ const opcionesPeriodo = computed<SelectOption[]>(() => [
 ])
 const tesisFiltradas = computed(() => tesis.value.filter((t) => !periodo.value || t.periodo === periodo.value))
 const idsFiltrados = computed(() => new Set(tesisFiltradas.value.map((t) => t.id)))
-const defensasFiltradas = computed(() => defensas.value.filter((d) => idsFiltrados.value.has(d.thesis.id)))
-const actasCerradas = computed(() => defensasFiltradas.value.filter((d) => d.acta.closed && d.acta.finalScore !== null))
+const defensasFiltradas = computed(() => defensas.value.filter((d) => idsFiltrados.value.has(d.tesis.id)))
+const actasCerradas = computed(() => defensasFiltradas.value.filter((d) => d.acta.cerrada && d.acta.notaFinal !== null))
 
 const nf = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 })
 
@@ -43,18 +43,18 @@ const nf = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 })
 const activas = computed(() => tesisFiltradas.value.filter((t) => !['aprobada', 'desaprobada', 'archivada'].includes(t.estado)).length)
 const tasaAprobacion = computed(() => {
   const a = actasCerradas.value
-  return a.length ? Math.round((a.filter((d) => d.acta.result === 'aprobado').length / a.length) * 100) : null
+  return a.length ? Math.round((a.filter((d) => d.acta.resultado === 'aprobado').length / a.length) * 100) : null
 })
 const promedio = computed(() => {
   const a = actasCerradas.value
-  return a.length ? a.reduce((s, d) => s + (d.acta.finalScore ?? 0), 0) / a.length : null
+  return a.length ? a.reduce((s, d) => s + (d.acta.notaFinal ?? 0), 0) / a.length : null
 })
 
 // ── 1 · Expedientes por etapa (barras horizontales, una serie) ─────
 
 const ETAPAS: EstadoTesis[] = ['propuesta', 'observada', 'tema_aprobado', 'en_desarrollo', 'en_revision', 'jurado', 'sustentacion', 'aprobada', 'desaprobada', 'archivada']
 const porEtapa = computed(() =>
-  ETAPAS.map((s) => ({ label: thesisStatusMeta[s].etiqueta, value: tesisFiltradas.value.filter((t) => t.estado === s).length })),
+  ETAPAS.map((s) => ({ label: metaEstadoTesis[s].etiqueta, value: tesisFiltradas.value.filter((t) => t.estado === s).length })),
 )
 
 const opcionEtapas = (t: ChartTokens): EChartsOption => ({
@@ -79,12 +79,12 @@ const meses = computed(() => {
   const hoy = new Date()
   return Array.from({ length: 12 }, (_, i) => new Date(hoy.getFullYear(), hoy.getMonth() - 11 + i, 1))
 })
-const mesLabel = new Intl.DateTimeFormat('es-PE', { month: 'short', year: '2-digit' })
+const etiquetaMes = new Intl.DateTimeFormat('es-PE', { month: 'short', year: '2-digit' })
 const sustentacionesMes = computed(() =>
   meses.value.map((m) => ({
-    label: mesLabel.format(m).replace('.', ''),
+    label: etiquetaMes.format(m).replace('.', ''),
     value: defensasFiltradas.value.filter((d) => {
-      const f = new Date(d.startsAt)
+      const f = new Date(d.iniciaEn)
       return f.getFullYear() === m.getFullYear() && f.getMonth() === m.getMonth()
     }).length,
   })),
@@ -232,7 +232,7 @@ const distribucion = computed(() =>
   RANGOS.map((r) => ({
     ...r,
     value: actasCerradas.value.filter((d) => {
-      const nota = d.acta.finalScore
+      const nota = d.acta.notaFinal
       return nota !== null && nota !== undefined && nota >= r.min && nota < r.max
     }).length,
   })),

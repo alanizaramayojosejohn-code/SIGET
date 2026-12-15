@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import type { AuthenticateDeps } from '../../core/auth/authenticate.js';
-import { authorize } from '../../core/auth/authorize.js';
-import { protectedRouter } from '../../core/http/protected-router.js';
-import { uuidParam } from '../../core/http/uuid-param.js';
-import { validateBody, validateQuery } from '../../core/http/validate.js';
-import type { User } from '../usuarios/usuario.entity.js';
+import type { DependenciasAutenticacion } from '../../core/autenticacion/autenticar.js';
+import { autorizar } from '../../core/autenticacion/autorizar.js';
+import { routerProtegido } from '../../core/http/router-protegido.js';
+import { parametroUuid } from '../../core/http/parametro-uuid.js';
+import { validarCuerpo, validarConsulta } from '../../core/http/validar.js';
+import type { Usuario } from '../usuarios/usuario.entity.js';
 import {
   ActualizarTemaDto,
   ActualizarTesisDto,
@@ -19,109 +19,109 @@ import {
 import type { JuradoService } from './jurado.service.js';
 import type { TesisService } from './tesis.service.js';
 
-/** Endpoints de tesis (`/api/theses`). */
+/** Endpoints de tesis (`/api/tesis`). */
 export class TesisController {
   readonly router: Router;
 
   constructor(
     private readonly tesis: TesisService,
     private readonly jurado: JuradoService,
-    deps: AuthenticateDeps,
+    dependencias: DependenciasAutenticacion,
   ) {
-    const router = protectedRouter(deps);
+    const router = routerProtegido(dependencias);
 
-    router.get('/', validateQuery(ConsultaTesis), async (req, res) => {
-      res.json(await this.tesis.listar(req.user as User, req.validatedQuery as ConsultaTesis));
+    router.get('/', validarConsulta(ConsultaTesis), async (req, res) => {
+      res.json(await this.tesis.listar(req.usuario as Usuario, req.consultaValidada as ConsultaTesis));
     });
 
     // Debe ir antes de `/:id`.
-    router.get('/mine', authorize('universitario'), async (req, res) => {
-      res.json(await this.tesis.miTesis(req.user as User));
+    router.get('/mia', autorizar('universitario'), async (req, res) => {
+      res.json(await this.tesis.miTesis(req.usuario as Usuario));
     });
 
-    router.get('/:id', uuidParam('id'), async (req, res) => {
-      res.json(await this.tesis.obtener(req.user as User, String(req.params.id)));
+    router.get('/:id', parametroUuid('id'), async (req, res) => {
+      res.json(await this.tesis.obtener(req.usuario as Usuario, String(req.params.id)));
     });
 
     // El estudiante registra y corrige su tema; registrarlo crea su proyecto de grado.
-    router.post('/mine', authorize('universitario'), validateBody(RegistrarTemaDto), async (req, res) => {
-      res.status(201).json(await this.tesis.registrarTema(req.user as User, req.body as RegistrarTemaDto));
+    router.post('/mia', autorizar('universitario'), validarCuerpo(RegistrarTemaDto), async (req, res) => {
+      res.status(201).json(await this.tesis.registrarTema(req.usuario as Usuario, req.body as RegistrarTemaDto));
     });
 
-    router.patch('/mine', authorize('universitario'), validateBody(ActualizarTemaDto), async (req, res) => {
-      res.json(await this.tesis.actualizarTema(req.user as User, req.body as ActualizarTemaDto));
+    router.patch('/mia', autorizar('universitario'), validarCuerpo(ActualizarTemaDto), async (req, res) => {
+      res.json(await this.tesis.actualizarTema(req.usuario as Usuario, req.body as ActualizarTemaDto));
     });
 
     router.post(
-      '/:id/topic-decision',
-      authorize('administrador', 'docente'),
-      uuidParam('id'),
-      validateBody(DictamenTemaDto),
+      '/:id/dictamen-tema',
+      autorizar('administrador', 'docente'),
+      parametroUuid('id'),
+      validarCuerpo(DictamenTemaDto),
       async (req, res) => {
-        res.json(await this.tesis.dictaminarTema(req.user as User, String(req.params.id), req.body as DictamenTemaDto));
+        res.json(await this.tesis.dictaminarTema(req.usuario as Usuario, String(req.params.id), req.body as DictamenTemaDto));
       },
     );
 
-    router.post('/', authorize('administrador'), validateBody(CrearTesisDto), async (req, res) => {
+    router.post('/', autorizar('administrador'), validarCuerpo(CrearTesisDto), async (req, res) => {
       res.status(201).json(await this.tesis.crear(req.body as CrearTesisDto));
     });
 
     router.patch(
       '/:id',
-      authorize('administrador', 'docente'),
-      uuidParam('id'),
-      validateBody(ActualizarTesisDto),
+      autorizar('administrador', 'docente'),
+      parametroUuid('id'),
+      validarCuerpo(ActualizarTesisDto),
       async (req, res) => {
         res.json(
-          await this.tesis.actualizar(req.user as User, String(req.params.id), req.body as ActualizarTesisDto),
+          await this.tesis.actualizar(req.usuario as Usuario, String(req.params.id), req.body as ActualizarTesisDto),
         );
       },
     );
 
     router.put(
-      '/:id/tutors/:tutorId',
-      authorize('administrador'),
-      uuidParam('id', 'tutorId'),
-      validateBody(FijarRolTutorDto),
+      '/:id/tutores/:tutorId',
+      autorizar('administrador'),
+      parametroUuid('id', 'tutorId'),
+      validarCuerpo(FijarRolTutorDto),
       async (req, res) => {
         res.json(
           await this.tesis.asignarTutor(
             String(req.params.id),
             String(req.params.tutorId),
-            (req.body as FijarRolTutorDto).role,
+            (req.body as FijarRolTutorDto).rol,
           ),
         );
       },
     );
 
     router.put(
-      '/:id/advisor',
-      authorize('administrador'),
-      uuidParam('id'),
-      validateBody(ReasignarAsesorDto),
+      '/:id/asesor',
+      autorizar('administrador'),
+      parametroUuid('id'),
+      validarCuerpo(ReasignarAsesorDto),
       async (req, res) => {
         res.json(await this.tesis.reasignarAsesor(String(req.params.id), (req.body as ReasignarAsesorDto).tutorId));
       },
     );
 
-    router.delete('/:id/tutors/:tutorId', authorize('administrador'), uuidParam('id', 'tutorId'), async (req, res) => {
+    router.delete('/:id/tutores/:tutorId', autorizar('administrador'), parametroUuid('id', 'tutorId'), async (req, res) => {
       await this.tesis.quitarTutor(String(req.params.id), String(req.params.tutorId));
       res.status(204).end();
     });
 
     router.put(
-      '/:id/jury',
-      authorize('administrador'),
-      uuidParam('id'),
-      validateBody(DesignarJuradoDto),
+      '/:id/jurado',
+      autorizar('administrador'),
+      parametroUuid('id'),
+      validarCuerpo(DesignarJuradoDto),
       async (req, res) => {
         res.json(
-          await this.jurado.designar(req.user as User, String(req.params.id), req.body as DesignarJuradoDto),
+          await this.jurado.designar(req.usuario as Usuario, String(req.params.id), req.body as DesignarJuradoDto),
         );
       },
     );
 
-    router.delete('/:id/jury', authorize('administrador'), uuidParam('id'), async (req, res) => {
+    router.delete('/:id/jurado', autorizar('administrador'), parametroUuid('id'), async (req, res) => {
       await this.jurado.quitar(String(req.params.id));
       res.status(204).end();
     });

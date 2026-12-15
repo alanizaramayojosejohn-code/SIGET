@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import type { DataSource } from 'typeorm';
-import type { AppConfig } from './config/env.js';
-import type { AccountProvisioner } from './core/auth/account-provisioner.js';
-import type { TokenVerifier } from './core/auth/token-verifier.js';
+import type { ConfigApp } from './config/entorno.js';
+import type { AprovisionadorCuentas } from './core/autenticacion/aprovisionador-cuentas.js';
+import type { VerificadorToken } from './core/autenticacion/verificador-token.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { AuthService } from './modules/auth/auth.service.js';
 import { CatalogosController } from './modules/catalogos/catalogos.controller.js';
@@ -42,14 +42,14 @@ import { UsuariosController } from './modules/usuarios/usuarios.controller.js';
 import { UsuariosRepository } from './modules/usuarios/usuarios.repository.js';
 import { UsuariosService } from './modules/usuarios/usuarios.service.js';
 
-export interface ContainerDeps {
-  config: AppConfig;
+export interface DependenciasContenedor {
+  config: ConfigApp;
   db: DataSource;
-  verifier: TokenVerifier;
-  accounts: AccountProvisioner;
+  verificador: VerificadorToken;
+  cuentas: AprovisionadorCuentas;
 }
 
-export interface Container {
+export interface Contenedor {
   api: Router;
   usuarios: UsuariosService;
   almacenamiento: AlmacenamientoArchivos;
@@ -59,24 +59,24 @@ export interface Container {
  * Composition root: instancia repositorios y servicios una sola vez y monta los
  * routers. Aquí se sustituye el sistema de módulos/DI de Nest.
  */
-export function buildContainer(deps: ContainerDeps): Container {
-  const usuariosRepository = new UsuariosRepository(deps.db);
-  const usuarios = new UsuariosService(usuariosRepository, deps.config, new CatalogosRepository(deps.db));
-  const almacenamiento = new AlmacenamientoDiscoLocal(deps.config);
-  const auth = new AuthService(usuarios, deps.accounts);
-  const authDeps = { verifier: deps.verifier, usuarios, config: deps.config };
+export function construirContenedor(dependencias: DependenciasContenedor): Contenedor {
+  const usuariosRepository = new UsuariosRepository(dependencias.db);
+  const usuarios = new UsuariosService(usuariosRepository, dependencias.config, new CatalogosRepository(dependencias.db));
+  const almacenamiento = new AlmacenamientoDiscoLocal(dependencias.config);
+  const auth = new AuthService(usuarios, dependencias.cuentas);
+  const dependenciasAuth = { verificador: dependencias.verificador, usuarios, config: dependencias.config };
 
-  const notificaciones = new NotificacionesService(new NotificacionesRepository(deps.db));
-  const tesisRepository = new TesisRepository(deps.db);
-  const tesis = new TesisService(tesisRepository, usuariosRepository, deps.config);
+  const notificaciones = new NotificacionesService(new NotificacionesRepository(dependencias.db));
+  const tesisRepository = new TesisRepository(dependencias.db);
+  const tesis = new TesisService(tesisRepository, usuariosRepository, dependencias.config);
   const jurado = new JuradoService(tesisRepository, usuariosRepository, tesis);
-  const catalogos = new CatalogosService(new CatalogosRepository(deps.db), tesisRepository);
-  const asignacionesRepository = new AsignacionesRepository(deps.db);
+  const catalogos = new CatalogosService(new CatalogosRepository(dependencias.db), tesisRepository);
+  const asignacionesRepository = new AsignacionesRepository(dependencias.db);
   const asignaciones = new AsignacionesService(asignacionesRepository, tesisRepository, almacenamiento);
   const tareas = new TareasService(asignacionesRepository, tesisRepository, almacenamiento);
-  const documentosRepository = new DocumentosRepository(deps.db);
+  const documentosRepository = new DocumentosRepository(dependencias.db);
   const documentos = new DocumentosService(documentosRepository, almacenamiento, tesis);
-  const defensasRepository = new DefensasRepository(deps.db);
+  const defensasRepository = new DefensasRepository(dependencias.db);
   const defensas = new DefensasService(
     defensasRepository,
     tesisRepository,
@@ -87,47 +87,47 @@ export function buildContainer(deps: ContainerDeps): Container {
     usuariosRepository,
     tesisRepository,
     tesis,
-    deps.accounts,
-    deps.config,
+    dependencias.cuentas,
+    dependencias.config,
   );
-  const auditoria = new AuditoriaService(new AuditoriaRepository(deps.db), tesis);
+  const auditoria = new AuditoriaService(new AuditoriaRepository(dependencias.db), tesis);
   const cronograma = new CronogramaService(
-    new CronogramaRepository(deps.db),
+    new CronogramaRepository(dependencias.db),
     asignacionesRepository,
     defensasRepository,
     tesisRepository,
   );
 
   const api = Router();
-  api.use('/health', new SaludController(deps.db).router);
-  api.use('/auth', new AuthController(auth, authDeps).router);
-  api.use('/users', new UsuariosController(usuarios, tesis, authDeps).router);
-  api.use('/catalogs', new CatalogosController(catalogos, authDeps).router);
+  api.use('/salud', new SaludController(dependencias.db).router);
+  api.use('/auth', new AuthController(auth, dependenciasAuth).router);
+  api.use('/usuarios', new UsuariosController(usuarios, tesis, dependenciasAuth).router);
+  api.use('/catalogos', new CatalogosController(catalogos, dependenciasAuth).router);
   api.use(
-    '/notifications',
-    new NotificacionesController(notificaciones, authDeps).router,
+    '/notificaciones',
+    new NotificacionesController(notificaciones, dependenciasAuth).router,
   );
-  api.use('/theses', new TesisController(tesis, jurado, authDeps).router);
-  api.use('/advisors', new AsesoresController(tesis, authDeps).router);
+  api.use('/tesis', new TesisController(tesis, jurado, dependenciasAuth).router);
+  api.use('/asesores', new AsesoresController(tesis, dependenciasAuth).router);
   api.use(
-    '/assignments',
-    new AsignacionesController(asignaciones, authDeps).router,
+    '/asignaciones',
+    new AsignacionesController(asignaciones, dependenciasAuth).router,
   );
-  api.use('/tasks', new TareasController(tareas, authDeps).router);
-  api.use('/defenses', new DefensasController(defensas, authDeps).router);
+  api.use('/tareas', new TareasController(tareas, dependenciasAuth).router);
+  api.use('/defensas', new DefensasController(defensas, dependenciasAuth).router);
   api.use(
-    '/imports',
-    new ImportacionesController(importaciones, authDeps).router,
+    '/importaciones',
+    new ImportacionesController(importaciones, dependenciasAuth).router,
   );
-  api.use('/theses', new DocumentosController(documentos, authDeps).router);
-  const auditoriaController = new AuditoriaController(auditoria, authDeps);
-  api.use('/audit', auditoriaController.router);
-  api.use('/theses', auditoriaController.routerTesis);
+  api.use('/tesis', new DocumentosController(documentos, dependenciasAuth).router);
+  const auditoriaController = new AuditoriaController(auditoria, dependenciasAuth);
+  api.use('/auditoria', auditoriaController.router);
+  api.use('/tesis', auditoriaController.routerTesis);
 
 
-  const cronogramaController = new CronogramaController(cronograma, authDeps);
-  api.use('/schedule', cronogramaController.router);
-  api.use('/events', cronogramaController.routerEventos);
+  const cronogramaController = new CronogramaController(cronograma, dependenciasAuth);
+  api.use('/cronograma', cronogramaController.router);
+  api.use('/eventos', cronogramaController.routerEventos);
 
   return { api, usuarios, almacenamiento };
 }

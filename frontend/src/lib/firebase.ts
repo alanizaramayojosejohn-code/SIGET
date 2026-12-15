@@ -13,7 +13,7 @@ import { firebaseConfig } from './config'
 let app: FirebaseApp | null = null
 let auth: Auth | null = null
 
-function getFirebaseAuth(): Auth {
+function obtenerAutenticacionFirebase(): Auth {
   if (!auth) {
     app = initializeApp(firebaseConfig)
     auth = getAuth(app)
@@ -22,39 +22,39 @@ function getFirebaseAuth(): Auth {
 }
 
 /** Espera a que Firebase termine de restaurar la sesión guardada en el navegador. */
-export async function authReady(): Promise<void> {
-  await getFirebaseAuth().authStateReady()
+export async function autenticacionLista(): Promise<void> {
+  await obtenerAutenticacionFirebase().authStateReady()
 }
 
-export const hasSession = () => getFirebaseAuth().currentUser !== null
+export const haySesion = () => obtenerAutenticacionFirebase().currentUser !== null
 
 /** ID token vigente (Firebase lo renueva solo); `null` si no hay sesión. */
-export async function getIdToken(): Promise<string | null> {
-  const user = getFirebaseAuth().currentUser
+export async function obtenerIdToken(): Promise<string | null> {
+  const user = obtenerAutenticacionFirebase().currentUser
   return user ? user.getIdToken() : null
 }
 
-export async function signInWithEmail(email: string, password: string): Promise<void> {
-  await signInWithEmailAndPassword(getFirebaseAuth(), email, password)
+export async function iniciarSesionConCorreo(email: string, password: string): Promise<void> {
+  await signInWithEmailAndPassword(obtenerAutenticacionFirebase(), email, password)
 }
 
-export async function signInWithGoogle(): Promise<void> {
+export async function iniciarSesionConGoogle(): Promise<void> {
   const provider = new GoogleAuthProvider()
   provider.setCustomParameters({ prompt: 'select_account' })
-  await signInWithPopup(getFirebaseAuth(), provider)
+  await signInWithPopup(obtenerAutenticacionFirebase(), provider)
 }
 
-export async function signOutFirebase(): Promise<void> {
-  await signOut(getFirebaseAuth())
+export async function cerrarSesionFirebase(): Promise<void> {
+  await signOut(obtenerAutenticacionFirebase())
 }
 
 /** Avisa cuando la sesión de Firebase cambia (p. ej. se cierra desde otra pestaña). */
-export function onSessionChange(callback: (active: boolean) => void): () => void {
-  return onIdTokenChanged(getFirebaseAuth(), (user) => callback(user !== null))
+export function alCambiarSesion(callback: (active: boolean) => void): () => void {
+  return onIdTokenChanged(obtenerAutenticacionFirebase(), (user) => callback(user !== null))
 }
 
 /** Mensaje legible para un error de Firebase Auth; `null` si no hay que avisar (p. ej. cerró la ventana). */
-export function firebaseErrorMessage(error: unknown): string | null {
+export function mensajeErrorFirebase(error: unknown): string | null {
   const code = (error as { code?: string } | null)?.code ?? ''
   switch (code) {
     case 'auth/popup-closed-by-user':

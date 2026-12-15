@@ -176,7 +176,7 @@ Se retira:
 Se conserva y refuerza:
 
 - `lib/config.ts` valida que existan `VITE_API_URL` y la configuración de Firebase; si faltan, la aplicación falla al arrancar con un mensaje claro, en lugar de caer silenciosamente a datos falsos.
-- El arranque de sesión y la restauración del usuario se hacen siempre contra Firebase + `GET /auth/me`.
+- El arranque de sesión y la restauración del usuario se hacen siempre contra Firebase + `GET /auth/yo`.
 - Los estados vacíos se muestran con `UiEmptyState` y los errores con `apiErrorMessage`.
 
 **Por qué:** dos fuentes de verdad producen bugs que solo aparecen en un modo, duplican el mantenimiento de cada pantalla y hacen que las pruebas no representen producción. Con una sola fuente (backend), el contrato de la API es la verdad y los errores aparecen temprano.
@@ -185,18 +185,18 @@ Se conserva y refuerza:
 
 | Service | Endpoints |
 | --- | --- |
-| `auth.service.ts` | `GET /auth/me`, `POST /auth/password` |
-| `tesis.service.ts` | `GET/POST /theses`, `GET /theses/mine`, `GET/PATCH /theses/:id`, `GET/POST /theses/:id/report`, `GET /theses/:id/report/:informeId/file`, `GET /theses/:id/evaluations` |
+| `auth.service.ts` | `GET /auth/yo`, `POST /auth/password` |
+| `tesis.service.ts` | `GET/POST /tesis`, `GET /tesis/mia`, `GET/PATCH /tesis/:id`, `GET/POST /tesis/:id/report`, `GET /tesis/:id/report/:informeId/file`, `GET /tesis/:id/evaluations` |
 | `asignaciones.service.ts` | `POST/PATCH/DELETE /assignments`, `POST/DELETE /assignments/:id/materials` |
 | `tareas.service.ts` | `GET /tasks`, `GET /tasks/:id`, `POST /tasks/:id/submissions`, `GET /tasks/:id/submissions/:entregaId/file`, `GET /tasks/:id/materials/:materialId/file`, `POST /tasks/:id/review` |
 | `observaciones.service.ts` | `GET /observations`, `POST /observations/:id/resolve` |
 | `defensas.service.ts` | `GET/POST /defenses`, `GET/PATCH/DELETE /defenses/:id`, `PUT /defenses/:id/score`, `POST /defenses/:id/hold`, `POST /defenses/:id/close` |
-| `jurado/evaluaciones.service.ts` | `GET /evaluations/mine`, `GET /rubric`, `GET /theses/:id/evaluation`, `PUT /theses/:id/evaluation/scores`, `POST /theses/:id/evaluation/observations`, `DELETE /theses/:id/evaluation/observations/:observationId`, `POST /theses/:id/evaluation/verdict` |
+| `jurado/evaluaciones.service.ts` | `GET /evaluations/mia`, `GET /rubric`, `GET /tesis/:id/evaluation`, `PUT /tesis/:id/evaluation/scores`, `POST /tesis/:id/evaluation/observations`, `DELETE /tesis/:id/evaluation/observations/:observationId`, `POST /tesis/:id/evaluation/verdict` |
 | `agenda.service.ts` | `GET /schedule` |
 | `eventos.service.ts` | `POST /events`, `PATCH/DELETE /events/:id` |
-| `catalogos.service.ts` | `GET/POST/PATCH/DELETE /catalogs/lines`, `GET/POST/PATCH /catalogs/periods` |
-| `usuarios.service.ts` | `GET/POST /users`, `PATCH /users/:id`, `GET /advisors/load`, `PUT /theses/:id/tutors/:tutorId`, `PUT /theses/:id/jury`, `POST /imports/students` |
-| `auditoria.service.ts` | `GET /audit`, `GET /theses/:id/history` |
+| `catalogos.service.ts` | `GET/POST/PATCH/DELETE /catalogos/lineas`, `GET/POST/PATCH /catalogos/periodos` |
+| `usuarios.service.ts` | `GET/POST /usuarios`, `PATCH /usuarios/:id`, `GET /asesores/carga`, `PUT /tesis/:id/tutores/:tutorId`, `PUT /tesis/:id/jurado`, `POST /importaciones/estudiantes` |
+| `auditoria.service.ts` | `GET /auditoria`, `GET /tesis/:id/historial` |
 | `notificaciones.service.ts` | `GET /notifications`, `POST /notifications/:id/read`, `POST /notifications/read-all` |
 
 ## 8. Ejemplo aplicado: `ActasJuradoView.vue`
@@ -230,7 +230,7 @@ Resultado: la vista baja a presentación, el store queda testeable sin HTTP y la
 - Fase 2 completada: services por dominio (`auth`, `agenda`, `asignaciones`, `auditoria`, `catalogos`, `defensas`, `eventos`, `notificaciones`, `observaciones`, `tareas`, `tesis`, `usuarios`, `jurado/*`). Los 5 stores y las 16 vistas usan services; `lib/api.ts` se eliminó y no queda ninguna referencia a `@/lib/api`.
 - Fase 3 completada: composables genéricos `useAsyncTask`, `useListado` (carga, búsqueda, filtros, orden y paginación) y `useExportar`.
 - Fase 4 completada: las vistas grandes quedaron como presentación y wiring. La lógica vive en `admin/useUsuarios` (977 → 485), `admin/usePanelAdministrador` (670 → 363), `useShowcase` (943 → 688), `admin/useTesisListado` (634 → 337), `useTesisDetalle` (588 → 333), `admin/useCronograma` (566 → 305) y `admin/useDesignaciones` (538 → 261).
-- Fase 5 completada: no queda `backendEnabled`, `SIMULATED_USERS`, `seed*`, `inDays()`, carpeta `mocks/` ni `lib/api.ts`; la sesión solo se restaura con Firebase + `GET /auth/me` y `lib/config.ts` falla al arrancar si faltan variables de entorno. Se añadieron estados vacíos con `UiEmptyState` en `TutoresView`, `PanelAdministradorView` y `ReportesView`. `ShowcaseView` se conserva como referencia interna del design system: sus datos de muestra no alimentan ninguna pantalla ni representan datos del backend.
+- Fase 5 completada: no queda `backendEnabled`, `SIMULATED_USERS`, `seed*`, `inDays()`, carpeta `mocks/` ni `lib/api.ts`; la sesión solo se restaura con Firebase + `GET /auth/yo` y `lib/config.ts` falla al arrancar si faltan variables de entorno. Se añadieron estados vacíos con `UiEmptyState` en `TutoresView`, `PanelAdministradorView` y `ReportesView`. `ShowcaseView` se conserva como referencia interna del design system: sus datos de muestra no alimentan ninguna pantalla ni representan datos del backend.
 - Fase 6 pendiente: guardarraíles ESLint (`eslint-plugin-boundaries` o `dependency-cruiser`) y `vue-tsc` en CI.
 
 ## 10. Checklist de revisión (PR)

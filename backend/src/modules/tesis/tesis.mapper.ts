@@ -14,31 +14,31 @@ export function aVista(tesis: Tesis) {
     modalidad: tesis.modalidad,
     estado: tesis.estado,
     periodo: tesis.periodo,
-    creadoEn: tesis.createdAt,
-    actualizadoEn: tesis.updatedAt,
+    creadoEn: tesis.creadoEn,
+    actualizadoEn: tesis.actualizadoEn,
     /** Estado de cada etapa documental (perfil, proyecto); vacío mientras el tema no esté aprobado. */
     documentos: (tesis.documentos ?? []).map((d) => ({ tipo: d.tipo, estado: d.estado })),
     estudiante: {
       id: tesis.estudiante.id,
-      nombre: tesis.estudiante.name,
-      correo: tesis.estudiante.email,
-      codigoEstudiante: tesis.estudiante.studentCode,
+      nombre: tesis.estudiante.nombre,
+      correo: tesis.estudiante.correo,
+      codigoEstudiante: tesis.estudiante.codigoEstudiante,
     },
     tutores: [...tesis.tutores]
       .sort((a, b) => orden(a.rol) - orden(b.rol))
       .map((vinculo) => ({
         id: vinculo.tutor.id,
-        nombre: vinculo.tutor.name,
-        correo: vinculo.tutor.email,
+        nombre: vinculo.tutor.nombre,
+        correo: vinculo.tutor.correo,
         area: vinculo.tutor.area,
         rol: vinculo.rol,
       })),
     jurado: [...tesis.jurado]
-      .sort((a, b) => a.jurado.name.localeCompare(b.jurado.name, 'es'))
+      .sort((a, b) => a.jurado.nombre.localeCompare(b.jurado.nombre, 'es'))
       .map((vinculo) => ({
         id: vinculo.jurado.id,
-        nombre: vinculo.jurado.name,
-        correo: vinculo.jurado.email,
+        nombre: vinculo.jurado.nombre,
+        correo: vinculo.jurado.correo,
         area: vinculo.jurado.area,
       })),
   };

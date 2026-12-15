@@ -68,10 +68,10 @@ const opcionesZoom = computed(() =>
 /** Observaciones con ubicación en el documento, en orden de lectura. */
 const ubicadas = computed(() =>
   props.observaciones
-    .filter((o) => (o.anchor?.page ?? o.page) != null)
+    .filter((o) => (o.anclaje?.pagina ?? o.pagina) != null)
     .sort(
       (a, b) =>
-        (a.anchor?.page ?? a.page ?? 0) - (b.anchor?.page ?? b.page ?? 0) || (a.anchor?.y ?? 0) - (b.anchor?.y ?? 0),
+        (a.anclaje?.pagina ?? a.pagina ?? 0) - (b.anclaje?.pagina ?? b.pagina ?? 0) || (a.anclaje?.y ?? 0) - (b.anclaje?.y ?? 0),
     ),
 )
 
@@ -205,9 +205,9 @@ function buscar(atras = false, nueva = false) {
 
 // ── Observaciones sobre la página ────────────────────────────
 function clasePorEstado(o: ObservacionDocumentoApi) {
-  if (o.status === 'resuelta') return 'obs-resuelta'
-  if (o.status === 'descartada') return 'obs-descartada'
-  return o.blocking ? 'obs-bloqueante' : 'obs-pendiente'
+  if (o.estado === 'resuelta') return 'obs-resuelta'
+  if (o.estado === 'descartada') return 'obs-descartada'
+  return o.bloqueante ? 'obs-bloqueante' : 'obs-pendiente'
 }
 
 function tieneRect(a: { x?: number; y?: number; width?: number; height?: number } | null | undefined) {
@@ -226,23 +226,23 @@ function pintarPagina(n: number) {
   }
   capa.replaceChildren()
 
-  const dibujar = (a: AnclajeNuevo | NonNullable<ObservacionDocumentoApi['anchor']>, clase: string, titulo?: string) => {
+  const dibujar = (a: AnclajeNuevo | NonNullable<ObservacionDocumentoApi['anclaje']>, clase: string, titulo?: string) => {
     const marca = document.createElement('div')
     marca.className = `obs-marca ${clase}`
     marca.style.left = `${a.x! * 100}%`
     marca.style.top = `${a.y! * 100}%`
-    marca.style.width = `${a.width! * 100}%`
-    marca.style.height = `${a.height! * 100}%`
+    marca.style.width = `${a.ancho! * 100}%`
+    marca.style.height = `${a.alto! * 100}%`
     if (titulo) marca.title = titulo
     capa!.appendChild(marca)
   }
 
   for (const o of props.observaciones) {
-    const a = o.anchor
-    if ((a?.page ?? o.page) !== n || !tieneRect(a)) continue
-    dibujar(a!, `${clasePorEstado(o)}${o.id === props.foco?.id ? ' obs-activa' : ''}`, o.detail)
+    const a = o.anclaje
+    if ((a?.pagina ?? o.pagina) !== n || !tieneRect(a)) continue
+    dibujar(a!, `${clasePorEstado(o)}${o.id === props.foco?.id ? ' obs-activa' : ''}`, o.detalle)
   }
-  if (props.borrador?.page === n && tieneRect(props.borrador)) dibujar(props.borrador, 'obs-borrador')
+  if (props.borrador?.pagina === n && tieneRect(props.borrador)) dibujar(props.borrador, 'obs-borrador')
 }
 
 function pintarTodas() {
@@ -254,14 +254,14 @@ watch(() => [props.observaciones, props.borrador, props.foco], pintarTodas, { de
 
 /** Lleva el documento hasta la observación y la deja a un tercio de la altura visible. */
 function irAObservacion(o: ObservacionDocumentoApi) {
-  const n = o.anchor?.page ?? o.page
+  const n = o.anclaje?.pagina ?? o.pagina
   if (!visor || !n) return
   visor.currentPageNumber = n
   requestAnimationFrame(() => {
     const cont = contenedor.value
     const pagina = visor.getPageView(n - 1)?.div as HTMLElement | undefined
     if (!cont || !pagina) return
-    const a = o.anchor
+    const a = o.anclaje
     const desfase = tieneRect(a) ? a!.y! * pagina.clientHeight : 0
     const arriba = pagina.getBoundingClientRect().top - cont.getBoundingClientRect().top + cont.scrollTop
     cont.scrollTo({ top: Math.max(0, arriba + desfase - cont.clientHeight / 3), behavior: 'smooth' })
@@ -334,12 +334,12 @@ function leerSeleccion() {
     left: Math.max(4, Math.min(ultima.right - marco.left, marco.width - 120)),
     top: Math.max(4, ultima.bottom - marco.top + 6),
     anclaje: {
-      page: Number(pagina.dataset.pageNumber),
-      quote: cita || undefined,
+      pagina: Number(pagina.dataset.pageNumber),
+      cita: cita || undefined,
       x: redondear(x),
       y: redondear(y),
-      width: redondear(limitar((der - base.left) / base.width) - x),
-      height: redondear(limitar((aba - base.top) / base.height) - y),
+      ancho: redondear(limitar((der - base.left) / base.width) - x),
+      alto: redondear(limitar((aba - base.top) / base.height) - y),
     },
   }
 }
@@ -352,7 +352,7 @@ function comentarSeleccion() {
 }
 
 function comentarPagina() {
-  emit('comentar', { page: paginaActual.value })
+  emit('comentar', { pagina: paginaActual.value })
 }
 
 /** Clic sobre una zona observada: activa la observación (si no se está seleccionando texto). */
@@ -366,17 +366,17 @@ function alHacerClic(e: MouseEvent) {
   const ny = (e.clientY - base.top) / base.height
   const acierto = props.observaciones
     .filter((o) => {
-      const a = o.anchor
+      const a = o.anclaje
       return (
-        (a?.page ?? o.page) === n &&
+        (a?.pagina ?? o.pagina) === n &&
         tieneRect(a) &&
         nx >= a!.x! &&
-        nx <= a!.x! + a!.width! &&
+        nx <= a!.x! + a!.ancho! &&
         ny >= a!.y! &&
-        ny <= a!.y! + a!.height!
+        ny <= a!.y! + a!.alto!
       )
     })
-    .sort((a, b) => a.anchor!.width! * a.anchor!.height! - b.anchor!.width! * b.anchor!.height!)[0]
+    .sort((a, b) => a.anclaje!.ancho! * a.anclaje!.alto! - b.anclaje!.ancho! * b.anclaje!.alto!)[0]
   if (acierto) emit('activar', acierto.id)
 }
 

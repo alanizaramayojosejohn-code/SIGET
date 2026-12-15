@@ -21,54 +21,54 @@ import {
 import { useDesignaciones } from '@/composables/admin/useDesignaciones'
 
 const {
-  pendingAdvisors,
-  pendingJury,
+  asesoresPendientes,
+  juradosPendientes,
   loading,
-  loadError,
+  errorDeCarga,
   scope,
   tabs,
   stats,
   history,
-  advisorModalOpen,
-  advisorTarget,
-  selectedAdvisor,
-  advisorOptions,
-  advisorTargetDetails,
-  openAdvisorModal,
+  modalAsesorAbierto,
+  objetivoAsesor,
+  asesorSeleccionado,
+  opcionesAsesor,
+  detallesObjetivoAsesor,
+  abrirModalAsesor,
   saving,
-  confirmAdvisor,
-  bulkTutorModalOpen,
-  bulkTutorId,
-  bulkStudentIds,
-  bulkSearch,
-  filteredBulkStudents,
-  selectableBulkStudents,
-  bulkSaving,
-  bulkTutorOptions,
-  allBulkSelected,
-  someBulkSelected,
-  selectedTutorStudents,
-  bulkTutor,
+  confirmarAsesor,
+  modalTutorMasivoAbierto,
+  tutorMasivoId,
+  estudianteIdsMasivo,
+  busquedaMasiva,
+  estudiantesMasivosFiltrados,
+  estudiantesMasivosSeleccionables,
+  guardandoMasivo,
+  opcionesTutorMasivo,
+  todosMasivosSeleccionados,
+  algunosMasivosSeleccionados,
+  estudiantesTutorSeleccionados,
+  tutorMasivo,
   bulkRemainingQuota,
   bulkNeedsMoreQuota,
-  toggleAllBulk,
-  openBulkTutorModal,
-  confirmBulkTutor,
-  juryModalOpen,
-  juryTarget,
+  alternarTodosMasivos,
+  abrirModalTutorMasivo,
+  confirmarTutorMasivo,
+  modalJuradoAbierto,
+  objetivoJurado,
   first,
   second,
   third,
-  firstOptions,
-  secondOptions,
-  thirdOptions,
-  juryTargetDetails,
-  hasDuplicateJury,
-  juryComplete,
-  openJuryModal,
-  confirmJury,
-  advisorColumns,
-  juryColumns,
+  primerasOpciones,
+  segundasOpciones,
+  tercerasOpciones,
+  detallesObjetivoJurado,
+  hayJuradoDuplicado,
+  juradoCompleto,
+  abrirModalJurado,
+  confirmarJurado,
+  columnasAsesor,
+  columnasJurado,
   crumbs,
 } = useDesignaciones()
 </script>
@@ -84,8 +84,8 @@ const {
     >
     </UiPageHeader>
 
-    <UiAlert v-if="loadError" tone="danger" title="No se pudo cargar">
-      {{ loadError }}
+    <UiAlert v-if="errorDeCarga" tone="danger" title="No se pudo cargar">
+      {{ errorDeCarga }}
     </UiAlert>
 
     <!-- ── Indicadores ──────────────────────────────────── -->
@@ -114,14 +114,14 @@ const {
       flush-header
     >
       <template #actions>
-        <UiButton size="xs" variant="secondary" icon="user-plus" @click="openBulkTutorModal">
+        <UiButton size="xs" variant="secondary" icon="user-plus" @click="abrirModalTutorMasivo">
           Asignar tutor
         </UiButton>
       </template>
 
       <UiTable
-        :columns="advisorColumns"
-        :rows="pendingAdvisors"
+        :columns="columnasAsesor"
+        :rows="asesoresPendientes"
         :loading="loading"
         fixed
         min-width="54rem"
@@ -143,15 +143,15 @@ const {
           <span class="text-[12.5px] text-text-muted">{{ row.student }}</span>
         </template>
 
-        <template #cell-registeredAt="{ row }">
-          <span class="text-[12px] text-text-muted" :title="formatDateTime(row.registeredAt)">
-            {{ formatRelative(row.registeredAt) }}
+        <template #cell-registradoEn="{ row }">
+          <span class="text-[12px] text-text-muted" :title="formatDateTime(row.registradoEn)">
+            {{ formatRelative(row.registradoEn) }}
           </span>
         </template>
 
         <template #cell-actions="{ row }">
           <div class="flex justify-end">
-            <UiButton size="xs" variant="secondary" icon="user-check" @click="openAdvisorModal(row)">
+            <UiButton size="xs" variant="secondary" icon="user-check" @click="abrirModalAsesor(row)">
               Asignar
             </UiButton>
           </div>
@@ -169,8 +169,8 @@ const {
       flush-header
     >
       <UiTable
-        :columns="juryColumns"
-        :rows="pendingJury"
+        :columns="columnasJurado"
+        :rows="juradosPendientes"
         :loading="loading"
         fixed
         min-width="60rem"
@@ -200,7 +200,7 @@ const {
 
         <template #cell-actions="{ row }">
           <div class="flex justify-end">
-            <UiButton size="xs" variant="secondary" icon="scale" @click="openJuryModal(row)">
+            <UiButton size="xs" variant="secondary" icon="scale" @click="abrirModalJurado(row)">
               Designar
             </UiButton>
           </div>
@@ -221,27 +221,27 @@ const {
 
     <!-- ── Modal: asignar asesor ────────────────────────── -->
     <UiModal
-      v-model:open="advisorModalOpen"
+      v-model:open="modalAsesorAbierto"
       title="Asignar asesor"
       description="El docente quedará como responsable del seguimiento de esta propuesta."
       icon="user-plus"
       size="md"
     >
-      <div v-if="advisorTarget" class="flex flex-col gap-5">
-        <UiDescriptionList :items="advisorTargetDetails" :columns="2" />
+      <div v-if="objetivoAsesor" class="flex flex-col gap-5">
+        <UiDescriptionList :items="detallesObjetivoAsesor" :columns="2" />
 
         <UiSelect
-          v-model="selectedAdvisor"
+          v-model="asesorSeleccionado"
           label="Asesor"
           required
-          :options="advisorOptions"
+          :options="opcionesAsesor"
           placeholder="Selecciona un docente"
         />
       </div>
 
       <template #footer>
-        <UiButton variant="ghost" @click="advisorModalOpen = false">Cancelar</UiButton>
-        <UiButton icon="check" :loading="saving" :disabled="!selectedAdvisor" @click="confirmAdvisor">
+        <UiButton variant="ghost" @click="modalAsesorAbierto = false">Cancelar</UiButton>
+        <UiButton icon="check" :loading="saving" :disabled="!asesorSeleccionado" @click="confirmarAsesor">
           Confirmar asignación
         </UiButton>
       </template>
@@ -249,7 +249,7 @@ const {
 
     <!-- ── Modal: asignar tutor a varios estudiantes ────── -->
     <UiModal
-      v-model:open="bulkTutorModalOpen"
+      v-model:open="modalTutorMasivoAbierto"
       title="Asignar tutor"
       description="Elige un docente y los estudiantes que quedarán bajo su tutoría, tengan o no tesis registrada."
       icon="user-plus"
@@ -258,17 +258,17 @@ const {
       <div class="flex flex-col gap-5">
         <div class="grid gap-4 sm:grid-cols-2">
           <UiSelect
-            v-model="bulkTutorId"
+            v-model="tutorMasivoId"
             label="Tutor"
             required
-            :options="bulkTutorOptions"
+            :options="opcionesTutorMasivo"
             placeholder="Selecciona un docente"
           />
           <div class="flex flex-col justify-end">
             <p class="text-[13px] text-text-muted">
-              <span class="font-semibold tabular-nums text-text">{{ selectedTutorStudents.length }}</span>
-              estudiante{{ selectedTutorStudents.length === 1 ? '' : 's' }} seleccionado{{
-                selectedTutorStudents.length === 1 ? '' : 's'
+              <span class="font-semibold tabular-nums text-text">{{ estudiantesTutorSeleccionados.length }}</span>
+              estudiante{{ estudiantesTutorSeleccionados.length === 1 ? '' : 's' }} seleccionado{{
+                estudiantesTutorSeleccionados.length === 1 ? '' : 's'
               }}
             </p>
           </div>
@@ -278,17 +278,17 @@ const {
           <div class="flex items-center justify-between gap-3">
             <p class="text-[13px] font-medium text-text">Estudiantes</p>
             <UiCheckbox
-              v-if="selectableBulkStudents.length"
-              :model-value="allBulkSelected"
-              :indeterminate="someBulkSelected"
-              @update:model-value="toggleAllBulk"
+              v-if="estudiantesMasivosSeleccionables.length"
+              :model-value="todosMasivosSeleccionados"
+              :indeterminate="algunosMasivosSeleccionados"
+              @update:model-value="alternarTodosMasivos"
             >
               Seleccionar sin asesor
             </UiCheckbox>
           </div>
 
           <UiInput
-            v-model="bulkSearch"
+            v-model="busquedaMasiva"
             icon="search"
             size="sm"
             clearable
@@ -296,24 +296,24 @@ const {
           />
 
           <div
-            v-if="filteredBulkStudents.length"
+            v-if="estudiantesMasivosFiltrados.length"
             class="max-h-64 divide-y divide-border-subtle overflow-y-auto rounded-xl border border-border bg-surface"
           >
             <div
-              v-for="student in filteredBulkStudents"
+              v-for="student in estudiantesMasivosFiltrados"
               :key="student.id"
               class="px-4 py-3 transition-colors hover:bg-surface-2"
-              :class="student.hasAdvisor ? 'opacity-65' : ''"
+              :class="student.tieneAsesor ? 'opacity-65' : ''"
             >
-              <UiCheckbox v-model="bulkStudentIds" :value="student.id" :disabled="student.hasAdvisor" class="w-full">
+              <UiCheckbox v-model="estudianteIdsMasivo" :value="student.id" :disabled="student.tieneAsesor" class="w-full">
                 <span class="flex flex-wrap items-center gap-1.5">
                   <span class="truncate text-[13px] font-medium text-text">{{ student.name }}</span>
-                  <UiBadge v-if="student.hasAdvisor" size="sm" tone="success">Con asesor</UiBadge>
-                  <UiBadge v-else-if="!student.thesisId" size="sm" tone="neutral">Sin tesis</UiBadge>
-                  <UiBadge v-else size="sm" tone="info">{{ student.thesisCode }}</UiBadge>
+                  <UiBadge v-if="student.tieneAsesor" size="sm" tone="success">Con asesor</UiBadge>
+                  <UiBadge v-else-if="!student.tesisId" size="sm" tone="neutral">Sin tesis</UiBadge>
+                  <UiBadge v-else size="sm" tone="info">{{ student.codigoTesis }}</UiBadge>
                 </span>
                 <span class="mt-0.5 block truncate text-[12px] text-text-muted">
-                  {{ student.code }}<template v-if="student.thesisTitle"> · {{ student.thesisTitle }}</template>
+                  {{ student.code }}<template v-if="student.tituloTesis"> · {{ student.tituloTesis }}</template>
                 </span>
               </UiCheckbox>
             </div>
@@ -323,9 +323,9 @@ const {
             v-else
             bordered
             icon="graduation-cap"
-            :title="bulkSearch ? 'Sin coincidencias' : 'No hay estudiantes'"
+            :title="busquedaMasiva ? 'Sin coincidencias' : 'No hay estudiantes'"
             :description="
-              bulkSearch
+              busquedaMasiva
                 ? 'Ningún estudiante coincide con la búsqueda.'
                 : 'Aún no hay estudiantes registrados en el sistema.'
             "
@@ -333,55 +333,55 @@ const {
         </div>
 
         <UiAlert v-if="bulkNeedsMoreQuota" tone="warning" icon="alert-triangle" title="No alcanza el cupo">
-          {{ bulkTutor?.name }} tiene {{ bulkRemainingQuota }} lugar{{ bulkRemainingQuota === 1 ? '' : 'es' }}
+          {{ tutorMasivo?.name }} tiene {{ bulkRemainingQuota }} lugar{{ bulkRemainingQuota === 1 ? '' : 'es' }}
           libre{{ bulkRemainingQuota === 1 ? '' : 's' }}: las demás asignaciones serán rechazadas.
         </UiAlert>
       </div>
 
       <template #footer>
-        <UiButton variant="ghost" :disabled="bulkSaving" @click="bulkTutorModalOpen = false">
+        <UiButton variant="ghost" :disabled="guardandoMasivo" @click="modalTutorMasivoAbierto = false">
           Cancelar
         </UiButton>
         <UiButton
           icon="check"
-          :loading="bulkSaving"
-          :disabled="!bulkTutorId || !selectedTutorStudents.length"
-          @click="confirmBulkTutor"
+          :loading="guardandoMasivo"
+          :disabled="!tutorMasivoId || !estudiantesTutorSeleccionados.length"
+          @click="confirmarTutorMasivo"
         >
-          Asignar a {{ selectedTutorStudents.length }} estudiante{{ selectedTutorStudents.length === 1 ? '' : 's' }}
+          Asignar a {{ estudiantesTutorSeleccionados.length }} estudiante{{ estudiantesTutorSeleccionados.length === 1 ? '' : 's' }}
         </UiButton>
       </template>
     </UiModal>
 
     <!-- ── Modal: designar jurado ───────────────────────── -->
     <UiModal
-      v-model:open="juryModalOpen"
+      v-model:open="modalJuradoAbierto"
       title="Designar tribunales"
       description="Elige tres docentes distintos del asesor, de preferencia del área del tema (★). Al confirmar, el documento les llega."
       icon="scale"
       size="lg"
     >
-      <div v-if="juryTarget" class="flex flex-col gap-5">
-        <UiDescriptionList :items="juryTargetDetails" :columns="2" />
+      <div v-if="objetivoJurado" class="flex flex-col gap-5">
+        <UiDescriptionList :items="detallesObjetivoJurado" :columns="2" />
 
         <div class="grid gap-4 sm:grid-cols-3">
-          <UiSelect v-model="first" label="Tribunal 1" required :options="firstOptions" placeholder="Selecciona" />
-          <UiSelect v-model="second" label="Tribunal 2" required :options="secondOptions" placeholder="Selecciona" />
-          <UiSelect v-model="third" label="Tribunal 3" required :options="thirdOptions" placeholder="Selecciona" />
+          <UiSelect v-model="first" label="Tribunal 1" required :options="primerasOpciones" placeholder="Selecciona" />
+          <UiSelect v-model="second" label="Tribunal 2" required :options="segundasOpciones" placeholder="Selecciona" />
+          <UiSelect v-model="third" label="Tribunal 3" required :options="tercerasOpciones" placeholder="Selecciona" />
         </div>
 
-        <UiAlert v-if="hasDuplicateJury" tone="danger" icon="alert-triangle" title="Hay un docente repetido">
+        <UiAlert v-if="hayJuradoDuplicado" tone="danger" icon="alert-triangle" title="Hay un docente repetido">
           Cada miembro del tribunal debe ser distinto.
         </UiAlert>
       </div>
 
       <template #footer>
-        <UiButton variant="ghost" @click="juryModalOpen = false">Cancelar</UiButton>
+        <UiButton variant="ghost" @click="modalJuradoAbierto = false">Cancelar</UiButton>
         <UiButton
           icon="check"
           :loading="saving"
-          :disabled="!juryComplete || hasDuplicateJury"
-          @click="confirmJury"
+          :disabled="!juradoCompleto || hayJuradoDuplicado"
+          @click="confirmarJurado"
         >
           Designar y enviar
         </UiButton>

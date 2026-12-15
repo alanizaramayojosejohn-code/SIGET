@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import ActaDefensa from '@/components/jurado/ActaDefensa.vue'
 import { useJuradoStore } from '@/stores/jurado'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { ordenarActas, ordenarProximas } from '@/lib/notas'
 import {
   UiAvatar,
@@ -35,7 +35,7 @@ async function realizar(id: string) {
     vista.value = 'realizadas'
     toast.success('Defensa realizada', { description: 'Registra la calificación final en el acta de la defensa.', icon: 'check-circle' })
   } catch (error) {
-    toast.error('No se pudo registrar', { description: apiErrorMessage(error), icon: 'x-circle' })
+    toast.error('No se pudo registrar', { description: mensajeErrorApi(error), icon: 'x-circle' })
   } finally {
     realizando.value = ''
   }

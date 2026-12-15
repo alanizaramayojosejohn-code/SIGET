@@ -1,57 +1,57 @@
 import type { Ref } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { actualizarUsuario } from '@/services/usuarios.service'
 import { confirmar, useToast } from '@/ui'
-import type { UserPatch, UserRow } from '@/models/vistas.model'
-import { statusOf } from './usuarios.utils'
+import type { CambiosUsuario, FilaUsuario } from '@/models/vistas.model'
+import { estadoDe } from './usuarios.utils'
 
 interface Deps {
-  rows: Ref<UserRow[]>
+  rows: Ref<FilaUsuario[]>
   selected: Ref<(string | number)[]>
-  loadUsers: (forzar?: boolean) => Promise<unknown>
-  isCurrentUser: (row: { id: string }) => boolean
+  cargarUsuarios: (forzar?: boolean) => Promise<unknown>
+  esUsuarioActual: (row: { id: string }) => boolean
 }
 
 /** Acciones sobre usuarios: guardar cambios, activar/desactivar (con confirmación) y baja masiva. */
-export function useUsuariosAcciones({ rows, selected, loadUsers, isCurrentUser }: Deps) {
+export function useUsuariosAcciones({ rows, selected, cargarUsuarios, esUsuarioActual }: Deps) {
   const toast = useToast()
 
   /**
    * Aplica un cambio y actualiza la fila. Con `silencioso` no muestra el toast de error
    * (lo usa la baja masiva, que resume los fallos al final).
    */
-  async function patchUser(row: UserRow, body: UserPatch, silencioso = false): Promise<boolean> {
+  async function aplicarCambiosUsuario(row: FilaUsuario, body: CambiosUsuario, silencioso = false): Promise<boolean> {
     try {
       const data = await actualizarUsuario(row.id, body)
       rows.value = rows.value.map((r) =>
         r.id === row.id
           ? {
               ...r,
-              name: data.name ?? r.name,
-              email: data.email ?? r.email,
+              name: data.nombre ?? r.name,
+              email: data.correo ?? r.email,
               // Si la respuesta no trae el rol, se conserva el vigente: sin él la vista no puede pintar la fila.
-              role: data.role ?? r.role,
-              secondaryRoles: data.extraRoles ?? r.secondaryRoles,
-              status: statusOf(data),
-              code: data.studentCode ?? null,
+              role: data.rol ?? r.role,
+              rolesSecundarios: data.rolesExtra ?? r.rolesSecundarios,
+              status: estadoDe(data),
+              code: data.codigoEstudiante ?? null,
               area: data.area ?? '—',
-              career: data.career ?? null,
-              mention: data.mention ?? null,
+              career: data.carrera ?? null,
+              mention: data.mencion ?? null,
             }
           : r,
       )
       // Cambiar de rol cambia qué cuenta como «carga» (tesis asesoradas o propia): se recalcula.
-      if (body.role) void loadUsers(true)
+      if (body.rol) void cargarUsuarios(true)
       return true
     } catch (error) {
-      if (!silencioso) toast.error('No se pudo actualizar', { description: apiErrorMessage(error), icon: 'x-circle' })
+      if (!silencioso) toast.error('No se pudo actualizar', { description: mensajeErrorApi(error), icon: 'x-circle' })
       return false
     }
   }
 
   /** Activa o desactiva una cuenta; desactivar pide confirmación. Nadie se desactiva a sí mismo. */
-  async function toggleActive(row: UserRow): Promise<boolean> {
-    if (isCurrentUser(row)) return false
+  async function alternarActivo(row: FilaUsuario): Promise<boolean> {
+    if (esUsuarioActual(row)) return false
     const active = row.status === 'inactivo'
     if (!active) {
       const ok = await confirmar({
@@ -62,7 +62,7 @@ export function useUsuariosAcciones({ rows, selected, loadUsers, isCurrentUser }
       })
       if (!ok) return false
     }
-    if (!(await patchUser(row, { active }))) return false
+    if (!(await aplicarCambiosUsuario(row, { activo: active }))) return false
     toast[active ? 'success' : 'warning'](active ? 'Cuenta activada' : 'Cuenta desactivada', {
       description: row.name,
       icon: active ? 'check-circle' : 'lock',
@@ -73,7 +73,7 @@ export function useUsuariosAcciones({ rows, selected, loadUsers, isCurrentUser }
   /** Desactiva las cuentas seleccionadas de una en una y resume cuántas se lograron. */
   async function bulkDeactivate() {
     const targets = rows.value.filter(
-      (r) => selected.value.includes(r.id) && !isCurrentUser(r) && r.status !== 'inactivo',
+      (r) => selected.value.includes(r.id) && !esUsuarioActual(r) && r.status !== 'inactivo',
     )
     if (!targets.length) {
       toast.info('Nada que desactivar', { description: 'Las cuentas seleccionadas ya están inactivas o es la tuya.' })
@@ -90,7 +90,7 @@ export function useUsuariosAcciones({ rows, selected, loadUsers, isCurrentUser }
     let hechos = 0
     const fallidos: string[] = []
     for (const row of targets) {
-      if (await patchUser(row, { active: false }, true)) hechos++
+      if (await aplicarCambiosUsuario(row, { activo: false }, true)) hechos++
       else fallidos.push(row.name)
     }
     if (hechos) {
@@ -105,5 +105,5 @@ export function useUsuariosAcciones({ rows, selected, loadUsers, isCurrentUser }
     selected.value = []
   }
 
-  return { patchUser, toggleActive, bulkDeactivate }
+  return { aplicarCambiosUsuario, alternarActivo, bulkDeactivate }
 }

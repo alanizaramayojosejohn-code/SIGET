@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import { AppError, apiErrorMessage } from '@/lib/apiErrorMessage'
+import { ErrorApp, mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { useAsesorStore } from '@/stores/asesor'
 import type { Maestra } from '@/models/asesor.model'
 import type { Material } from '@/models/estudiante.model'
@@ -125,9 +125,9 @@ async function guardar() {
     }
     formAbierto.value = false
   } catch (error) {
-    toast.error('No se pudo guardar', { description: apiErrorMessage(error) })
+    toast.error('No se pudo guardar', { description: mensajeErrorApi(error) })
     // Si la entrega se guardó y solo falló algún archivo, el formulario ya no tiene nada pendiente.
-    if (error instanceof AppError) formAbierto.value = false
+    if (error instanceof ErrorApp) formAbierto.value = false
   } finally {
     guardando.value = false
   }
@@ -157,7 +157,7 @@ async function eliminar() {
     await store.eliminarMaestra(id)
     toast.success('Entrega eliminada', { description: titulo, icon: 'trash' })
   } catch (error) {
-    toast.error('No se pudo eliminar', { description: apiErrorMessage(error) })
+    toast.error('No se pudo eliminar', { description: mensajeErrorApi(error) })
   } finally {
     eliminando.value = null
   }

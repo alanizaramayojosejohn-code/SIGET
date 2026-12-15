@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { documentoEtapaLabel } from '@/models/documento.model'
 import { useDocumentosStore } from '@/stores/documentos'
 import { useEstudianteStore } from '@/stores/estudiante'
@@ -53,7 +53,7 @@ async function enviar() {
     open.value = false
     emit('enviado')
   } catch (error) {
-    toast.error('No se pudo enviar el avance', { description: apiErrorMessage(error) })
+    toast.error('No se pudo enviar el avance', { description: mensajeErrorApi(error) })
   } finally {
     enviando.value = false
   }

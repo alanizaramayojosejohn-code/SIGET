@@ -6,7 +6,7 @@
 import type { IconName } from '@/ui/icons'
 import type { TimelineTone } from '@/models/ui.model'
 import type { EstadoTesis } from '@/models/tesis.model'
-import type { UserRole } from '@/models/usuario.model'
+import type { RolUsuario } from '@/models/usuario.model'
 
 // ── AppShell ─────────────────────────────────────────────────
 
@@ -16,7 +16,7 @@ export interface NavLink {
   to?: string
   badge?: number
   /** Si se indica, el enlace solo aparece para estos roles. */
-  roles?: UserRole[]
+  roles?: RolUsuario[]
 }
 
 export interface NavSection {
@@ -26,7 +26,7 @@ export interface NavSection {
 
 // ── Designaciones ────────────────────────────────────────────
 
-export interface Advisor {
+export interface AsesorCarga {
   id: string
   name: string
   area: string
@@ -34,24 +34,24 @@ export interface Advisor {
   capacity: number
 }
 
-export interface PendingAdvisor {
+export interface AsesorPendiente {
   id: string
   code: string
   title: string
   student: string
   studentCode: string
   line: string
-  registeredAt: string
+  registradoEn: string
 }
 
-export interface PendingJury {
+export interface JuradoPendiente {
   id: string
   code: string
   title: string
   student: string
   advisor: string
   /** Quien asesora la tesis no puede ser parte de su jurado. */
-  advisorId: string
+  asesorId: string
   progress: number
   since: string
   /** Línea y descripción del tema: con eso se eligen tribunales del área. */
@@ -77,19 +77,19 @@ export interface StatTile {
 
 export interface DefensaPanelApi {
   id: string
-  startsAt: string
-  mode: 'presencial' | 'virtual'
-  place: string
-  status: 'programada' | 'realizada'
-  thesis: { id: string; code: string; title: string }
-  student: { name: string }
-  jury: { name: string }[]
-  acta: { closed: boolean }
+  iniciaEn: string
+  modalidad: 'presencial' | 'virtual'
+  lugar: string
+  estado: 'programada' | 'realizada'
+  tesis: { id: string; codigo: string; titulo: string }
+  estudiante: { nombre: string }
+  jurado: { nombre: string }[]
+  acta: { cerrada: boolean }
 }
 
-export type PendingKind = 'dictamen' | 'revision' | 'jurado' | 'programar'
+export type TipoPendiente = 'dictamen' | 'revision' | 'jurado' | 'programar'
 
-export interface PendingItem {
+export interface ElementoPendiente {
   id: string
   code: string
   title: string
@@ -97,15 +97,15 @@ export interface PendingItem {
   advisor: string
   status: EstadoTesis
   dueAt: string
-  kind: PendingKind
+  kind: TipoPendiente
 }
 
 // ── Cronograma ───────────────────────────────────────────────
 
-export type DefenseStatus = 'programada' | 'realizada'
-export type DefenseMode = 'presencial' | 'virtual'
+export type EstadoDefensa = 'programada' | 'realizada'
+export type ModalidadDefensa = 'presencial' | 'virtual'
 
-export interface Defense {
+export interface DefensaFila {
   id: string
   code: string
   title: string
@@ -113,12 +113,12 @@ export interface Defense {
   advisor: string
   at: string
   place: string
-  mode: DefenseMode
+  mode: ModalidadDefensa
   jury: string[]
-  status: DefenseStatus
+  status: EstadoDefensa
 }
 
-export interface ReadyToSchedule {
+export interface ListoParaProgramar {
   id: string
   code: string
   title: string
@@ -128,34 +128,34 @@ export interface ReadyToSchedule {
 
 export interface DefensaCronogramaApi {
   id: string
-  startsAt: string
-  mode: DefenseMode
-  place: string
-  status: DefenseStatus
-  thesis: { id: string; code: string; title: string }
-  student: { name: string }
-  jury: { name: string }[]
+  iniciaEn: string
+  modalidad: ModalidadDefensa
+  lugar: string
+  estado: EstadoDefensa
+  tesis: { id: string; codigo: string; titulo: string }
+  estudiante: { nombre: string }
+  jurado: { nombre: string }[]
 }
 
-export interface ScheduleItemApi {
-  kind: 'reunion' | 'hito' | 'entrega' | 'sustentacion'
-  title: string
-  startsAt: string
+export interface ElementoCronogramaApi {
+  tipo: 'reunion' | 'hito' | 'entrega' | 'sustentacion'
+  titulo: string
+  iniciaEn: string
 }
 
 // ── Reportes ─────────────────────────────────────────────────
 
 export interface DefensaReporteApi {
   id: string
-  startsAt: string
-  status: 'programada' | 'realizada'
-  thesis: { id: string }
-  acta: { closed: boolean; finalScore: number | null; result: 'aprobado' | 'desaprobado' | null }
+  iniciaEn: string
+  estado: 'programada' | 'realizada'
+  tesis: { id: string }
+  acta: { cerrada: boolean; notaFinal: number | null; resultado: 'aprobado' | 'desaprobado' | null }
 }
 
 // ── Showcase ─────────────────────────────────────────────────
 
-export interface ThesisRow {
+export interface FilaTesisPanel {
   id: number
   codigo: string
   titulo: string
@@ -170,33 +170,33 @@ export interface ThesisRow {
 
 export interface UsuarioApi {
   id: string
-  name: string
-  email: string
-  studentCode: string | null
-  active?: boolean
+  nombre: string
+  correo: string
+  codigoEstudiante: string | null
+  activo?: boolean
 }
 
 // ── Sustentaciones (gestión) ─────────────────────────────────
 
 export interface DefensaGestionApi {
   id: string
-  startsAt: string
-  mode: 'presencial' | 'virtual'
-  place: string
-  note: string
-  status: 'programada' | 'realizada'
-  rescheduleCount: number
-  heldAt: string | null
-  thesis: { id: string; code: string; title: string; status: string }
-  student: { id: string; name: string }
-  jury: { id: string; name: string }[]
+  iniciaEn: string
+  modalidad: 'presencial' | 'virtual'
+  lugar: string
+  anotacion: string
+  estado: 'programada' | 'realizada'
+  cantidadReprogramaciones: number
+  realizadaEn: string | null
+  tesis: { id: string; codigo: string; titulo: string; estado: string }
+  estudiante: { id: string; nombre: string }
+  jurado: { id: string; nombre: string }[]
   acta: {
-    closed: boolean
-    closedAt: string | null
-    finalScore: number | null
-    result: 'aprobado' | 'desaprobado' | null
-    observations?: string
-    gradedBy: { id: string; name: string } | null
+    cerrada: boolean
+    cerradaEn: string | null
+    notaFinal: number | null
+    resultado: 'aprobado' | 'desaprobado' | null
+    observaciones?: string
+    calificadaPor: { id: string; nombre: string } | null
   }
 }
 
@@ -204,60 +204,60 @@ export interface DefensaGestionApi {
 
 export interface SustentacionTesisApi {
   id: string
-  startsAt: string
-  mode: 'presencial' | 'virtual'
-  place: string
-  note: string
-  status: 'programada' | 'realizada'
-  rescheduleCount: number
-  jury: { id: string; name: string }[]
+  iniciaEn: string
+  modalidad: 'presencial' | 'virtual'
+  lugar: string
+  anotacion: string
+  estado: 'programada' | 'realizada'
+  cantidadReprogramaciones: number
+  jurado: { id: string; nombre: string }[]
   acta: {
-    closed: boolean
-    finalScore: number | null
-    result: 'aprobado' | 'desaprobado' | null
-    observations?: string
+    cerrada: boolean
+    notaFinal: number | null
+    resultado: 'aprobado' | 'desaprobado' | null
+    observaciones?: string
   }
 }
 
 // ── Importación de estudiantes ───────────────────────────────
 
-export type RowStatus = 'valid' | 'invalid' | 'created' | 'partial' | 'failed'
+export type EstadoFila = 'valida' | 'invalida' | 'creada' | 'parcial' | 'fallida'
 
-export interface ResultRow {
-  row: number
-  name: string
-  email: string
+export interface FilaResultado {
+  fila: number
+  nombre: string
+  correo: string
   carnet: string
-  studentCode: string | null
-  career: string | null
-  mention: string | null
-  advisor: { id: string; name: string } | null
+  codigoEstudiante: string | null
+  carrera: string | null
+  mencion: string | null
+  asesor: { id: string; nombre: string } | null
   emailAdjusted: boolean
-  status: RowStatus
-  errors: string[]
+  estado: EstadoFila
+  errores: string[]
 }
 
-export interface ImportResponse {
-  dryRun: boolean
-  summary: { total: number; valid: number; invalid: number; created: number; partial: number; failed: number }
-  rows: ResultRow[]
+export interface RespuestaImportacion {
+  soloValidar: boolean
+  resumen: { total: number; validas: number; invalidas: number; creadas: number; parciales: number; fallidas: number }
+  filas: FilaResultado[]
 }
 
 // ── Usuarios ─────────────────────────────────────────────────
 
-export type AccountStatus = 'activo' | 'inactivo' | 'pendiente'
+export type EstadoCuenta = 'activo' | 'inactivo' | 'pendiente'
 
-export interface UserRow {
+export interface FilaUsuario {
   id: string
   name: string
   email: string
-  role: UserRole
-  secondaryRoles: UserRole[]
+  role: RolUsuario
+  rolesSecundarios: RolUsuario[]
   code: string | null
   area: string
   career: string | null
   mention: string | null
-  status: AccountStatus
+  status: EstadoCuenta
   load: number
   capacity: number | null
   lastAccess: string | null
@@ -265,52 +265,52 @@ export interface UserRow {
 }
 
 /** Usuario tal como lo devuelve `GET /users`. */
-export interface UserApi {
+export interface UsuarioDetalleApi {
   id: string
-  name: string
-  email: string
-  role: UserRole
+  nombre: string
+  correo: string
+  rol: RolUsuario
   /** Roles adicionales al principal (el usuario elige con cuál ingresar). */
-  extraRoles?: UserRole[]
-  studentCode: string | null
+  rolesExtra?: RolUsuario[]
+  codigoEstudiante: string | null
   area: string | null
-  career?: string | null
-  mention?: string | null
-  active: boolean
-  createdAt?: string
+  carrera?: string | null
+  mencion?: string | null
+  activo: boolean
+  creadoEn?: string
   /** null: pre-registrado por el administrador, aún no ingresó. */
-  firebaseUid?: string | null
-  lastAccessAt: string | null
+  uidFirebase?: string | null
+  ultimoAccesoEn: string | null
 }
 
 /** Solo lo que hace falta de `GET /theses` para contar la carga de cada persona. */
-export interface ThesisLite {
+export interface TesisResumenApi {
   id: string
-  code: string
-  title: string
-  status: EstadoTesis
-  student: { id: string }
-  tutors: { id: string; role: string }[]
-  jury: { id: string; role: string }[]
+  codigo: string
+  titulo: string
+  estado: EstadoTesis
+  estudiante: { id: string }
+  tutores: { id: string; rol: string }[]
+  jurado: { id: string; rol: string }[]
 }
 
-export interface UserPatch {
-  name?: string
+export interface CambiosUsuario {
+  nombre?: string
   /** Solo mientras la cuenta no haya iniciado sesión. */
-  email?: string
-  role?: UserRole
-  extraRoles?: UserRole[]
-  active?: boolean
-  studentCode?: string
+  correo?: string
+  rol?: RolUsuario
+  rolesExtra?: RolUsuario[]
+  activo?: boolean
+  codigoEstudiante?: string
   area?: string
   /** `null` quita la carrera o la mención. */
-  career?: string | null
-  mention?: string | null
+  carrera?: string | null
+  mencion?: string | null
 }
 
 // ── Lista de tesis ───────────────────────────────────────────
 
-export interface TesisRow {
+export interface FilaTesis {
   id: string
   code: string
   title: string

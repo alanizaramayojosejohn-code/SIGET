@@ -41,16 +41,16 @@ const {
   page,
   sort,
   selected,
-  modalOpen,
-  confirmOpen,
-  drawerOpen,
-  loadingTable,
+  modalAbierto,
+  confirmacionAbierta,
+  cajonAbierto,
+  cargandoTabla,
   form,
   archivos,
   tabs,
   lineas,
   modalidades,
-  rowMenu,
+  menuFila,
   columns,
   steps,
   historial,
@@ -59,9 +59,9 @@ const {
   palette,
   surfaces,
   elevations,
-  statusKeys,
+  clavesEstado,
   paged,
-  demoLoading,
+  cargandoDemo,
   notify,
   chartFunnel,
   chartStates,
@@ -88,7 +88,7 @@ const {
 
       <template #actions>
         <UiButton variant="secondary" icon="download">Exportar</UiButton>
-        <UiButton icon="plus" @click="modalOpen = true">Nueva tesis</UiButton>
+        <UiButton icon="plus" @click="modalAbierto = true">Nueva tesis</UiButton>
       </template>
     </UiPageHeader>
 
@@ -169,7 +169,7 @@ const {
         <UiCard title="Estados de tesis" description="Insignias del flujo" icon="workflow">
           <div class="flex flex-col gap-4">
             <div class="flex flex-wrap gap-2">
-              <UiStatusBadge v-for="key in statusKeys" :key="key" :status="key" with-icon />
+              <UiStatusBadge v-for="key in clavesEstado" :key="key" :status="key" with-icon />
             </div>
 
             <div class="h-px bg-border-subtle" />
@@ -235,10 +235,10 @@ const {
           </div>
 
           <template #footer>
-            <UiButton variant="ghost" size="sm" icon="panel-left" @click="drawerOpen = true">
+            <UiButton variant="ghost" size="sm" icon="panel-left" @click="cajonAbierto = true">
               Abrir panel lateral
             </UiButton>
-            <UiButton variant="ghost" size="sm" icon="trash" @click="confirmOpen = true">
+            <UiButton variant="ghost" size="sm" icon="trash" @click="confirmacionAbierta = true">
               Confirmación
             </UiButton>
           </template>
@@ -273,7 +273,7 @@ const {
 
         <UiCard title="Menú contextual" icon="more-horizontal">
           <div class="flex flex-col items-start gap-3">
-            <UiDropdown :items="rowMenu" align="start" @select="(i) => toast.info(i.label ?? '')">
+            <UiDropdown :items="menuFila" align="start" @select="(i) => toast.info(i.label ?? '')">
               <template #trigger>
                 <UiButton variant="secondary" icon-right="chevron-down">Acciones</UiButton>
               </template>
@@ -425,7 +425,7 @@ const {
           padding="none"
         >
           <template #actions>
-            <UiIconButton icon="refresh-cw" label="Recargar" size="sm" @click="demoLoading" />
+            <UiIconButton icon="refresh-cw" label="Recargar" size="sm" @click="cargandoDemo" />
             <UiIconButton icon="download" label="Exportar" size="sm" />
           </template>
 
@@ -443,7 +443,7 @@ const {
               v-model:selected="selected"
               :columns="columns"
               :rows="paged"
-              :loading="loadingTable"
+              :loading="cargandoTabla"
               empty-title="Sin tesis registradas"
               selectable
               fixed
@@ -493,7 +493,7 @@ const {
               </template>
 
               <template #actions>
-                <UiDropdown :items="rowMenu" @select="(i) => toast.info(i.label ?? '')">
+                <UiDropdown :items="menuFila" @select="(i) => toast.info(i.label ?? '')">
                   <template #trigger>
                     <UiIconButton icon="more-horizontal" label="Más acciones" size="sm" />
                   </template>
@@ -598,7 +598,7 @@ const {
 
     <!-- ── Superposiciones ─────────────────────────────── -->
     <UiModal
-      v-model:open="modalOpen"
+      v-model:open="modalAbierto"
       title="Registrar nueva tesis"
       description="Completa los datos mínimos para generar el expediente."
       icon="plus"
@@ -614,11 +614,11 @@ const {
       </div>
 
       <template #footer>
-        <UiButton variant="ghost" @click="modalOpen = false">Cancelar</UiButton>
+        <UiButton variant="ghost" @click="modalAbierto = false">Cancelar</UiButton>
         <UiButton
           icon="check"
           @click="
-            modalOpen = false;
+            modalAbierto = false;
             toast.success('Expediente creado', { description: 'EXP-2026-0192 generado.' })
           "
         >
@@ -628,7 +628,7 @@ const {
     </UiModal>
 
     <UiModal
-      v-model:open="confirmOpen"
+      v-model:open="confirmacionAbierta"
       title="¿Archivar el expediente?"
       description="El expediente EXP-2026-0131 dejará de aparecer en las bandejas activas. Esta acción queda registrada en la bitácora de auditoría."
       icon="archive"
@@ -637,13 +637,13 @@ const {
       centered
     >
       <template #footer>
-        <UiButton variant="secondary" block @click="confirmOpen = false">Cancelar</UiButton>
+        <UiButton variant="secondary" block @click="confirmacionAbierta = false">Cancelar</UiButton>
         <UiButton
           variant="danger"
           block
           icon="archive"
           @click="
-            confirmOpen = false;
+            confirmacionAbierta = false;
             toast.warning('Expediente archivado')
           "
         >
@@ -653,7 +653,7 @@ const {
     </UiModal>
 
     <UiDrawer
-      v-model:open="drawerOpen"
+      v-model:open="cajonAbierto"
       title="Observaciones del asesor"
       description="EXP-2026-0131 · Lucía Pamela Condori"
       icon="message-square"
@@ -680,7 +680,7 @@ const {
       </div>
 
       <template #footer>
-        <UiButton variant="ghost" @click="drawerOpen = false">Cerrar</UiButton>
+        <UiButton variant="ghost" @click="cajonAbierto = false">Cerrar</UiButton>
         <UiButton class="ml-auto" icon="send">Responder</UiButton>
       </template>
     </UiDrawer>

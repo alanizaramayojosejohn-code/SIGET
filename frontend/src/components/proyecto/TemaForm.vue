@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import type { ModalidadApi, TesisApiCompleta } from '@/models/tesis.model'
 import { modalidadLabel } from '@/models/tesis.mapper'
 import { useLineasActivas } from '@/composables/useLineasActivas'
@@ -43,10 +43,10 @@ async function guardar() {
   guardando.value = true
   try {
     const datos = {
-      title: String(titulo.value).trim(),
-      description: descripcion.value.trim(),
-      line: String(linea.value).trim(),
-      modality: modalidad.value as ModalidadApi,
+      titulo: String(titulo.value).trim(),
+      descripcion: descripcion.value.trim(),
+      linea: String(linea.value).trim(),
+      modalidad: modalidad.value as ModalidadApi,
     }
     if (props.tema) {
       await store.corregirTema(datos)
@@ -57,7 +57,7 @@ async function guardar() {
     }
     emit('guardado')
   } catch (error) {
-    toast.error('No se pudo guardar el tema', { description: apiErrorMessage(error) })
+    toast.error('No se pudo guardar el tema', { description: mensajeErrorApi(error) })
   } finally {
     guardando.value = false
   }

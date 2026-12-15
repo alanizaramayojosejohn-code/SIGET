@@ -1,13 +1,13 @@
-import type { RoleMeta, UserRole } from '@/models/usuario.model'
+import type { MetaRol, RolUsuario } from '@/models/usuario.model'
 import type { MetaEstado, EstadoTesis } from '@/models/tesis.model'
 import type { EventoTipo, TareaEstado } from '@/models/estudiante.model'
 import type { IconName } from './icons'
 import type { BadgeTone } from './types'
 
-export type { RoleMeta, UserRole } from '@/models/usuario.model'
+export type { MetaRol, RolUsuario } from '@/models/usuario.model'
 export type { MetaEstado, EstadoTesis } from '@/models/tesis.model'
 
-export const thesisStatusMeta: Record<EstadoTesis, MetaEstado> = {
+export const metaEstadoTesis: Record<EstadoTesis, MetaEstado> = {
   propuesta: {
     etiqueta: 'Propuesta',
     tono: 'neutral',
@@ -71,7 +71,7 @@ export const thesisStatusMeta: Record<EstadoTesis, MetaEstado> = {
 }
 
 /** Orden canónico del flujo, para steppers y filtros. */
-export const thesisFlow: EstadoTesis[] = [
+export const flujoTesis: EstadoTesis[] = [
   'propuesta',
   'tema_aprobado',
   'en_desarrollo',
@@ -81,7 +81,7 @@ export const thesisFlow: EstadoTesis[] = [
   'aprobada',
 ]
 
-export const roleMeta: Record<UserRole, RoleMeta> = {
+export const metaRol: Record<RolUsuario, MetaRol> = {
   universitario: { label: 'Universitario', tone: 'accent', icon: 'graduation-cap' },
   docente: { label: 'Docente', tone: 'primary', icon: 'user-check' },
   jurado: { label: 'Tribunal', tone: 'violet', icon: 'scale' },

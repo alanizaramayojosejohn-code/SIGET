@@ -68,12 +68,12 @@ export { cn, uid, formatDate, formatDateTime, formatRelative, initials, formatBy
 export { icons, iconNames } from './icons'
 export type { IconName } from './icons'
 export {
-  thesisStatusMeta,
-  thesisFlow,
-  roleMeta,
+  metaEstadoTesis,
+  flujoTesis,
+  metaRol,
   tareaEstadoMeta,
   eventoTipoMeta,
 } from './status'
-export type { EstadoTesis, MetaEstado, UserRole, RoleMeta } from './status'
+export type { EstadoTesis, MetaEstado, RolUsuario, MetaRol } from './status'
 export type * from './types'
 export { vSpotlight } from './spotlight'

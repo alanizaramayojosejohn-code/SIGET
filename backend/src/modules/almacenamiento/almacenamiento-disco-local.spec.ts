@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AppConfig } from '../../config/env.js';
+import type { ConfigApp } from '../../config/entorno.js';
 import { AlmacenamientoDiscoLocal } from './almacenamiento-disco-local.js';
 
 const leer = async (flujo: AsyncIterable<Buffer>) => {
@@ -16,7 +16,7 @@ describe('AlmacenamientoDiscoLocal', () => {
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'siget-storage-'));
-    almacen = new AlmacenamientoDiscoLocal({ UPLOADS_DIR: dir } as AppConfig);
+    almacen = new AlmacenamientoDiscoLocal({ UPLOADS_DIR: dir } as ConfigApp);
   });
 
   afterEach(async () => {

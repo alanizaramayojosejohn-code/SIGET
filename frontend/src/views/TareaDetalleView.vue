@@ -2,7 +2,7 @@
 import { abrirArchivo } from '@/lib/archivos'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { useDocumentosStore } from '@/stores/documentos'
 import { useEstudianteStore } from '@/stores/estudiante'
 import { documentoEtapaLabel, type TipoDocumento } from '@/models/documento.model'
@@ -93,7 +93,7 @@ async function abrirMaterial(m: Material) {
       })
     }
   } catch (error) {
-    toast.error('No se pudo descargar', { description: apiErrorMessage(error) })
+    toast.error('No se pudo descargar', { description: mensajeErrorApi(error) })
   }
 }
 
@@ -112,7 +112,7 @@ async function entregar() {
     archivos.value = []
     comentario.value = ''
   } catch (error) {
-    toast.error('No se pudo enviar', { description: apiErrorMessage(error) })
+    toast.error('No se pudo enviar', { description: mensajeErrorApi(error) })
   } finally {
     enviando.value = false
   }
@@ -122,7 +122,7 @@ async function resolver(id: string) {
   try {
     await store.atenderObservacion(id)
   } catch (error) {
-    toast.error('No se pudo actualizar', { description: apiErrorMessage(error) })
+    toast.error('No se pudo actualizar', { description: mensajeErrorApi(error) })
   }
 }
 </script>

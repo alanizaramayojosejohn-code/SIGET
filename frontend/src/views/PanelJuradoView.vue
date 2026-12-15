@@ -21,7 +21,7 @@ const auth = useAuthStore()
 const store = useJuradoStore()
 const { porVotar, proximasSustentaciones } = storeToRefs(store)
 
-const nombre = computed(() => auth.user?.name.replace(/^(Mg\.|Dr\.|Dra\.)\s*/, '').split(' ')[0] ?? '')
+const nombre = computed(() => auth.user?.nombre.replace(/^(Mg\.|Dr\.|Dra\.)\s*/, '').split(' ')[0] ?? '')
 
 const dayFmt = (iso: string) => new Date(iso).getDate()
 const monthFmt = (iso: string) =>
@@ -64,7 +64,7 @@ const monthFmt = (iso: string) =>
               <span class="flex items-center gap-2 text-[12.5px] text-text-muted">
                 <UiAvatar :name="p.tesis.estudiante" size="xs" />
                 <span class="truncate">{{ p.tesis.estudiante }}</span>
-                <span class="text-text-subtle">· {{ p.documento.jury.votes }}/{{ p.documento.jury.total }} votos · {{ formatRelative(p.documento.updatedAt) }}</span>
+                <span class="text-text-subtle">· {{ p.documento.jurado.votos }}/{{ p.documento.jurado.total }} votos · {{ formatRelative(p.documento.actualizadoEn) }}</span>
               </span>
             </RouterLink>
           </li>

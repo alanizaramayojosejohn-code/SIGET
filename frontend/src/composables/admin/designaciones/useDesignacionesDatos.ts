@@ -1,25 +1,25 @@
 import { computed, onMounted, ref } from 'vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { asesorDe, avanceDe } from '@/models/tesis.mapper'
 import { listarTesis } from '@/services/tesis.service'
 import { listarCargaDocente, listarUsuarios } from '@/services/usuarios.service'
-import type { Advisor, PendingAdvisor, PendingJury } from '@/models/vistas.model'
+import type { AsesorCarga, AsesorPendiente, JuradoPendiente } from '@/models/vistas.model'
 import { CERRADAS } from './designaciones.utils'
 
 /** Todos los estudiantes, tengan o no tesis, para poder asignarles tutor por adelantado. */
-export interface AssignmentStudent {
+export interface EstudianteAsignacion {
   id: string
   name: string
   code: string
-  thesisId: string | null
-  thesisCode: string | null
-  thesisTitle: string | null
-  hasAdvisor: boolean
+  tesisId: string | null
+  codigoTesis: string | null
+  tituloTesis: string | null
+  tieneAsesor: boolean
 }
 
 /** Carga desde la API: carga docente, bandejas (sin asesor / sin jurado) y estudiantes asignables. */
 export function useDesignacionesDatos() {
-  const advisors = ref<Advisor[]>([])
+  const advisors = ref<AsesorCarga[]>([])
   /** Docentes y jurados activos entre los que se elige el jurado. */
   const jurors = ref<{ id: string; name: string; area: string }[]>([])
   const capacity = ref(8)
@@ -28,32 +28,32 @@ export function useDesignacionesDatos() {
 
   // ── Bandeja: propuestas sin asesor ─────────────────────────
 
-  const pendingAdvisors = ref<PendingAdvisor[]>([])
+  const asesoresPendientes = ref<AsesorPendiente[]>([])
 
   /** Código de cada tesis por id: sirve para rotular el historial de designaciones. */
   const codigosTesis = ref(new Map<string, string>())
 
-  const assignmentStudents = ref<AssignmentStudent[]>([])
+  const estudiantesAsignacion = ref<EstudianteAsignacion[]>([])
 
   // ── Bandeja: expedientes sin jurado ────────────────────────
 
-  const pendingJury = ref<PendingJury[]>([])
+  const juradosPendientes = ref<JuradoPendiente[]>([])
 
   // ── Carga desde la API ─────────────────────────────────────
 
   const loading = ref(true)
-  const loadError = ref('')
+  const errorDeCarga = ref('')
 
-  async function loadAll() {
+  async function cargarTodo() {
     loading.value = true
-    loadError.value = ''
+    errorDeCarga.value = ''
     try {
       // Una sola carga de tesis y de usuarios: las bandejas se derivan de ellas en el cliente.
       const [load, todosUsuarios, tesis] = await Promise.all([listarCargaDocente(), listarUsuarios(), listarTesis()])
-      const tieneRol = (u: { role: string; extraRoles?: string[] }, roles: string[]) =>
-        [u.role, ...(u.extraRoles ?? [])].some((r) => roles.includes(r))
+      const tieneRol = (u: { rol: string; rolesExtra?: string[] }, roles: string[]) =>
+        [u.rol, ...(u.rolesExtra ?? [])].some((r) => roles.includes(r))
       const users = todosUsuarios.filter((u) => tieneRol(u, ['docente', 'jurado']))
-      const estudiantes = todosUsuarios.filter((u) => u.role === 'universitario')
+      const estudiantes = todosUsuarios.filter((u) => u.rol === 'universitario')
       const sinAsesor = tesis.filter((t) => !asesorDe(t))
       codigosTesis.value = new Map(tesis.map((t) => [t.id, t.codigo]))
       capacity.value = load.capacidad
@@ -64,8 +64,8 @@ export function useDesignacionesDatos() {
         load: a.carga,
         capacity: a.capacidad,
       }))
-      jurors.value = users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name, area: u.area ?? '' }))
-      pendingAdvisors.value = sinAsesor
+      jurors.value = users.filter((u) => u.activo).map((u) => ({ id: u.id, name: u.nombre, area: u.area ?? '' }))
+      asesoresPendientes.value = sinAsesor
         .filter((t) => !CERRADAS.includes(t.estado))
         .map((t) => ({
           id: t.id,
@@ -74,10 +74,10 @@ export function useDesignacionesDatos() {
           student: t.estudiante.nombre,
           studentCode: t.estudiante.codigoEstudiante ?? '—',
           line: t.linea,
-          registeredAt: t.creadoEn,
+          registradoEn: t.creadoEn,
         }))
       // Perfiles (o proyectos) que ya pasaron al asesor y esperan que se designen los tribunales.
-      pendingJury.value = tesis
+      juradosPendientes.value = tesis
         .filter((t) => t.documentos.some((d) => d.estado === 'en_designacion'))
         .map((t) => ({
         id: t.id,
@@ -85,7 +85,7 @@ export function useDesignacionesDatos() {
         title: t.titulo,
         student: t.estudiante.nombre,
         advisor: asesorDe(t)?.nombre ?? 'Sin asesor',
-        advisorId: asesorDe(t)?.id ?? '',
+        asesorId: asesorDe(t)?.id ?? '',
         progress: avanceDe(t.estado),
         since: t.actualizadoEn,
         line: t.linea,
@@ -93,32 +93,32 @@ export function useDesignacionesDatos() {
         stage: t.documentos.find((d) => d.estado === 'en_designacion')!.tipo,
       }))
       const tesisPorEstudiante = new Map(tesis.map((t) => [t.estudiante.id, t]))
-      assignmentStudents.value = estudiantes
-        .filter((u) => u.active)
+      estudiantesAsignacion.value = estudiantes
+        .filter((u) => u.activo)
         .map((u) => {
           const t = tesisPorEstudiante.get(u.id)
           return {
             id: u.id,
-            name: u.name,
-            code: u.studentCode ?? '—',
-            thesisId: t?.id ?? null,
-            thesisCode: t?.codigo ?? null,
-            thesisTitle: t?.titulo ?? null,
-            hasAdvisor: Boolean(t && asesorDe(t)),
+            name: u.nombre,
+            code: u.codigoEstudiante ?? '—',
+            tesisId: t?.id ?? null,
+            codigoTesis: t?.codigo ?? null,
+            tituloTesis: t?.titulo ?? null,
+            tieneAsesor: Boolean(t && asesorDe(t)),
           }
         })
         .sort(
           (a, b) =>
-            Number(a.hasAdvisor) - Number(b.hasAdvisor) || a.name.localeCompare(b.name, 'es'),
+            Number(a.tieneAsesor) - Number(b.tieneAsesor) || a.name.localeCompare(b.name, 'es'),
         )
     } catch (error) {
-      loadError.value = apiErrorMessage(error, 'No se pudieron cargar las designaciones.')
+      errorDeCarga.value = mensajeErrorApi(error, 'No se pudieron cargar las designaciones.')
     } finally {
       loading.value = false
     }
   }
 
-  onMounted(loadAll)
+  onMounted(cargarTodo)
 
   return {
     advisors,
@@ -126,11 +126,11 @@ export function useDesignacionesDatos() {
     codigosTesis,
     capacity,
     withoutQuota,
-    pendingAdvisors,
-    pendingJury,
-    assignmentStudents,
+    asesoresPendientes,
+    juradosPendientes,
+    estudiantesAsignacion,
     loading,
-    loadError,
-    loadAll,
+    errorDeCarga,
+    cargarTodo,
   }
 }

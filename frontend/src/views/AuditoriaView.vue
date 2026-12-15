@@ -16,7 +16,7 @@ import {
   UiTable,
   formatDateTime,
   formatRelative,
-  roleMeta,
+  metaRol,
   type BadgeTone,
   type SelectOption,
   type TableColumn,
@@ -24,10 +24,10 @@ import {
 
 const router = useRouter()
 
-const accionTone: Record<AuditoriaApi['action'], BadgeTone> = {
-  create: 'success',
-  update: 'info',
-  delete: 'danger',
+const accionTone: Record<AuditoriaApi['accion'], BadgeTone> = {
+  crear: 'success',
+  actualizar: 'info',
+  eliminar: 'danger',
 }
 
 // ── Filtros y carga paginada ─────────────────────────────────
@@ -38,7 +38,7 @@ const entidadOpciones: SelectOption[] = [
 ]
 const accionOpciones: SelectOption[] = [
   { value: '', label: 'Todas las acciones' },
-  ...(Object.keys(accionLabel) as AuditoriaApi['action'][]).map((value) => ({ value, label: accionLabel[value] })),
+  ...(Object.keys(accionLabel) as AuditoriaApi['accion'][]).map((value) => ({ value, label: accionLabel[value] })),
 ]
 
 const { POR_PAGINA, entidad, accion, pagina, filas, total, cargando, errorCarga, hayFiltros, cargar, limpiar } = useAuditoria()
@@ -107,28 +107,28 @@ function abrirExpediente(id: string) {
       @row-click="(row: AuditoriaApi) => (detalle = row)"
     >
       <template #cell-at="{ row }">
-        <span class="text-[12.5px] text-text" :title="formatDateTime(row.at)">{{ formatRelative(row.at) }}</span>
+        <span class="text-[12.5px] text-text" :title="formatDateTime(row.en)">{{ formatRelative(row.en) }}</span>
       </template>
       <template #cell-actor="{ row }">
         <div v-if="row.actor" class="flex min-w-0 items-center gap-2">
-          <UiAvatar :name="row.actor.name" size="xs" />
+          <UiAvatar :name="row.actor.nombre" size="xs" />
           <span class="min-w-0">
-            <span class="block truncate text-[12.5px] font-medium text-text">{{ row.actor.name }}</span>
-            <span class="block text-[11px] text-text-subtle">{{ roleMeta[row.actor.role as keyof typeof roleMeta]?.label }}</span>
+            <span class="block truncate text-[12.5px] font-medium text-text">{{ row.actor.nombre }}</span>
+            <span class="block text-[11px] text-text-subtle">{{ metaRol[row.actor.rol as keyof typeof metaRol]?.label }}</span>
           </span>
         </div>
         <span v-else class="text-[12.5px] text-text-subtle">Sistema</span>
       </template>
       <template #cell-entity="{ row }">
-        <span class="text-[12.5px] text-text">{{ entidadLabel[row.entity] ?? row.entity }}</span>
+        <span class="text-[12.5px] text-text">{{ entidadLabel[row.entidad] ?? row.entidad }}</span>
       </template>
       <template #cell-action="{ row }">
-        <UiBadge size="sm" :tone="accionTone[row.action as AuditoriaApi['action']]">
-          {{ accionLabel[row.action as AuditoriaApi['action']] }}
+        <UiBadge size="sm" :tone="accionTone[row.accion as AuditoriaApi['accion']]">
+          {{ accionLabel[row.accion as AuditoriaApi['accion']] }}
         </UiBadge>
       </template>
       <template #cell-changes="{ row }">
-        <span class="line-clamp-2 text-[12px] text-text-muted">{{ resumenCambios(row.changes) || '—' }}</span>
+        <span class="line-clamp-2 text-[12px] text-text-muted">{{ resumenCambios(row.cambios) || '—' }}</span>
       </template>
       <template #footer>
         <UiPagination v-model="pagina" :total="total" :per-page="POR_PAGINA" />
@@ -137,8 +137,8 @@ function abrirExpediente(id: string) {
 
     <UiModal
       v-model:open="detalleAbierto"
-      :title="detalle ? `${entidadLabel[detalle.entity] ?? detalle.entity} · ${accionLabel[detalle.action]}` : ''"
-      :description="detalle ? `${detalle.actor?.name ?? 'Sistema'} · ${formatDateTime(detalle.at)}` : ''"
+      :title="detalle ? `${entidadLabel[detalle.entidad] ?? detalle.entidad} · ${accionLabel[detalle.accion]}` : ''"
+      :description="detalle ? `${detalle.actor?.nombre ?? 'Sistema'} · ${formatDateTime(detalle.en)}` : ''"
       icon="history"
       size="lg"
     >
@@ -152,21 +152,21 @@ function abrirExpediente(id: string) {
             </tr>
           </thead>
           <tbody class="divide-y divide-border-subtle">
-            <tr v-for="(c, campo) in detalle.changes" :key="campo">
+            <tr v-for="(c, campo) in detalle.cambios" :key="campo">
               <td class="py-2 pr-3 font-mono text-[11.5px] text-text">{{ campo }}</td>
-              <td class="py-2 pr-3 break-all text-text-muted">{{ valor(c.from) }}</td>
-              <td class="py-2 break-all text-text">{{ valor(c.to) }}</td>
+              <td class="py-2 pr-3 break-all text-text-muted">{{ valor(c.desde) }}</td>
+              <td class="py-2 break-all text-text">{{ valor(c.hasta) }}</td>
             </tr>
           </tbody>
         </table>
-        <p class="mt-3 font-mono text-[11px] text-text-subtle">ID de la entidad: {{ detalle.entityId }}</p>
+        <p class="mt-3 font-mono text-[11px] text-text-subtle">ID de la entidad: {{ detalle.entidadId }}</p>
       </div>
       <template #footer>
         <UiButton
-          v-if="detalle?.thesisId"
+          v-if="detalle?.tesisId"
           variant="secondary"
           icon="external-link"
-          @click="abrirExpediente(detalle.thesisId)"
+          @click="abrirExpediente(detalle.tesisId)"
         >
           Abrir expediente
         </UiButton>

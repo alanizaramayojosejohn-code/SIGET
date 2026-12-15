@@ -3,45 +3,45 @@ import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import request from 'supertest';
 import type { DataSource } from 'typeorm';
-import { createApp } from '../src/app.js';
-import { AccountExistsError, AccountProvisioner } from '../src/core/auth/account-provisioner.js';
-import { TokenVerifier, type VerifiedToken } from '../src/core/auth/token-verifier.js';
-import { UnauthorizedError } from '../src/core/http/errors.js';
+import { crearApp } from '../src/app.js';
+import { ErrorCuentaExistente, AprovisionadorCuentas } from '../src/core/autenticacion/aprovisionador-cuentas.js';
+import { VerificadorToken, type TokenVerificado } from '../src/core/autenticacion/verificador-token.js';
+import { ErrorNoAutenticado } from '../src/core/http/errores.js';
 import { CHECKLIST_PERFIL } from '../src/modules/documentos/checklist-perfil.js';
 
 /** Token simulado: `uid|correo|verificado|nombre` (cualquier otro texto es inválido). */
-class FakeVerifier extends TokenVerifier {
-  async verify(token: string): Promise<VerifiedToken> {
-    const [uid, email, verified, name] = token.split('|');
-    if (!uid || !email) throw new UnauthorizedError('Token inválido o vencido');
-    return { uid, email, emailVerified: verified === 'true', name: name ? decodeURIComponent(name) : undefined };
+class VerificadorFalso extends VerificadorToken {
+  async verificar(token: string): Promise<TokenVerificado> {
+    const [uid, correo, verificado, nombre] = token.split('|');
+    if (!uid || !correo) throw new ErrorNoAutenticado('Token inválido o vencido');
+    return { uid, correo: correo, correoVerificado: verificado === 'true', nombre: nombre ? decodeURIComponent(nombre) : undefined };
   }
 }
 
 /** Cuentas de Firebase simuladas: guarda lo que se crea y las contraseñas, sin tocar Firebase. */
-export class FakeProvisioner extends AccountProvisioner {
-  accounts = new Map<string, { uid: string; email: string; password: string; name: string }>();
+export class AprovisionadorFalso extends AprovisionadorCuentas {
+  cuentas = new Map<string, { uid: string; correo: string; password: string; nombre: string }>();
   private next = 1;
 
-  async createAccount({ email, password, name }: { email: string; password: string; name: string }) {
-    if ([...this.accounts.values()].some((a) => a.email === email)) throw new AccountExistsError(email);
+  async crearCuenta({ correo, password, nombre }: { correo: string; password: string; nombre: string }) {
+    if ([...this.cuentas.values()].some((a) => a.correo === correo)) throw new ErrorCuentaExistente(correo);
     const uid = 'fb-' + this.next++;
-    this.accounts.set(uid, { uid, email, password, name });
+    this.cuentas.set(uid, { uid, correo, password, nombre });
     return uid;
   }
 
-  async setPassword(uid: string, password: string) {
-    const account = this.accounts.get(uid);
+  async fijarPassword(uid: string, password: string) {
+    const account = this.cuentas.get(uid);
     if (account) account.password = password;
   }
 
-  async deleteAccount(uid: string) {
-    this.accounts.delete(uid);
+  async eliminarCuenta(uid: string) {
+    this.cuentas.delete(uid);
   }
 }
 
-export const token = (uid: string, email: string, verified = true, name = '') =>
-  `${uid}|${email}|${verified}|${encodeURIComponent(name)}`;
+export const token = (uid: string, correo: string, verificado = true, nombre = '') =>
+  `${uid}|${correo}|${verificado}|${encodeURIComponent(nombre)}`;
 
 export const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
 
@@ -50,11 +50,11 @@ export const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
  * cliente supertest y las cuentas simuladas. `app.get` sustituye al localizador
  * de providers de Nest para los tests que necesitan la instancia falsa.
  */
-export async function createTestApp() {
-  const accounts = new FakeProvisioner();
-  const { app: expressApp, db } = await createApp({
-    verifier: new FakeVerifier(),
-    accounts,
+export async function crearAppDePrueba() {
+  const cuentas = new AprovisionadorFalso();
+  const { app: expressApp, db } = await crearApp({
+    verificador: new VerificadorFalso(),
+    cuentas: cuentas,
   });
 
   const app = {
@@ -62,23 +62,23 @@ export async function createTestApp() {
       await db.destroy();
     },
     get: (tokenRef: unknown): unknown => {
-      if (tokenRef === AccountProvisioner) return accounts;
+      if (tokenRef === AprovisionadorCuentas) return cuentas;
       throw new Error('Servicio no disponible en el harness de pruebas');
     },
   };
 
-  return { app, db, accounts, http: () => request(expressApp) };
+  return { app, db, cuentas, http: () => request(expressApp) };
 }
 
 /**
  * Deja el proyecto de la tesis como aprobado por el jurado sin recorrer todo el flujo
  * de documentos. Útil en los tests de defensas, que no prueban esa etapa.
  */
-export async function aprobarProyecto(db: DataSource, thesisId: string) {
+export async function aprobarProyecto(db: DataSource, tesisId: string) {
   await db.query(
-    `INSERT INTO "thesis_documents" ("id", "thesis_id", "type", "status", "current_version")
+    `INSERT INTO "documentos_tesis" ("id", "tesis_id", "tipo", "estado", "version_actual")
      VALUES ($1, $2, 'proyecto', 'aprobado_jurado', 1)`,
-    [randomUUID(), thesisId],
+    [randomUUID(), tesisId],
   );
 }
 
@@ -95,8 +95,8 @@ export function checklistPerfil(cambios: Record<string, { valor: 'corregir' | 'n
 }
 
 /** Vacía las tablas de negocio, los archivos subidos y el contador de códigos de expediente. */
-export async function resetDatabase(db: DataSource) {
-  await db.query('TRUNCATE TABLE "notifications", "research_lines", "academic_periods", "defenses", "jury_members", "events", "thesis_documents", "tasks", "assignments", "thesis_tutors", "theses", "users" CASCADE');
+export async function reiniciarBaseDatos(db: DataSource) {
+  await db.query('TRUNCATE TABLE "notificaciones", "lineas_investigacion", "periodos_academicos", "defensas", "miembros_jurado", "eventos", "documentos_tesis", "tareas", "asignaciones", "tesis_tutores", "tesis", "usuarios" CASCADE');
   await rm(process.env.UPLOADS_DIR!, { recursive: true, force: true });
-  await db.query('ALTER SEQUENCE thesis_code_seq RESTART WITH 1');
+  await db.query('ALTER SEQUENCE codigo_tesis_seq RESTART WITH 1');
 }

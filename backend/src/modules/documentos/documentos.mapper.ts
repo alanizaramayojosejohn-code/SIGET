@@ -10,58 +10,58 @@ export const porVersion = (a: AvanceDocumento, b: AvanceDocumento) => a.version 
 export function vistaObservacion(o: ObservacionAvance) {
   return {
     id: o.id,
-    detail: o.detail,
-    kind: o.kind,
-    page: o.page,
-    anchor: o.anchor,
-    blocking: o.blocking,
-    status: o.status,
-    reply: o.reply,
-    repliedAt: o.repliedAt,
-    resolvedAt: o.resolvedAt,
-    createdAt: o.createdAt,
-    author: { id: o.author.id, name: o.author.name },
-    resolver: o.resolver ? { id: o.resolver.id, name: o.resolver.name } : null,
+    detalle: o.detalle,
+    tipo: o.tipo,
+    pagina: o.pagina,
+    anclaje: o.anclaje,
+    bloqueante: o.bloqueante,
+    estado: o.estado,
+    respuesta: o.respuesta,
+    respondidaEn: o.respondidaEn,
+    resueltaEn: o.resueltaEn,
+    creadoEn: o.creadoEn,
+    autor: { id: o.autor.id, nombre: o.autor.nombre },
+    resolutor: o.resolutor ? { id: o.resolutor.id, nombre: o.resolutor.nombre } : null,
   };
 }
 
 export function vistaAvance(a: AvanceDocumento) {
-  const observaciones = [...(a.observations ?? [])].sort(
-    (x, y) => x.createdAt.getTime() - y.createdAt.getTime() || x.id.localeCompare(y.id),
+  const observaciones = [...(a.observaciones ?? [])].sort(
+    (x, y) => x.creadoEn.getTime() - y.creadoEn.getTime() || x.id.localeCompare(y.id),
   );
   return {
     id: a.id,
     version: a.version,
-    originalName: a.originalName,
-    mimeType: a.mimeType,
-    sizeBytes: a.sizeBytes,
-    comment: a.comment,
+    nombreOriginal: a.nombreOriginal,
+    tipoMime: a.tipoMime,
+    tamanoBytes: a.tamanoBytes,
+    comentario: a.comentario,
     origen: a.origen,
-    taskId: a.taskId,
-    uploadedAt: a.createdAt,
-    reviewStatus: a.reviewStatus,
-    reviewedAt: a.reviewedAt,
-    openObservations: observaciones.filter((o) => ABIERTAS.includes(o.status)).length,
-    observations: observaciones.map(vistaObservacion),
+    tareaId: a.tareaId,
+    subidoEn: a.creadoEn,
+    estadoRevision: a.estadoRevision,
+    revisadoEn: a.revisadoEn,
+    observacionesAbiertas: observaciones.filter((o) => ABIERTAS.includes(o.estado)).length,
+    observaciones: observaciones.map(vistaObservacion),
   };
 }
 
 const vistaVoto = (v: VotoEnvio) => ({
   id: v.id,
-  stage: 'jurado' as const,
+  etapa: 'jurado' as const,
   decision: v.decision,
-  comment: v.comment,
+  comentario: v.comentario,
   checklist: v.checklist ?? null,
-  createdAt: v.createdAt,
-  actor: { id: v.actor.id, name: v.actor.name, role: v.actor.role },
+  creadoEn: v.creadoEn,
+  actor: { id: v.actor.id, nombre: v.actor.nombre, rol: v.actor.rol },
 });
 
 const vistaEnvio = (e: EnvioFormal) => ({
   id: e.id,
   version: e.version,
-  status: e.estado,
-  advanceId: e.advanceId,
-  sentAt: e.createdAt,
+  estado: e.estado,
+  avanceId: e.avanceId,
+  enviadoEn: e.creadoEn,
 });
 
 const porVersionEnvio = (a: EnvioFormal, b: EnvioFormal) => a.version - b.version;
@@ -76,7 +76,7 @@ export function vistaDocumento(doc: DocumentoTesis, juradoIds: string[], conAses
   const avances = [...(doc.avances ?? [])].sort(porVersion);
   const envios = [...(doc.envios ?? [])].sort(porVersionEnvio);
   const ultimoEnvio = envios.at(-1) ?? null;
-  const enviados = new Map(envios.map((e) => [e.advanceId, e.version]));
+  const enviados = new Map(envios.map((e) => [e.avanceId, e.version]));
 
   const votos = (ultimoEnvio?.votos ?? []).filter((v) => juradoIds.includes(v.actorId));
   /** Votos de la ronda anterior (la que se devolvió): sirven para precargar la nueva revisión. */
@@ -89,45 +89,45 @@ export function vistaDocumento(doc: DocumentoTesis, juradoIds: string[], conAses
     enviable &&
     !enviados.has(a.id) &&
     (!conAsesor ||
-      (a.reviewStatus === 'revisado' && !(a.observations ?? []).some((o) => o.blocking && ABIERTAS.includes(o.status))));
+      (a.estadoRevision === 'revisado' && !(a.observaciones ?? []).some((o) => o.bloqueante && ABIERTAS.includes(o.estado))));
 
   const vistas = avances.map((a) => ({
     ...vistaAvance(a),
     /** Versión del envío formal que usó este avance, o `null` si sigue siendo un borrador. */
-    sentVersion: enviados.get(a.id) ?? null,
+    versionEnviada: enviados.get(a.id) ?? null,
     /** El estudiante puede enviar formalmente este avance ahora. */
-    sendable: avanceEnviable(a),
+    enviable: avanceEnviable(a),
   }));
 
   return {
     id: doc.id,
     tipo: doc.tipo,
     estado: doc.estado,
-    currentVersion: doc.currentVersion,
-    approvedAdvanceId: ultimoEnvio?.advanceId ?? null,
-    createdAt: doc.createdAt,
-    updatedAt: doc.updatedAt,
+    versionActual: doc.versionActual,
+    avanceAprobadoId: ultimoEnvio?.avanceId ?? null,
+    creadoEn: doc.creadoEn,
+    actualizadoEn: doc.actualizadoEn,
     avances: vistas,
-    latestAdvance: vistas.at(-1) ?? null,
-    openObservations: avances
-      .flatMap((a) => a.observations ?? [])
-      .filter((o) => ABIERTAS.includes(o.status)).length,
-    submissions: envios.map(vistaEnvio),
-    canSend: vistas.some((v) => v.sendable),
-    jury: {
+    ultimoAvance: vistas.at(-1) ?? null,
+    observacionesAbiertas: avances
+      .flatMap((a) => a.observaciones ?? [])
+      .filter((o) => ABIERTAS.includes(o.estado)).length,
+    envios: envios.map(vistaEnvio),
+    puedeEnviar: vistas.some((v) => v.enviable),
+    jurado: {
       total: totalJurado,
-      votes: votos.length,
-      approvals: aprobaciones,
-      observed: observaciones,
+      votos: votos.length,
+      aprobaciones,
+      observados: observaciones,
       /** Se aprueba solo cuando todos los miembros aprueban; basta un voto observado para devolverlo. */
-      result:
+      resultado:
         totalJurado > 0 && votos.length >= totalJurado
           ? aprobaciones === totalJurado
             ? 'aprobado'
             : 'observado'
           : 'pendiente',
-      decisions: votos.map(vistaVoto),
-      previousDecisions: votosPrevios.map(vistaVoto),
+      dictamenes: votos.map(vistaVoto),
+      dictamenesPrevios: votosPrevios.map(vistaVoto),
     },
   };
 }

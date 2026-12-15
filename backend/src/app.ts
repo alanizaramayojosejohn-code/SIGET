@@ -2,54 +2,54 @@ import cors from 'cors';
 import express from 'express';
 import { pinoHttp } from 'pino-http';
 import type { DataSource } from 'typeorm';
-import { loadConfig, type AppConfig } from './config/env.js';
-import { buildContainer } from './container.js';
-import type { AccountProvisioner } from './core/auth/account-provisioner.js';
-import { FirebaseAccountProvisioner } from './core/auth/firebase-account-provisioner.js';
-import { FirebaseTokenVerifier } from './core/auth/firebase-token-verifier.js';
-import type { TokenVerifier } from './core/auth/token-verifier.js';
-import { mountDocs } from './core/http/docs.js';
-import { errorHandler, notFound } from './core/http/error-handler.js';
-import { logger } from './core/logger.js';
-import { createDataSource } from './db/data-source.js';
+import { cargarConfig, type ConfigApp } from './config/entorno.js';
+import { construirContenedor } from './container.js';
+import type { AprovisionadorCuentas } from './core/autenticacion/aprovisionador-cuentas.js';
+import { AprovisionadorCuentasFirebase } from './core/autenticacion/aprovisionador-cuentas-firebase.js';
+import { VerificadorTokenFirebase } from './core/autenticacion/verificador-token-firebase.js';
+import type { VerificadorToken } from './core/autenticacion/verificador-token.js';
+import { montarDocs } from './core/http/documentacion.js';
+import { manejadorErrores, noEncontrado } from './core/http/manejador-errores.js';
+import { registrador } from './core/registrador.js';
+import { crearDataSource } from './db/fuente-datos.js';
 
-export interface CreateAppOptions {
-  config?: AppConfig;
+export interface OpcionesApp {
+  config?: ConfigApp;
   db?: DataSource;
-  verifier?: TokenVerifier;
-  accounts?: AccountProvisioner;
+  verificador?: VerificadorToken;
+  cuentas?: AprovisionadorCuentas;
 }
 
-export interface CreatedApp {
+export interface AppCreada {
   app: express.Express;
   db: DataSource;
-  config: AppConfig;
+  config: ConfigApp;
 }
 
 /**
  * Construye la app Express. Acepta dependencias ya creadas para poder
  * sustituirlas en las pruebas (verificador y provisión de Firebase falsos).
  */
-export async function createApp(options: CreateAppOptions = {}): Promise<CreatedApp> {
-  const config = options.config ?? loadConfig();
-  const db = options.db ?? (await createDataSource(config));
-  const verifier = options.verifier ?? new FirebaseTokenVerifier(config);
-  const accounts = options.accounts ?? new FirebaseAccountProvisioner(config);
+export async function crearApp(options: OpcionesApp = {}): Promise<AppCreada> {
+  const config = options.config ?? cargarConfig();
+  const db = options.db ?? (await crearDataSource(config));
+  const verificador = options.verificador ?? new VerificadorTokenFirebase(config);
+  const cuentas = options.cuentas ?? new AprovisionadorCuentasFirebase(config);
 
-  const { api } = buildContainer({ config, db, verifier, accounts });
+  const { api } = construirContenedor({ config, db, verificador, cuentas });
 
   const app = express();
   app.disable('x-powered-by');
-  app.use(pinoHttp({ logger }));
+  app.use(pinoHttp({ logger: registrador }));
   app.use(cors({ origin: config.corsOrigins, credentials: true }));
   app.use(express.json({ limit: '100kb' }));
   app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
   app.use('/api', api);
-  mountDocs(app);
+  montarDocs(app);
 
-  app.use(notFound);
-  app.use(errorHandler);
+  app.use(noEncontrado);
+  app.use(manejadorErrores);
 
   return { app, db, config };
 }

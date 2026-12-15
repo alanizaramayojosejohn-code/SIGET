@@ -28,7 +28,7 @@ const filas = computed<Fila[]>(() => {
   for (const doc of [docs?.perfil, docs?.proyecto]) {
     if (!doc) continue
     for (const a of doc.avances) {
-      lista.push({ id: a.id, fecha: a.uploadedAt, tipo: doc.tipo, avance: a, tarea: store.tareaPorId(a.taskId) })
+      lista.push({ id: a.id, fecha: a.subidoEn, tipo: doc.tipo, avance: a, tarea: store.tareaPorId(a.tareaId) })
     }
   }
   for (const { tarea } of store.asignacionesDe(props.estudiante.id)) {
@@ -86,20 +86,20 @@ const origenDe = (f: Fila) => (f.avance?.origen === 'programada' ? `Tarea: ${f.t
             <div class="min-w-0 flex-1">
               <p class="truncate text-[13.5px] font-medium text-text">
                 {{ documentoEtapaLabel[f.tipo] }} · v{{ f.avance.version }}
-                <span class="font-normal text-text-subtle">· {{ f.avance.originalName }}</span>
+                <span class="font-normal text-text-subtle">· {{ f.avance.nombreOriginal }}</span>
               </p>
               <p class="truncate text-[12px] text-text-subtle">
                 {{ origenDe(f) }}
                 <template v-if="f.tarea"> · Límite {{ formatDate(f.tarea.limite) }}</template>
-                · {{ formatRelative(f.avance.uploadedAt) }}
+                · {{ formatRelative(f.avance.subidoEn) }}
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 sm:justify-end">
-              <UiBadge :tone="revision[f.avance.reviewStatus].tone" size="sm">{{ revision[f.avance.reviewStatus].label }}</UiBadge>
-              <UiBadge v-if="f.avance.openObservations" tone="danger" size="sm" icon="message-square">
-                {{ f.avance.openObservations }} abierta{{ f.avance.openObservations === 1 ? '' : 's' }}
+              <UiBadge :tone="revision[f.avance.estadoRevision].tone" size="sm">{{ revision[f.avance.estadoRevision].label }}</UiBadge>
+              <UiBadge v-if="f.avance.observacionesAbiertas" tone="danger" size="sm" icon="message-square">
+                {{ f.avance.observacionesAbiertas }} abierta{{ f.avance.observacionesAbiertas === 1 ? '' : 's' }}
               </UiBadge>
-              <UiBadge v-if="f.avance.sentVersion" tone="neutral" size="sm" icon="send">Enviado v{{ f.avance.sentVersion }}</UiBadge>
+              <UiBadge v-if="f.avance.versionEnviada" tone="neutral" size="sm" icon="send">Enviado v{{ f.avance.versionEnviada }}</UiBadge>
             </div>
           </RouterLink>
 

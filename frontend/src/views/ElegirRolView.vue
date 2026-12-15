@@ -1,27 +1,27 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { UserRole } from '@/models/usuario.model'
+import type { RolUsuario } from '@/models/usuario.model'
 import { useAuthStore } from '@/stores/auth'
-import { UiButton, UiIcon, UiLogo, roleMeta } from '@/ui'
+import { UiButton, UiIcon, UiLogo, metaRol } from '@/ui'
 
 const router = useRouter()
 const auth = useAuthStore()
 
-const descripcion: Record<UserRole, string> = {
+const descripcion: Record<RolUsuario, string> = {
   universitario: 'Tu proyecto, entregas y defensa.',
   docente: 'Asesoría y revisión de tus estudiantes.',
   jurado: 'Proyectos asignados, defensas y actas del tribunal.',
   administrador: 'Coordinación, usuarios y catálogos.',
 }
 
-const eligiendo = ref<UserRole | null>(null)
+const eligiendo = ref<RolUsuario | null>(null)
 
-async function elegir(role: UserRole) {
+async function elegir(role: RolUsuario) {
   if (eligiendo.value) return
   eligiendo.value = role
   try {
-    await auth.selectRole(role)
+    await auth.elegirRol(role)
     router.replace(auth.homePath)
   } finally {
     eligiendo.value = null
@@ -42,7 +42,7 @@ async function cancelar() {
         <div>
           <h1 class="font-display text-xl font-bold text-text">¿Con qué rol quieres ingresar?</h1>
           <p class="mt-1.5 text-[13.5px] leading-relaxed text-text-muted">
-            {{ auth.user?.name }}, tu cuenta tiene más de un rol. Puedes cambiar de rol en cualquier momento desde el
+            {{ auth.user?.nombre }}, tu cuenta tiene más de un rol. Puedes cambiar de rol en cualquier momento desde el
             menú de tu cuenta.
           </p>
         </div>
@@ -58,10 +58,10 @@ async function cancelar() {
           @click="elegir(role)"
         >
           <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary-soft-fg">
-            <UiIcon :name="roleMeta[role].icon" :size="19" />
+            <UiIcon :name="metaRol[role].icon" :size="19" />
           </span>
           <span class="min-w-0 flex-1">
-            <span class="block text-[14px] font-semibold text-text">{{ roleMeta[role].label }}</span>
+            <span class="block text-[14px] font-semibold text-text">{{ metaRol[role].label }}</span>
             <span class="block text-[12.5px] text-text-muted">{{ descripcion[role] }}</span>
           </span>
           <UiIcon

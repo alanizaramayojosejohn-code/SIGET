@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import AvanceDetalleModal from '@/components/avances/AvanceDetalleModal.vue'
 import TemaForm from '@/components/proyecto/TemaForm.vue'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { pasoActual, pasosConEstado } from '@/lib/etapas'
 import { modalidadLabel } from '@/models/tesis.mapper'
 import {
@@ -99,9 +99,9 @@ const enviable = computed(() => !!documento.value && ['en_desarrollo', 'observad
 const tieneAsesor = computed(() => !!tesis.value?.tutores.some((t) => t.rol === 'asesor'))
 
 /** Versiones que el tutor ya aprobó (o cualquiera, sin asesor) y aún no se enviaron. */
-const enviables = computed(() => (documento.value?.avances ?? []).filter((a) => a.sendable).reverse())
+const enviables = computed(() => (documento.value?.avances ?? []).filter((a) => a.enviable).reverse())
 const opciones = computed(() =>
-  enviables.value.map((a) => ({ value: a.id, label: `v${a.version} · ${a.originalName}` })),
+  enviables.value.map((a) => ({ value: a.id, label: `v${a.version} · ${a.nombreOriginal}` })),
 )
 
 const archivos = ref<File[]>([])
@@ -133,7 +133,7 @@ async function enviar() {
       icon: 'send',
     })
   } catch (error) {
-    toast.error('No se pudo enviar', { description: apiErrorMessage(error) })
+    toast.error('No se pudo enviar', { description: mensajeErrorApi(error) })
   } finally {
     enviando.value = false
   }
@@ -155,16 +155,16 @@ const envios = computed<FilaEnvio[]>(() =>
     .flatMap((tipo) => {
       const doc = docs.documentoDe(tipo)
       if (!doc) return []
-      const ultima = Math.max(0, ...doc.submissions.map((s) => s.version))
-      return doc.submissions.map<FilaEnvio>((envio) => ({
+      const ultima = Math.max(0, ...doc.envios.map((s) => s.version))
+      return doc.envios.map<FilaEnvio>((envio) => ({
         clave: envio.id,
         tipo,
         envio,
-        avance: doc.avances.find((a) => a.id === envio.advanceId) ?? null,
-        votos: envio.version === ultima ? doc.jury.decisions : [],
+        avance: doc.avances.find((a) => a.id === envio.avanceId) ?? null,
+        votos: envio.version === ultima ? doc.jurado.dictamenes : [],
       }))
     })
-    .sort((a, b) => new Date(b.envio.sentAt).getTime() - new Date(a.envio.sentAt).getTime()),
+    .sort((a, b) => new Date(b.envio.enviadoEn).getTime() - new Date(a.envio.enviadoEn).getTime()),
 )
 
 const estadoEnvio: Record<EstadoEnvio, { label: string; tono: 'info' | 'warning' | 'success'; icono: 'clock' | 'scale' | 'alert-triangle' | 'check-circle' }> = {
@@ -325,11 +325,11 @@ const filaActual = computed(() => envios.value.find((f) => f.clave === fila.valu
                     <UiBadge size="sm" tone="neutral">Versión {{ f.envio.version }}</UiBadge>
                   </span>
                   <span class="mt-0.5 block truncate text-[12px] text-text-subtle">
-                    {{ f.avance?.originalName ?? 'Documento' }} · enviado {{ formatRelative(f.envio.sentAt) }}
+                    {{ f.avance?.nombreOriginal ?? 'Documento' }} · enviado {{ formatRelative(f.envio.enviadoEn) }}
                   </span>
                 </span>
-                <UiBadge :tone="estadoEnvio[f.envio.status].tono" :icon="estadoEnvio[f.envio.status].icono" size="sm">
-                  {{ estadoEnvio[f.envio.status].label }}
+                <UiBadge :tone="estadoEnvio[f.envio.estado].tono" :icon="estadoEnvio[f.envio.estado].icono" size="sm">
+                  {{ estadoEnvio[f.envio.estado].label }}
                 </UiBadge>
                 <UiIcon name="chevron-right" :size="16" class="shrink-0 text-text-subtle" />
               </button>
@@ -373,7 +373,7 @@ const filaActual = computed(() => envios.value.find((f) => f.clave === fila.valu
       v-model:open="abierto"
       :avance="filaActual?.avance ?? null"
       :titulo="filaActual ? `${documentoEtapaLabel[filaActual.tipo]} · versión ${filaActual.envio.version}` : undefined"
-      :resultado="filaActual ? resultadoDe(filaActual.envio.status) : undefined"
+      :resultado="filaActual ? resultadoDe(filaActual.envio.estado) : undefined"
       :votos="filaActual?.votos"
       observaciones-de="Observaciones"
     />

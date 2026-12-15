@@ -2,7 +2,7 @@ import type { AsesorCargaApi, TesisApiCompleta } from '@/models/tesis.model'
 import { asesorDe } from '@/models/tesis.mapper'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { apiErrorMessage } from '@/lib/apiErrorMessage'
+import { mensajeErrorApi } from '@/lib/mensajeErrorApi'
 import { useExportar } from '@/composables/useExportar'
 import { aLineaDeTiempo, type AuditoriaApi } from '@/lib/historial'
 import { listarAuditoria } from '@/services/auditoria.service'
@@ -11,8 +11,8 @@ import { listarTesis } from '@/services/tesis.service'
 import { listarCargaDocente } from '@/services/usuarios.service'
 import {
   formatDateTime,
-  thesisFlow,
-  thesisStatusMeta,
+  flujoTesis,
+  metaEstadoTesis,
   useToast,
   type ChartDatum,
   type DropdownItem,
@@ -22,7 +22,7 @@ import {
   type EstadoTesis,
   type TimelineItem,
 } from '@/ui'
-import type { DefensaPanelApi, PendingItem, PendingKind, StatTile } from '@/models/vistas.model'
+import type { DefensaPanelApi, ElementoPendiente, TipoPendiente, StatTile } from '@/models/vistas.model'
 
 const CLOSED: EstadoTesis[] = ['aprobada', 'desaprobada', 'archivada']
 /** ¿Algún documento de etapa de la tesis está en este estado? */
@@ -52,43 +52,43 @@ export function usePanelAdministrador() {
   const advisorsApi = ref<AsesorCargaApi[]>([])
   const auditApi = ref<AuditoriaApi[]>([])
   const loading = ref(true)
-  const loadError = ref('')
+  const errorDeCarga = ref('')
   const lastUpdated = ref(new Date())
 
-  async function loadAll() {
+  async function cargarTodo() {
     loading.value = true
-    loadError.value = ''
+    errorDeCarga.value = ''
     try {
       const [theses, defenseList, load, auditoria] = await Promise.all([
         listarTesis(),
         listarDefensasGestion(),
         listarCargaDocente(),
         // La actividad es informativa: si la Auditoría falla, el resto del panel sigue funcionando.
-        listarAuditoria({ entidad: 'theses', limite: 8 }).catch(() => null),
+        listarAuditoria({ entidad: 'tesis', limite: 8 }).catch(() => null),
       ])
 
       thesesApi.value = theses
       defensesApi.value = defenseList
       advisorsApi.value = load.datos
-      auditApi.value = auditoria?.items ?? []
-      if (funnelPeriod.value === '') funnelPeriod.value = periodoReciente(theses)
+      auditApi.value = auditoria?.elementos ?? []
+      if (periodoEmbudo.value === '') periodoEmbudo.value = periodoReciente(theses)
       lastUpdated.value = new Date()
     } catch (error) {
-      loadError.value = apiErrorMessage(error, 'No se pudo cargar el panel.')
+      errorDeCarga.value = mensajeErrorApi(error, 'No se pudo cargar el panel.')
     } finally {
       loading.value = false
     }
   }
 
-  onMounted(loadAll)
+  onMounted(cargarTodo)
 
   // ── Indicadores ────────────────────────────────────────────
 
   const stats = computed<StatTile[]>(() => {
     const theses = thesesApi.value
-    const monthDefenses = defensesApi.value.filter((d) => sameMonth(d.startsAt, new Date()))
-    const withoutActa = defensesApi.value.filter((d) => d.status === 'realizada' && !d.acta.closed).length
-    const withoutAdvisor = theses.filter((t) => !asesorDe(t) && !CLOSED.includes(t.estado)).length
+    const monthDefenses = defensesApi.value.filter((d) => sameMonth(d.iniciaEn, new Date()))
+    const withoutActa = defensesApi.value.filter((d) => d.estado === 'realizada' && !d.acta.cerrada).length
+    const sinAsesorLista = theses.filter((t) => !asesorDe(t) && !CLOSED.includes(t.estado)).length
     return [
       { label: 'Expedientes activos', value: theses.filter((t) => !CLOSED.includes(t.estado)).length, icon: 'book-open', tone: 'primary' },
       { label: 'Con el tribunal', value: theses.filter((t) => docEn(t, 'en_revision_jurado')).length, icon: 'eye', tone: 'warning', hint: 'Perfiles y proyectos en revisión' },
@@ -101,9 +101,9 @@ export function usePanelAdministrador() {
       },
       {
         label: 'Propuestas sin asesor',
-        value: withoutAdvisor,
+        value: sinAsesorLista,
         icon: 'user-plus',
-        tone: withoutAdvisor ? 'danger' : 'success',
+        tone: sinAsesorLista ? 'danger' : 'success',
       },
     ]
   })
@@ -111,30 +111,30 @@ export function usePanelAdministrador() {
   // ── Embudo del periodo ─────────────────────────────────────
 
   /** Periodo del embudo: vacío = todos. Al cargar se elige el más reciente. */
-  const funnelPeriod = ref<string | number | null>('')
-  const periodOptions = computed<SelectOption[]>(() => [
+  const periodoEmbudo = ref<string | number | null>('')
+  const opcionesPeriodo = computed<SelectOption[]>(() => [
     { value: '', label: 'Todos los periodos' },
     ...[...new Set(thesesApi.value.map((t) => t.periodo))]
       .sort()
       .reverse()
       .map((periodo) => ({ value: periodo, label: periodo })),
   ])
-  const funnelTitle = computed(() => (funnelPeriod.value ? `Embudo del periodo ${funnelPeriod.value}` : 'Embudo general'))
+  const tituloEmbudo = computed(() => (periodoEmbudo.value ? `Embudo del periodo ${periodoEmbudo.value}` : 'Embudo general'))
 
   const funnelCounts = computed<Partial<Record<EstadoTesis, number>>>(() => {
     const counts: Partial<Record<EstadoTesis, number>> = {}
     for (const t of thesesApi.value) {
-      if (funnelPeriod.value && t.periodo !== funnelPeriod.value) continue
+      if (periodoEmbudo.value && t.periodo !== periodoEmbudo.value) continue
       counts[t.estado] = (counts[t.estado] ?? 0) + 1
     }
     return counts
   })
 
   const funnel = computed(() =>
-    thesisFlow.map((status) => ({
+    flujoTesis.map((status) => ({
       status,
       count: funnelCounts.value[status] ?? 0,
-      meta: thesisStatusMeta[status],
+      meta: metaEstadoTesis[status],
     })),
   )
 
@@ -149,14 +149,14 @@ export function usePanelAdministrador() {
 
   // ── Defensas por mes (últimos seis) ────────────────────────
 
-  const monthName = new Intl.DateTimeFormat('es-PE', { month: 'short' })
+  const nombreMes = new Intl.DateTimeFormat('es-PE', { month: 'short' })
   const defensesPerMonth = computed<ChartDatum[]>(() =>
     [0, 1, 2, 3, 4, 5].map((_, i) => {
       const date = new Date()
       date.setDate(1)
       date.setMonth(date.getMonth() - (5 - i))
-      const label = monthName.format(date).replace('.', '')
-      const value = defensesApi.value.filter((d) => d.status === 'realizada' && sameMonth(d.startsAt, date)).length
+      const label = nombreMes.format(date).replace('.', '')
+      const value = defensesApi.value.filter((d) => d.estado === 'realizada' && sameMonth(d.iniciaEn, date)).length
       return {
         key: `${date.getFullYear()}-${date.getMonth()}`,
         label: label.charAt(0).toUpperCase() + label.slice(1),
@@ -185,9 +185,9 @@ export function usePanelAdministrador() {
    * La bandeja se arma con el estado de cada expediente. La API no define plazos reglamentarios,
    * así que en lugar de «plazo» se muestra el último movimiento.
    */
-  const pending = computed<PendingItem[]>(() => {
-    const scheduled = new Set(defensesApi.value.map((d) => d.thesis.id))
-    const kindOf = (t: TesisApiCompleta): PendingKind | null => {
+  const pending = computed<ElementoPendiente[]>(() => {
+    const scheduled = new Set(defensesApi.value.map((d) => d.tesis.id))
+    const tipoDe = (t: TesisApiCompleta): TipoPendiente | null => {
       if (t.estado === 'propuesta') return 'dictamen'
       if (t.estado === 'observada') return 'revision'
       if (docEn(t, 'en_designacion')) return 'jurado'
@@ -195,7 +195,7 @@ export function usePanelAdministrador() {
       return null
     }
     return thesesApi.value.flatMap((t) => {
-      const kind = kindOf(t)
+      const kind = tipoDe(t)
       if (!kind) return []
       return [
         {
@@ -212,7 +212,7 @@ export function usePanelAdministrador() {
     })
   })
 
-  const count = (kind: PendingKind) => pending.value.filter((item) => item.kind === kind).length
+  const count = (kind: TipoPendiente) => pending.value.filter((item) => item.kind === kind).length
 
   const tabs = computed<TabItem[]>(() => [
     { value: 'dictamen', label: 'Temas por dictaminar', icon: 'clipboard-list', count: count('dictamen') },
@@ -221,7 +221,7 @@ export function usePanelAdministrador() {
     { value: 'programar', label: 'Por programar', icon: 'calendar-check', count: count('programar') },
   ])
 
-  const tab = ref<PendingKind>('dictamen')
+  const tab = ref<TipoPendiente>('dictamen')
 
   const visible = computed(() =>
     [...pending.value.filter((item) => item.kind === tab.value)].sort(
@@ -238,14 +238,14 @@ export function usePanelAdministrador() {
 
   // ── Navegación ─────────────────────────────────────────────
 
-  function openThesis(row: { id: string }) {
+  function abrirTesis(row: { id: string }) {
     router.push({ name: 'tesis-detalle', params: { id: row.id } })
   }
 
   /** Clic en la fila: las tesis por programar abren directamente el formulario de la defensa. */
-  function onRowClick(row: { id: string; kind?: PendingKind }) {
+  function alClicFila(row: { id: string; kind?: TipoPendiente }) {
     if (row.kind === 'programar') router.push({ path: '/gestion/sustentaciones', query: { tesis: row.id } })
-    else openThesis(row)
+    else abrirTesis(row)
   }
 
   const irADefensas = () => router.push('/gestion/sustentaciones')
@@ -255,43 +255,43 @@ export function usePanelAdministrador() {
 
   /** Programadas cuya fecha ya pasó y siguen sin darse por realizadas: no son «próximas». */
   const defensesOverdue = computed(
-    () => defensesApi.value.filter((d) => d.status === 'programada' && new Date(d.startsAt).getTime() < Date.now()).length,
+    () => defensesApi.value.filter((d) => d.estado === 'programada' && new Date(d.iniciaEn).getTime() < Date.now()).length,
   )
 
   const defenses = computed(() =>
     defensesApi.value
-      .filter((d) => d.status === 'programada' && new Date(d.startsAt).getTime() >= Date.now())
-      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+      .filter((d) => d.estado === 'programada' && new Date(d.iniciaEn).getTime() >= Date.now())
+      .sort((a, b) => a.iniciaEn.localeCompare(b.iniciaEn))
       .slice(0, 3)
       .map((d) => ({
         id: d.id,
-        code: d.thesis.code,
-        title: d.thesis.title,
-        student: d.student.name,
-        at: d.startsAt,
-        place: d.place,
-        mode: d.mode,
-        jury: d.jury.map((j) => j.name),
+        code: d.tesis.codigo,
+        title: d.tesis.titulo,
+        student: d.estudiante.nombre,
+        at: d.iniciaEn,
+        place: d.lugar,
+        mode: d.modalidad,
+        jury: d.jurado.map((j) => j.nombre),
       })),
   )
 
   // ── Carga de asesores ──────────────────────────────────────
 
   /** Los cinco con más carga relativa; el resto se consulta en Usuarios. */
-  const advisorLoad = computed(() =>
+  const cargaAsesor = computed(() =>
     [...advisorsApi.value]
       .sort((a, b) => b.carga / b.capacidad - a.carga / a.capacidad || a.nombre.localeCompare(b.nombre, 'es'))
       .slice(0, 5),
   )
 
   /** Tope por docente según el servidor (igual para todos); `null` mientras no haya datos. */
-  const advisorCapacity = computed(() => advisorsApi.value[0]?.capacidad ?? null)
+  const capacidadAsesor = computed(() => advisorsApi.value[0]?.capacidad ?? null)
 
   const withoutQuota = computed(
     () => advisorsApi.value.filter((advisor) => advisor.carga >= advisor.capacidad).length,
   )
 
-  function loadTone(pct: number) {
+  function tonoCarga(pct: number) {
     if (pct >= 100) return 'danger' as const
     if (pct >= 85) return 'warning' as const
     return 'accent' as const
@@ -304,21 +304,21 @@ export function usePanelAdministrador() {
     const entradas = auditApi.value.slice(0, 5)
     const codigos = new Map(thesesApi.value.map((t) => [t.id, t.codigo]))
     return aLineaDeTiempo(entradas).map((item, i) => {
-      const codigo = codigos.get(entradas[i].thesisId ?? entradas[i].entityId)
+      const codigo = codigos.get(entradas[i].tesisId ?? entradas[i].entidadId)
       return codigo ? { ...item, title: `${item.title} · ${codigo}` } : item
     })
   })
 
   // ── Exportaciones ──────────────────────────────────────────
 
-  const exportMenu: DropdownItem[] = [
+  const menuExportar: DropdownItem[] = [
     { header: 'Descargar' },
     { label: 'Resumen del periodo (PDF)', icon: 'file-text', value: 'summary' },
     { label: 'Expedientes activos (XLSX)', icon: 'bar-chart', value: 'active' },
     { label: 'Defensas programadas (PDF)', icon: 'calendar', value: 'defenses' },
   ]
 
-  async function onExport(item: DropdownItem) {
+  async function alExportar(item: DropdownItem) {
     if (item.value === 'summary') {
       imprimir({
         titulo: 'Resumen del periodo',
@@ -347,14 +347,14 @@ export function usePanelAdministrador() {
         { titulo: 'Título', valor: (t) => t.title, ancho: 60 },
         { titulo: 'Estudiante', valor: (t) => t.student, ancho: 30 },
         { titulo: 'Asesor', valor: (t) => t.advisor, ancho: 30 },
-        { titulo: 'Estado', valor: (t) => thesisStatusMeta[t.status].etiqueta, ancho: 16 },
+        { titulo: 'Estado', valor: (t) => metaEstadoTesis[t.status].etiqueta, ancho: 16 },
         { titulo: 'Último movimiento', valor: (t) => formatDateTime(t.updatedAt), ancho: 20 },
       ], active)
     } else if (item.value === 'defenses') {
       const list = defensesApi.value
-        .filter((d) => d.status === 'programada')
-        .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-        .map((d) => ({ code: d.thesis.code, student: d.student.name, at: d.startsAt, place: d.place, jury: d.jury.map((j) => j.name) }))
+        .filter((d) => d.estado === 'programada')
+        .sort((a, b) => a.iniciaEn.localeCompare(b.iniciaEn))
+        .map((d) => ({ code: d.tesis.codigo, student: d.estudiante.nombre, at: d.iniciaEn, place: d.lugar, jury: d.jurado.map((j) => j.nombre) }))
       imprimir({
         titulo: 'Defensas programadas',
         subtitulo: `${list.length} programada${list.length === 1 ? '' : 's'}`,
@@ -366,9 +366,9 @@ export function usePanelAdministrador() {
 
   return {
     loading,
-    loadError,
+    errorDeCarga,
     lastUpdated,
-    loadAll,
+    cargarTodo,
     stats,
     funnelChart,
     tabs,
@@ -376,22 +376,22 @@ export function usePanelAdministrador() {
     pending,
     visible,
     columns,
-    openThesis,
-    onRowClick,
+    abrirTesis,
+    alClicFila,
     defenses,
     defensesPerMonth,
     verdicts,
-    advisorLoad,
+    cargaAsesor,
     withoutQuota,
-    loadTone,
+    tonoCarga,
     activity,
-    exportMenu,
-    onExport,
+    menuExportar,
+    alExportar,
     defensesOverdue,
-    advisorCapacity,
-    funnelPeriod,
-    funnelTitle,
-    periodOptions,
+    capacidadAsesor,
+    periodoEmbudo,
+    tituloEmbudo,
+    opcionesPeriodo,
     irADefensas,
     irAAuditoria,
   }

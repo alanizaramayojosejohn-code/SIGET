@@ -15,39 +15,39 @@ export type EstadoObservacion = 'abierta' | 'atendida' | 'resuelta' | 'descartad
 
 /** Zona del documento a la que se ancla una observación (coordenadas normalizadas 0–1). */
 export interface AnclajeObservacion {
-  page?: number
+  pagina?: number
   x?: number
   y?: number
-  width?: number
-  height?: number
-  quote?: string
+  ancho?: number
+  alto?: number
+  cita?: string
 }
 
 /** Zona elegida en el visor para una observación nueva (coordenadas normalizadas 0–1 dentro de la página). */
 export interface AnclajeNuevo {
   /** Ausente cuando se ancla por cita en un DOCX (no tiene páginas). */
-  page?: number
-  quote?: string
+  pagina?: number
+  cita?: string
   x?: number
   y?: number
-  width?: number
-  height?: number
+  ancho?: number
+  alto?: number
 }
 
 export interface ObservacionDocumentoApi {
   id: string
-  detail: string
-  kind: 'general' | 'anclada'
-  page: number | null
-  anchor: AnclajeObservacion | null
-  blocking: boolean
-  status: EstadoObservacion
-  reply: string
-  repliedAt: string | null
-  resolvedAt: string | null
-  createdAt: string
-  author: { id: string; name: string }
-  resolver: { id: string; name: string } | null
+  detalle: string
+  tipo: 'general' | 'anclada'
+  pagina: number | null
+  anclaje: AnclajeObservacion | null
+  bloqueante: boolean
+  estado: EstadoObservacion
+  respuesta: string
+  respondidaEn: string | null
+  resueltaEn: string | null
+  creadoEn: string
+  autor: { id: string; nombre: string }
+  resolutor: { id: string; nombre: string } | null
 }
 
 export type EstadoRevisionAvance = 'pendiente' | 'revisado' | 'observado'
@@ -55,21 +55,21 @@ export type EstadoRevisionAvance = 'pendiente' | 'revisado' | 'observado'
 export interface AvanceApi {
   id: string
   version: number
-  originalName: string
-  mimeType: string
-  sizeBytes: number
-  comment: string
+  nombreOriginal: string
+  tipoMime: string
+  tamanoBytes: number
+  comentario: string
   origen: 'programada' | 'libre'
-  taskId: string | null
-  uploadedAt: string
-  reviewStatus: EstadoRevisionAvance
-  reviewedAt: string | null
-  openObservations: number
-  observations: ObservacionDocumentoApi[]
+  tareaId: string | null
+  subidoEn: string
+  estadoRevision: EstadoRevisionAvance
+  revisadoEn: string | null
+  observacionesAbiertas: number
+  observaciones: ObservacionDocumentoApi[]
   /** Versión del envío formal que usó este avance; `null` si sigue siendo un borrador. */
-  sentVersion?: number | null
+  versionEnviada?: number | null
   /** El estudiante puede enviar formalmente este avance ahora. */
-  sendable?: boolean
+  enviable?: boolean
 }
 
 export type EstadoEnvio = 'en_designacion' | 'en_revision_jurado' | 'observado' | 'aprobado'
@@ -78,52 +78,52 @@ export type EstadoEnvio = 'en_designacion' | 'en_revision_jurado' | 'observado' 
 export interface EnvioApi {
   id: string
   version: number
-  status: EstadoEnvio
-  advanceId: string
-  sentAt: string
+  estado: EstadoEnvio
+  avanceId: string
+  enviadoEn: string
 }
 
 export interface DictamenApi {
   id: string
-  stage: 'jurado'
+  etapa: 'jurado'
   decision: 'aprobado' | 'observado'
-  comment: string
+  comentario: string
   /** Formulario de evaluación del perfil que respalda el voto; `null` en el voto del proyecto. */
   checklist: ItemChecklistApi[] | null
-  createdAt: string
-  actor: { id: string; name: string; role: string }
+  creadoEn: string
+  actor: { id: string; nombre: string; rol: string }
 }
 
 export interface ResultadoJuradoApi {
   total: number
-  votes: number
-  approvals: number
-  observed: number
-  result: 'pendiente' | 'aprobado' | 'observado'
-  decisions: DictamenApi[]
+  votos: number
+  aprobaciones: number
+  observados: number
+  resultado: 'pendiente' | 'aprobado' | 'observado'
+  dictamenes: DictamenApi[]
   /** Votos de la ronda anterior (la que se devolvió), para precargar la nueva revisión. */
-  previousDecisions: DictamenApi[]
+  dictamenesPrevios: DictamenApi[]
 }
 
 export interface DocumentoApi {
   id: string
   tipo: TipoDocumento
   estado: EstadoDocumento
-  currentVersion: number
-  approvedAdvanceId: string | null
-  createdAt: string
-  updatedAt: string
+  versionActual: number
+  avanceAprobadoId: string | null
+  creadoEn: string
+  actualizadoEn: string
   avances: AvanceApi[]
-  latestAdvance: AvanceApi | null
-  openObservations: number
-  submissions: EnvioApi[]
+  ultimoAvance: AvanceApi | null
+  observacionesAbiertas: number
+  envios: EnvioApi[]
   /** Hay un avance que el estudiante puede enviar ahora a los tribunales. */
-  canSend: boolean
-  jury: ResultadoJuradoApi
+  puedeEnviar: boolean
+  jurado: ResultadoJuradoApi
 }
 
 export interface TesisDocumentosApi {
-  thesisId: string
+  tesisId: string
   fase: 'tema' | 'perfil' | 'proyecto'
   perfil: DocumentoApi | null
   proyecto: DocumentoApi | null

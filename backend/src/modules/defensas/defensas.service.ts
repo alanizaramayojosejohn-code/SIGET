@@ -1,15 +1,15 @@
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../core/http/errors.js';
+import { ErrorSolicitudInvalida, ErrorConflicto, ErrorProhibido, ErrorNoEncontrado } from '../../core/http/errores.js';
 import type { DocumentosRepository } from '../documentos/documentos.repository.js';
 import { TAMANO_TRIBUNAL } from '../tesis/constantes.js';
 import type { TesisRepository } from '../tesis/tesis.repository.js';
 import type { TesisService } from '../tesis/tesis.service.js';
-import type { User } from '../usuarios/usuario.entity.js';
+import type { Usuario } from '../usuarios/usuario.entity.js';
 import {
   DURACION_DEFENSA_MINUTOS,
   MAX_REPROGRAMACIONES_DEFENSA,
   NOTA_APROBATORIA,
 } from './constantes.js';
-import type { Defense } from './defensa.entity.js';
+import type { Defensa } from './defensa.entity.js';
 import type { DefensasRepository } from './defensas.repository.js';
 import type {
   ActualizarDefensaDto,
@@ -33,94 +33,94 @@ export class DefensasService {
   // ── Consulta ─────────────────────────────────────────────────
 
   /** Defensas visibles según el rol: todas (administrador) o las de las tesis a las que tienes acceso. */
-  async listar(usuario: User, consulta: ListarDefensasDto) {
+  async listar(usuario: Usuario, consulta: ListarDefensasDto) {
     const [filas, total] = await this.repo.listarVisibles(usuario, consulta);
 
     return {
-      data: filas.map((defensa) => vistaDefensa(defensa, usuario)),
+      datos: filas.map((defensa) => vistaDefensa(defensa, usuario)),
       total,
-      page: consulta.pagina,
-      limit: consulta.limite,
+      pagina: consulta.pagina,
+      limite: consulta.limite,
     };
   }
 
-  async obtener(usuario: User, id: string) {
+  async obtener(usuario: Usuario, id: string) {
     const defensa = await this.cargar(id);
-    await this.servicioTesis.acceder(usuario, defensa.thesisId);
+    await this.servicioTesis.acceder(usuario, defensa.tesisId);
     return vistaDefensa(defensa, usuario);
   }
 
-  private async cargar(id: string): Promise<Defense> {
+  private async cargar(id: string): Promise<Defensa> {
     const defensa = await this.repo.buscarCompleta(id);
-    if (!defensa) throw new NotFoundError('Defensa no encontrada');
+    if (!defensa) throw new ErrorNoEncontrado('Defensa no encontrada');
     return defensa;
   }
 
   // ── Programación (administrador) ─────────────────────────────
 
-  async programar(administrador: User, dto: CrearDefensaDto) {
-    const tesis = await this.tesis.buscarPorId(dto.thesisId);
-    if (!tesis) throw new BadRequestError('La tesis no existe');
+  async programar(administrador: Usuario, dto: CrearDefensaDto) {
+    const tesis = await this.tesis.buscarPorId(dto.tesisId);
+    if (!tesis) throw new ErrorSolicitudInvalida('La tesis no existe');
     if (tesis.estado !== 'sustentacion') {
-      throw new ConflictError('La tesis debe estar en estado «sustentacion» (informe aprobado por el jurado)');
+      throw new ErrorConflicto('La tesis debe estar en estado «sustentacion» (informe aprobado por el jurado)');
     }
-    if (tesis.jurado.length !== TAMANO_TRIBUNAL) throw new ConflictError('La tesis no tiene el tribunal completo');
+    if (tesis.jurado.length !== TAMANO_TRIBUNAL) throw new ErrorConflicto('La tesis no tiene el tribunal completo');
 
     // El proyecto debe haber sido aprobado por el jurado: no basta con el estado de la tesis.
     const proyecto = await this.documentos.buscarPorTipo(tesis.id, 'proyecto');
     if (proyecto?.estado !== 'aprobado_jurado') {
-      throw new ConflictError('El proyecto debe estar aprobado por el jurado antes de programar la defensa');
+      throw new ErrorConflicto('El proyecto debe estar aprobado por el jurado antes de programar la defensa');
     }
 
-    const inicio = this.fechaFutura(dto.startsAt);
+    const inicio = this.fechaFutura(dto.iniciaEn);
 
     const id = await this.repo.transaccion(async (tx) => {
       // Programar es poco frecuente: un candado global evita que dos defensas se crucen por una carrera.
       await tx.bloquearProgramacion();
       if (await tx.existeParaTesis(tesis.id)) {
-        throw new ConflictError('Esta tesis ya tiene una defensa programada');
+        throw new ErrorConflicto('Esta tesis ya tiene una defensa programada');
       }
       await this.verificarChoqueJurado(tx, tesis.id, inicio);
 
       const guardada = await tx.crear({
-        thesisId: tesis.id,
-        startsAt: inicio,
-        mode: dto.mode,
-        place: dto.place.trim(),
-        note: dto.note?.trim() ?? '',
-        scheduledBy: administrador.id,
+        tesisId: tesis.id,
+        iniciaEn: inicio,
+        modalidad: dto.modalidad,
+        lugar: dto.lugar.trim(),
+        anotacion: dto.anotacion?.trim() ?? '',
+        programadaPor: administrador.id,
       });
       return guardada.id;
     });
     return this.obtener(administrador, id);
   }
 
-  async actualizar(administrador: User, id: string, dto: ActualizarDefensaDto) {
+  async actualizar(administrador: Usuario, id: string, dto: ActualizarDefensaDto) {
     const defensa = await this.cargar(id);
-    if (defensa.status !== 'programada') throw new ConflictError('La defensa ya se realizó');
+    if (defensa.estado !== 'programada') throw new ErrorConflicto('La defensa ya se realizó');
 
     await this.repo.transaccion(async (tx) => {
       await tx.bloquearProgramacion();
       const actual = await tx.bloquear(id);
-      if (!actual) throw new NotFoundError('Defensa no encontrada');
-      if (actual.status !== 'programada') throw new ConflictError('La defensa ya se realizó');
+      if (!actual) throw new ErrorNoEncontrado('Defensa no encontrada');
+      if (actual.estado !== 'programada') throw new ErrorConflicto('La defensa ya se realizó');
 
-      if (dto.startsAt !== undefined) {
-        const nuevaFecha = this.fechaFutura(dto.startsAt);
-        if (nuevaFecha.getTime() !== actual.startsAt.getTime()) {
-          if (actual.rescheduleCount >= MAX_REPROGRAMACIONES_DEFENSA) {
-            throw new ConflictError(
+      if (dto.iniciaEn !== undefined) {
+        const nuevaFecha = this.fechaFutura(dto.iniciaEn);
+        if (nuevaFecha.getTime() !== actual.iniciaEn.getTime()) {
+          if (actual.cantidadReprogramaciones >= MAX_REPROGRAMACIONES_DEFENSA) {
+            throw new ErrorConflicto(
               `La defensa ya fue reprogramada ${MAX_REPROGRAMACIONES_DEFENSA} veces; no se puede cambiar la fecha otra vez`,
             );
           }
-          actual.startsAt = nuevaFecha;
-          actual.rescheduleCount += 1;
-          await this.verificarChoqueJurado(tx, actual.thesisId, actual.startsAt, actual.id);
+          actual.iniciaEn = nuevaFecha;
+          actual.cantidadReprogramaciones += 1;
+          await this.verificarChoqueJurado(tx, actual.tesisId, actual.iniciaEn, actual.id);
         }
       }
-      if (dto.mode !== undefined) actual.mode = dto.mode;
-      if (dto.place !== undefined) actual.place = dto.place.trim();
-      if (dto.note !== undefined) actual.note = dto.note.trim();
+      if (dto.modalidad !== undefined) actual.modalidad = dto.modalidad;
+      if (dto.lugar !== undefined) actual.lugar = dto.lugar.trim();
+      if (dto.anotacion !== undefined) actual.anotacion = dto.anotacion.trim();
       await tx.guardar(actual);
     });
     return this.obtener(administrador, id);
@@ -128,8 +128,8 @@ export class DefensasService {
 
   async eliminar(id: string) {
     const defensa = await this.repo.buscarSimple(id);
-    if (!defensa) throw new NotFoundError('Defensa no encontrada');
-    if (defensa.status !== 'programada') throw new ConflictError('La defensa ya se realizó');
+    if (!defensa) throw new ErrorNoEncontrado('Defensa no encontrada');
+    if (defensa.estado !== 'programada') throw new ErrorConflicto('La defensa ya se realizó');
     await this.repo.eliminar(defensa);
   }
 
@@ -137,22 +137,22 @@ export class DefensasService {
    * Da la defensa por realizada. Lo hace coordinación o cualquier miembro del tribunal, y solo cuando
    * ya llegó la fecha. A partir de aquí el tribunal puede registrar la calificación final.
    */
-  async realizar(usuario: User, id: string) {
+  async realizar(usuario: Usuario, id: string) {
     const defensa = await this.cargar(id);
-    const esDelTribunal = defensa.thesis.jurado.some((vinculo) => vinculo.juradoId === usuario.id);
-    if (usuario.role !== 'administrador' && !esDelTribunal) {
-      throw new ForbiddenError('Solo coordinación o el tribunal pueden dar la defensa por realizada');
+    const esDelTribunal = defensa.tesis.jurado.some((vinculo) => vinculo.juradoId === usuario.id);
+    if (usuario.rol !== 'administrador' && !esDelTribunal) {
+      throw new ErrorProhibido('Solo coordinación o el tribunal pueden dar la defensa por realizada');
     }
 
     await this.repo.transaccion(async (tx) => {
       const actual = await tx.bloquear(id);
-      if (!actual) throw new NotFoundError('Defensa no encontrada');
-      if (actual.status !== 'programada') throw new ConflictError('La defensa ya se realizó');
-      if (actual.startsAt.getTime() > Date.now()) {
-        throw new ConflictError('Aún no llega la fecha de la defensa');
+      if (!actual) throw new ErrorNoEncontrado('Defensa no encontrada');
+      if (actual.estado !== 'programada') throw new ErrorConflicto('La defensa ya se realizó');
+      if (actual.iniciaEn.getTime() > Date.now()) {
+        throw new ErrorConflicto('Aún no llega la fecha de la defensa');
       }
-      actual.status = 'realizada';
-      actual.heldAt = new Date();
+      actual.estado = 'realizada';
+      actual.realizadaEn = new Date();
       await tx.guardar(actual);
     });
     return this.obtener(usuario, id);
@@ -165,60 +165,60 @@ export class DefensasService {
    * y cierra el acta. La nota va de 0 a 100, con un decimal como máximo; con 51 o más la tesis queda
    * `aprobada`, si no `desaprobada`.
    */
-  async calificar(usuario: User, id: string, dto: NotaDefensaDto) {
-    if (Math.abs(dto.score * 10 - Math.round(dto.score * 10)) > 1e-9) {
-      throw new BadRequestError('La nota admite un decimal como máximo');
+  async calificar(usuario: Usuario, id: string, dto: NotaDefensaDto) {
+    if (Math.abs(dto.nota * 10 - Math.round(dto.nota * 10)) > 1e-9) {
+      throw new ErrorSolicitudInvalida('La nota admite un decimal como máximo');
     }
 
     await this.repo.transaccion(async (tx, tesisTx) => {
       const defensa = await this.bloquearDefensa(tx, id);
-      const jurado = await tesisTx.listarJurado(defensa.thesisId);
-      if (usuario.role !== 'administrador' && !jurado.some((miembro) => miembro.juradoId === usuario.id)) {
-        throw new ForbiddenError('Solo el tribunal o coordinación pueden calificar la defensa');
+      const jurado = await tesisTx.listarJurado(defensa.tesisId);
+      if (usuario.rol !== 'administrador' && !jurado.some((miembro) => miembro.juradoId === usuario.id)) {
+        throw new ErrorProhibido('Solo el tribunal o coordinación pueden calificar la defensa');
       }
       this.verificarActaAbierta(defensa);
-      if (jurado.length !== TAMANO_TRIBUNAL) throw new ConflictError('La tesis no tiene el tribunal completo');
+      if (jurado.length !== TAMANO_TRIBUNAL) throw new ErrorConflicto('La tesis no tiene el tribunal completo');
 
-      const tesis = await tesisTx.bloquearTesis(defensa.thesisId);
-      if (!tesis) throw new NotFoundError('Tesis no encontrada');
-      if (tesis.estado !== 'sustentacion') throw new ConflictError('La tesis ya no está en defensa');
+      const tesis = await tesisTx.bloquearTesis(defensa.tesisId);
+      if (!tesis) throw new ErrorNoEncontrado('Tesis no encontrada');
+      if (tesis.estado !== 'sustentacion') throw new ErrorConflicto('La tesis ya no está en defensa');
 
-      defensa.finalScore = redondear1(dto.score);
-      defensa.finalObservations = dto.observations?.trim() ?? '';
-      defensa.gradedBy = usuario.id;
-      defensa.closedAt = new Date();
-      defensa.result = defensa.finalScore >= NOTA_APROBATORIA ? 'aprobado' : 'desaprobado';
+      defensa.notaFinal = redondear1(dto.nota);
+      defensa.observacionesFinales = dto.observaciones?.trim() ?? '';
+      defensa.calificadaPor = usuario.id;
+      defensa.cerradaEn = new Date();
+      defensa.resultado = defensa.notaFinal >= NOTA_APROBATORIA ? 'aprobado' : 'desaprobado';
       await tx.guardar(defensa);
 
-      tesis.estado = defensa.result === 'aprobado' ? 'aprobada' : 'desaprobada';
+      tesis.estado = defensa.resultado === 'aprobado' ? 'aprobada' : 'desaprobada';
       await tesisTx.guardar(tesis);
     });
     return this.obtener(usuario, id);
   }
 
-  private async bloquearDefensa(tx: DefensasRepository, id: string): Promise<Defense> {
+  private async bloquearDefensa(tx: DefensasRepository, id: string): Promise<Defensa> {
     const defensa = await tx.bloquear(id);
-    if (!defensa) throw new NotFoundError('Defensa no encontrada');
+    if (!defensa) throw new ErrorNoEncontrado('Defensa no encontrada');
     return defensa;
   }
 
-  private verificarActaAbierta(defensa: Defense) {
-    if (defensa.status !== 'realizada') throw new ConflictError('La defensa aún no se realiza');
-    if (defensa.closedAt) throw new ConflictError('El acta ya está cerrada');
+  private verificarActaAbierta(defensa: Defensa) {
+    if (defensa.estado !== 'realizada') throw new ErrorConflicto('La defensa aún no se realiza');
+    if (defensa.cerradaEn) throw new ErrorConflicto('El acta ya está cerrada');
   }
 
   // ── Reglas ───────────────────────────────────────────────────
 
   private fechaFutura(iso: string): Date {
     const fecha = new Date(iso);
-    if (fecha.getTime() <= Date.now()) throw new BadRequestError('La defensa debe programarse en el futuro');
+    if (fecha.getTime() <= Date.now()) throw new ErrorSolicitudInvalida('La defensa debe programarse en el futuro');
     return fecha;
   }
 
   /** Ningún miembro del jurado puede tener otra defensa a menos de `DURACION_DEFENSA_MINUTOS`. */
   private async verificarChoqueJurado(tx: DefensasRepository, tesisId: string, inicio: Date, exceptoId?: string) {
     if (await tx.hayChoqueJurado(tesisId, inicio, exceptoId)) {
-      throw new ConflictError(
+      throw new ErrorConflicto(
         `Un miembro del jurado ya tiene otra defensa con menos de ${DURACION_DEFENSA_MINUTOS / 60} horas de diferencia`,
       );
     }

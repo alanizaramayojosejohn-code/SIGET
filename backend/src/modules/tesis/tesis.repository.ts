@@ -1,7 +1,7 @@
 import { DataSource, EntityManager, In } from 'typeorm';
 import { PeriodoAcademico } from '../catalogos/periodo-academico.entity.js';
-import { User } from '../usuarios/usuario.entity.js';
-import { StudentAdvisor } from '../usuarios/asesoria-estudiante.entity.js';
+import { Usuario } from '../usuarios/usuario.entity.js';
+import { AsesoriaEstudiante } from '../usuarios/asesoria-estudiante.entity.js';
 import type { RolTutor } from './constantes.js';
 import type { ConsultaTesis } from './dto/tesis.dto.js';
 import { MiembroJurado } from './miembro-jurado.entity.js';
@@ -28,10 +28,10 @@ export interface DatosNuevaTesis {
 
 export interface FilaCargaAsesor {
   id: string;
-  name: string;
+  nombre: string;
   area: string | null;
-  load: number;
-  reserved: number;
+  carga: number;
+  reservadas: number;
 }
 
 /**
@@ -52,7 +52,7 @@ export class TesisRepository {
   // ── Tesis ────────────────────────────────────────────────────
 
   /** Lista paginada con los filtros de la consulta, limitada a lo que el rol del usuario puede ver. */
-  listarVisibles(usuario: User, consulta: ConsultaTesis): Promise<[Tesis[], number]> {
+  listarVisibles(usuario: Usuario, consulta: ConsultaTesis): Promise<[Tesis[], number]> {
     const qb = this.manager
       .getRepository(Tesis)
       .createQueryBuilder('t')
@@ -64,30 +64,30 @@ export class TesisRepository {
       .leftJoinAndSelect('t.documentos', 'td');
 
     // Un docente ve las tesis que asesora y también aquellas donde fue designado jurado.
-    const comoJurado = 't.id IN (SELECT thesis_id FROM jury_members WHERE juror_id = :uid)';
-    if (usuario.role === 'universitario') qb.andWhere('t.estudianteId = :uid', { uid: usuario.id });
-    else if (usuario.role === 'docente') {
-      qb.andWhere(`(t.id IN (SELECT thesis_id FROM thesis_tutors WHERE tutor_id = :uid) OR ${comoJurado})`, {
-        uid: usuario.id,
+    const comoJurado = 't.id IN (SELECT tesis_id FROM miembros_jurado WHERE jurado_id = :usuarioId)';
+    if (usuario.rol === 'universitario') qb.andWhere('t.estudianteId = :usuarioId', { usuarioId: usuario.id });
+    else if (usuario.rol === 'docente') {
+      qb.andWhere(`(t.id IN (SELECT tesis_id FROM tesis_tutores WHERE tutor_id = :usuarioId) OR ${comoJurado})`, {
+        usuarioId: usuario.id,
       });
-    } else if (usuario.role === 'jurado') qb.andWhere(comoJurado, { uid: usuario.id });
-    else if (usuario.role !== 'administrador') qb.andWhere('1 = 0');
+    } else if (usuario.rol === 'jurado') qb.andWhere(comoJurado, { usuarioId: usuario.id });
+    else if (usuario.rol !== 'administrador') qb.andWhere('1 = 0');
 
-    const tieneAsesor = `EXISTS (SELECT 1 FROM thesis_tutors x WHERE x.thesis_id = t.id AND x.role = 'asesor')`;
+    const tieneAsesor = `EXISTS (SELECT 1 FROM tesis_tutores x WHERE x.tesis_id = t.id AND x.rol = 'asesor')`;
     if (consulta.sinAsesor !== undefined) {
       qb.andWhere(consulta.sinAsesor ? `NOT ${tieneAsesor}` : tieneAsesor);
     }
-    const tieneJurado = 'EXISTS (SELECT 1 FROM jury_members x WHERE x.thesis_id = t.id)';
+    const tieneJurado = 'EXISTS (SELECT 1 FROM miembros_jurado x WHERE x.tesis_id = t.id)';
     if (consulta.sinJurado !== undefined) qb.andWhere(consulta.sinJurado ? `NOT ${tieneJurado}` : tieneJurado);
 
     if (consulta.estado) qb.andWhere('t.estado = :estado', { estado: consulta.estado });
     if (consulta.q) {
       const patron = `%${consulta.q.replace(/[\\%_]/g, '\\$&')}%`;
-      qb.andWhere('(t.titulo ILIKE :patron OR t.codigo ILIKE :patron OR s.name ILIKE :patron)', { patron });
+      qb.andWhere('(t.titulo ILIKE :patron OR t.codigo ILIKE :patron OR s.nombre ILIKE :patron)', { patron });
     }
 
     return qb
-      .orderBy('t.createdAt', 'DESC')
+      .orderBy('t.creadoEn', 'DESC')
       .skip((consulta.pagina - 1) * consulta.limite)
       .take(consulta.limite)
       .getManyAndCount();
@@ -129,14 +129,14 @@ export class TesisRepository {
 
   /** Cantidad de tesis por línea, indexada por el nombre en minúsculas. */
   async contarPorLineaAgrupado(): Promise<Map<string, number>> {
-    const conteos: { line: string; n: number }[] = await this.manager
+    const conteos: { linea: string; n: number }[] = await this.manager
       .getRepository(Tesis)
       .createQueryBuilder('t')
-      .select('lower(btrim(t.linea))', 'line')
+      .select('lower(btrim(t.linea))', 'linea')
       .addSelect('count(*)::int', 'n')
       .groupBy('lower(btrim(t.linea))')
       .getRawMany();
-    return new Map(conteos.map((conteo) => [conteo.line, conteo.n]));
+    return new Map(conteos.map((conteo) => [conteo.linea, conteo.n]));
   }
 
   /** Cambia el nombre de la línea en todas las tesis que la usan. */
@@ -145,7 +145,7 @@ export class TesisRepository {
       .createQueryBuilder()
       .update(Tesis)
       .set({ linea: nuevo })
-      .where('lower(btrim(line)) = lower(btrim(:old))', { old: anterior })
+      .where('lower(btrim(linea)) = lower(btrim(:anterior))', { anterior })
       .execute();
   }
 
@@ -159,7 +159,7 @@ export class TesisRepository {
 
   /** Crea la tesis con el siguiente código correlativo del año (`EXP-AAAA-NNNN`). */
   async crear(datos: DatosNuevaTesis): Promise<Tesis> {
-    const [{ n }] = await this.manager.query<{ n: string }[]>(`SELECT nextval('thesis_code_seq') AS n`);
+    const [{ n }] = await this.manager.query<{ n: string }[]>(`SELECT nextval('codigo_tesis_seq') AS n`);
     const tesis = this.manager.create(Tesis, {
       codigo: `EXP-${new Date().getFullYear()}-${n.padStart(4, '0')}`,
       ...datos,
@@ -232,8 +232,8 @@ export class TesisRepository {
 
   // ── Tutores reservados (estudiantes aún sin tesis) ───────────
 
-  listarReservados(estudianteId: string, conTutor = false): Promise<StudentAdvisor[]> {
-    return this.manager.find(StudentAdvisor, {
+  listarReservados(estudianteId: string, conTutor = false): Promise<AsesoriaEstudiante[]> {
+    return this.manager.find(AsesoriaEstudiante, {
       where: { estudianteId },
       ...(conTutor ? { relations: { tutor: true } } : {}),
     });
@@ -241,23 +241,23 @@ export class TesisRepository {
 
   /** Crea la reserva o, si ya existía, le cambia el rol. */
   async fijarReservado(estudianteId: string, tutorId: string, rol: RolTutor): Promise<void> {
-    const existente = await this.manager.findOneBy(StudentAdvisor, { estudianteId, tutorId });
+    const existente = await this.manager.findOneBy(AsesoriaEstudiante, { estudianteId, tutorId });
     if (existente) {
       existente.rol = rol;
       await this.manager.save(existente);
     } else {
-      await this.manager.save(this.manager.create(StudentAdvisor, { estudianteId, tutorId, rol }));
+      await this.manager.save(this.manager.create(AsesoriaEstudiante, { estudianteId, tutorId, rol }));
     }
   }
 
   /** Borra las reservas del estudiante; con `rol`, solo las de ese rol. */
   async eliminarReservados(estudianteId: string, rol?: RolTutor): Promise<void> {
-    await this.manager.delete(StudentAdvisor, rol ? { estudianteId, rol } : { estudianteId });
+    await this.manager.delete(AsesoriaEstudiante, rol ? { estudianteId, rol } : { estudianteId });
   }
 
   /** Quita una reserva; devuelve `false` si no existía. */
   async quitarReservado(estudianteId: string, tutorId: string): Promise<boolean> {
-    const fila = await this.manager.findOneBy(StudentAdvisor, { estudianteId, tutorId });
+    const fila = await this.manager.findOneBy(AsesoriaEstudiante, { estudianteId, tutorId });
     if (!fila) return false;
     await this.manager.remove(fila);
     return true;
@@ -267,7 +267,7 @@ export class TesisRepository {
 
   /** Candado por docente durante la transacción: dos asignaciones simultáneas no superan el cupo. */
   async bloquearAsesor(tutorId: string): Promise<void> {
-    await this.manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`advisor:${tutorId}`]);
+    await this.manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`asesor:${tutorId}`]);
   }
 
   /** Tesis (y reservas) que un docente asesora como asesor principal, con exclusiones opcionales. */
@@ -276,17 +276,17 @@ export class TesisRepository {
     let tesis = '';
     if (tesisExcluidaId) {
       parametros.push(tesisExcluidaId);
-      tesis = `AND thesis_id <> $${parametros.length}`;
+      tesis = `AND tesis_id <> $${parametros.length}`;
     }
     let estudiante = '';
     if (estudianteExcluidoId) {
       parametros.push(estudianteExcluidoId);
-      estudiante = `AND student_id <> $${parametros.length}`;
+      estudiante = `AND estudiante_id <> $${parametros.length}`;
     }
     const filas = await this.manager.query<{ n: number }[]>(
       `SELECT (
-         (SELECT count(*)::int FROM thesis_tutors WHERE tutor_id = $1 AND role = 'asesor' ${tesis}) +
-         (SELECT count(*)::int FROM student_advisors WHERE tutor_id = $1 AND role = 'asesor' ${estudiante})
+         (SELECT count(*)::int FROM tesis_tutores WHERE tutor_id = $1 AND rol = 'asesor' ${tesis}) +
+         (SELECT count(*)::int FROM asesorias_estudiante WHERE tutor_id = $1 AND rol = 'asesor' ${estudiante})
        ) AS n`,
       parametros,
     );
@@ -309,21 +309,21 @@ export class TesisRepository {
   /** Carga (tesis y reservas) de cada docente activo como asesor. */
   cargaDeAsesores(): Promise<FilaCargaAsesor[]> {
     return this.manager
-      .getRepository(User)
+      .getRepository(Usuario)
       .createQueryBuilder('u')
       .leftJoin(TesisTutor, 'tt', `tt.tutorId = u.id AND tt.rol = 'asesor'`)
       .select('u.id', 'id')
-      .addSelect('u.name', 'name')
+      .addSelect('u.nombre', 'nombre')
       .addSelect('u.area', 'area')
-      .addSelect('count(tt.id)::int', 'load')
+      .addSelect('count(tt.id)::int', 'carga')
       .addSelect(
-        `(SELECT count(*)::int FROM student_advisors sa WHERE sa.tutor_id = u.id AND sa.role = 'asesor')`,
-        'reserved',
+        `(SELECT count(*)::int FROM asesorias_estudiante sa WHERE sa.tutor_id = u.id AND sa.rol = 'asesor')`,
+        'reservadas',
       )
-      .where(`(u.role = 'docente' OR 'docente' = ANY(u.extraRoles)) AND u.active = true`)
+      .where(`(u.rol = 'docente' OR 'docente' = ANY(u.rolesExtra)) AND u.activo = true`)
       .groupBy('u.id')
       .orderBy('count(tt.id)', 'DESC')
-      .addOrderBy('u.name', 'ASC')
+      .addOrderBy('u.nombre', 'ASC')
       .getRawMany<FilaCargaAsesor>();
   }
 

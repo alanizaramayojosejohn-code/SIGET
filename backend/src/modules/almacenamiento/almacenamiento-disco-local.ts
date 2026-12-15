@@ -2,14 +2,14 @@ import { createReadStream } from 'node:fs';
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { Readable } from 'node:stream';
-import type { AppConfig } from '../../config/env.js';
+import type { ConfigApp } from '../../config/entorno.js';
 import { AlmacenamientoArchivos } from './almacenamiento-archivos.js';
 
 /** Guarda los archivos en el disco local, bajo `UPLOADS_DIR`. */
 export class AlmacenamientoDiscoLocal extends AlmacenamientoArchivos {
   private readonly raiz: string;
 
-  constructor(config: AppConfig) {
+  constructor(config: ConfigApp) {
     super();
     this.raiz = resolve(config.UPLOADS_DIR);
   }

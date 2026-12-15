@@ -1,4 +1,4 @@
-import { BadRequestError, ConflictError, NotFoundError } from '../../core/http/errors.js';
+import { ErrorSolicitudInvalida, ErrorConflicto, ErrorNoEncontrado } from '../../core/http/errores.js';
 import type { TesisRepository } from '../tesis/tesis.repository.js';
 import type { CatalogosRepository } from './catalogos.repository.js';
 import type {
@@ -62,7 +62,7 @@ export class CatalogosService {
         tesis: await this.tesis.contarPorLinea(guardada.nombre),
       };
     } catch (error) {
-      if (esViolacionUnica(error)) throw new ConflictError('Ya existe una línea con ese nombre');
+      if (esViolacionUnica(error)) throw new ErrorConflicto('Ya existe una línea con ese nombre');
       throw error;
     }
   }
@@ -70,7 +70,7 @@ export class CatalogosService {
   /** Renombrar una línea actualiza también las tesis que la usan, para no dejarlas huérfanas. */
   async actualizarLinea(id: string, dto: ActualizarLineaDto) {
     const linea = await this.repo.buscarLinea(id);
-    if (!linea) throw new NotFoundError('Línea no encontrada');
+    if (!linea) throw new ErrorNoEncontrado('Línea no encontrada');
 
     try {
       await this.repo.transaccion(async (tx, tesisTx) => {
@@ -82,7 +82,7 @@ export class CatalogosService {
         await tx.guardarLinea(linea);
       });
     } catch (error) {
-      if (esViolacionUnica(error)) throw new ConflictError('Ya existe una línea con ese nombre');
+      if (esViolacionUnica(error)) throw new ErrorConflicto('Ya existe una línea con ese nombre');
       throw error;
     }
     return {
@@ -96,9 +96,9 @@ export class CatalogosService {
   /** Solo se borra una línea sin tesis; si tiene, se desactiva. */
   async eliminarLinea(id: string) {
     const linea = await this.repo.buscarLinea(id);
-    if (!linea) throw new NotFoundError('Línea no encontrada');
+    if (!linea) throw new ErrorNoEncontrado('Línea no encontrada');
     if (await this.tesis.contarPorLinea(linea.nombre)) {
-      throw new ConflictError('Hay tesis en esta línea: desactívala en lugar de borrarla');
+      throw new ErrorConflicto('Hay tesis en esta línea: desactívala en lugar de borrarla');
     }
     await this.repo.eliminarLinea(linea);
   }
@@ -124,14 +124,14 @@ export class CatalogosService {
       });
       return vistaPeriodo(guardado);
     } catch (error) {
-      if (esViolacionUnica(error)) throw new ConflictError('Ese periodo ya existe');
+      if (esViolacionUnica(error)) throw new ErrorConflicto('Ese periodo ya existe');
       throw error;
     }
   }
 
   async actualizarPeriodo(id: string, dto: ActualizarPeriodoDto) {
     const periodo = await this.repo.buscarPeriodo(id);
-    if (!periodo) throw new NotFoundError('Periodo no encontrado');
+    if (!periodo) throw new ErrorNoEncontrado('Periodo no encontrado');
     const iniciaEn = dto.iniciaEn ?? periodo.iniciaEn;
     const terminaEn = dto.terminaEn ?? periodo.terminaEn;
     this.validarFechas(iniciaEn, terminaEn);
@@ -147,6 +147,6 @@ export class CatalogosService {
   }
 
   private validarFechas(iniciaEn: string, terminaEn: string) {
-    if (terminaEn <= iniciaEn) throw new BadRequestError('La fecha de fin debe ser posterior a la de inicio');
+    if (terminaEn <= iniciaEn) throw new ErrorSolicitudInvalida('La fecha de fin debe ser posterior a la de inicio');
   }
 }

@@ -19,7 +19,7 @@ npm run start:express        # arranque oficial (node dist/main.express.js)
 ```
 
 - API: http://localhost:3000/api
-- Salud: http://localhost:3000/api/health
+- Salud: http://localhost:3000/api/salud
 - Swagger: http://localhost:3000/api/docs
 
 ## Scripts
@@ -66,7 +66,7 @@ La API valida el token con Firebase Admin y exige un correo **verificado** del d
 (`INSTITUTIONAL_EMAIL_DOMAIN`). El **rol vive en la base de datos**, no en Firebase:
 
 - Primer ingreso → se crea el usuario como `universitario` (o `administrador` si coincide con `BOOTSTRAP_ADMIN_EMAIL`).
-- El administrador cambia roles y activa/desactiva cuentas con `PATCH /api/users/:id`.
+- El administrador cambia roles y activa/desactiva cuentas con `PATCH /api/usuarios/:id`.
 - Todo endpoint exige sesión salvo los marcados públicos; los permisos se declaran con `authorize('rol')` en el `protectedRouter`.
 
 ## Arquitectura

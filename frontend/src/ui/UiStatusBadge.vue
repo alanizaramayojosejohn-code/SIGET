@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import UiBadge from './UiBadge.vue'
-import { thesisStatusMeta, type EstadoTesis } from './status'
+import { metaEstadoTesis, type EstadoTesis } from './status'
 
 const props = withDefaults(
   defineProps<{
@@ -13,7 +13,7 @@ const props = withDefaults(
   { size: 'md' },
 )
 
-const meta = computed(() => thesisStatusMeta[props.status])
+const meta = computed(() => metaEstadoTesis[props.status])
 </script>
 
 <template>

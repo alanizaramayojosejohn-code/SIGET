@@ -102,8 +102,8 @@ const ubicadas = shallowRef<Ubicada[]>([])
 function localizarTodas() {
   const lista: Ubicada[] = []
   for (const o of props.observaciones) {
-    if (!o.anchor?.quote) continue
-    const hallada = localizar(o.anchor.quote, o.anchor.y)
+    if (!o.anclaje?.cita) continue
+    const hallada = localizar(o.anclaje.cita, o.anclaje.y)
     if (hallada) lista.push({ obs: o, ...hallada })
   }
   ubicadas.value = lista.sort((a, b) => a.inicio - b.inicio)
@@ -115,17 +115,17 @@ const indiceActivo = computed(() => ubicadas.value.findIndex((u) => u.obs.id ===
 const NOMBRES = ['pendiente', 'bloqueante', 'resuelta', 'descartada', 'activa', 'borrador'] as const
 
 function claseDe(o: ObservacionDocumentoApi) {
-  if (o.status === 'resuelta') return 'resuelta'
-  if (o.status === 'descartada') return 'descartada'
-  return o.blocking ? 'bloqueante' : 'pendiente'
+  if (o.estado === 'resuelta') return 'resuelta'
+  if (o.estado === 'descartada') return 'descartada'
+  return o.bloqueante ? 'bloqueante' : 'pendiente'
 }
 
 function pintar() {
   if (!soportaResaltados) return
   const grupos = Object.fromEntries(NOMBRES.map((n) => [n, [] as Range[]])) as Record<(typeof NOMBRES)[number], Range[]>
   for (const u of ubicadas.value) (u.obs.id === props.foco?.id ? grupos.activa : grupos[claseDe(u.obs)]).push(u.rango)
-  if (props.borrador?.quote) {
-    const b = localizar(props.borrador.quote, props.borrador.y)
+  if (props.borrador?.cita) {
+    const b = localizar(props.borrador.cita, props.borrador.y)
     if (b) grupos.borrador.push(b.rango)
   }
   for (const n of NOMBRES) {
@@ -197,7 +197,7 @@ function leerSeleccion() {
   boton.value = {
     left: Math.max(4, Math.min(ultima.right - marco.left, marco.width - 120)),
     top: Math.max(4, ultima.bottom - marco.top + 6),
-    anclaje: { quote: cita, y: relativa },
+    anclaje: { cita: cita, y: relativa },
   }
 }
 

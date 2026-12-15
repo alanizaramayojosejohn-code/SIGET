@@ -1,45 +1,45 @@
 import type { CatalogosRepository } from '../catalogos/catalogos.repository.js';
-import type { AppConfig } from '../../config/env.js';
-import type { Identidad } from '../../core/auth/types.js';
+import type { ConfigApp } from '../../config/entorno.js';
+import type { Identidad } from '../../core/autenticacion/tipos.js';
 import {
-  BadRequestError,
-  ConflictError,
-  NotFoundError,
-} from '../../core/http/errors.js';
+  ErrorSolicitudInvalida,
+  ErrorConflicto,
+  ErrorNoEncontrado,
+} from '../../core/http/errores.js';
 import type { ActualizarUsuarioDto } from './dto/actualizar-usuario.dto.js';
 import type { CrearUsuarioDto } from './dto/crear-usuario.dto.js';
-import type { User } from './usuario.entity.js';
-import { ROLES_EXCLUSIVOS, rolesDe, type UserRole as RolUsuario } from './rol-usuario.js';
+import type { Usuario } from './usuario.entity.js';
+import { ROLES_EXCLUSIVOS, rolesDe, type RolUsuario as RolUsuario } from './rol-usuario.js';
 import type { UsuariosRepository } from './usuarios.repository.js';
 
 const VIOLACION_UNICA_POSTGRES = '23505';
 const REFRESCO_ACCESO_MS = 5 * 60 * 1000;
 
 /** Vista del usuario que expone la API (DTO de salida; no es la entidad de TypeORM). */
-const aVistaUsuario = (usuario: User) => ({
+const aVistaUsuario = (usuario: Usuario) => ({
   id: usuario.id,
-  email: usuario.email,
-  name: usuario.name,
-  role: usuario.role,
-  extraRoles: usuario.extraRoles ?? [],
+  correo: usuario.correo,
+  nombre: usuario.nombre,
+  rol: usuario.rol,
+  rolesExtra: usuario.rolesExtra ?? [],
   roles: rolesDe(usuario),
-  studentCode: usuario.studentCode,
+  codigoEstudiante: usuario.codigoEstudiante,
   area: usuario.area,
-  career: usuario.career,
-  mention: usuario.mention,
-  active: usuario.active,
-  mustChangePassword: usuario.mustChangePassword,
-  firebaseUid: usuario.firebaseUid,
-  lastAccessAt: usuario.lastAccessAt,
-  createdAt: usuario.createdAt,
-  updatedAt: usuario.updatedAt,
+  carrera: usuario.carrera,
+  mencion: usuario.mencion,
+  activo: usuario.activo,
+  debeCambiarPassword: usuario.debeCambiarPassword,
+  uidFirebase: usuario.uidFirebase,
+  ultimoAccesoEn: usuario.ultimoAccesoEn,
+  creadoEn: usuario.creadoEn,
+  actualizadoEn: usuario.actualizadoEn,
 });
 
 /** Quita repetidos y el rol principal de la lista de adicionales; rechaza combinaciones no permitidas. */
 function normalizarRoles(principal: RolUsuario, adicionales: RolUsuario[] = []): RolUsuario[] {
   const extras = [...new Set(adicionales)].filter((rol) => rol !== principal);
   if (extras.length && [principal, ...extras].some((rol) => ROLES_EXCLUSIVOS.includes(rol))) {
-    throw new BadRequestError('Un universitario no puede combinar su rol con otros');
+    throw new ErrorSolicitudInvalida('Un universitario no puede combinar su rol con otros');
   }
   return extras;
 }
@@ -48,20 +48,20 @@ function normalizarRoles(principal: RolUsuario, adicionales: RolUsuario[] = []):
 export class UsuariosService {
   constructor(
     private readonly repository: UsuariosRepository,
-    private readonly config: AppConfig,
+    private readonly config: ConfigApp,
     private readonly catalogos: CatalogosRepository,
   ) {}
 
   /** La carrera y la mención deben existir en el catálogo, y la mención pertenecer a esa carrera. */
   private async validarCarreraYMencion(carrera: string | null, mencion: string | null): Promise<void> {
     if (!carrera) {
-      if (mencion) throw new BadRequestError('Indica la carrera de la mención');
+      if (mencion) throw new ErrorSolicitudInvalida('Indica la carrera de la mención');
       return;
     }
     const encontrada = (await this.catalogos.listarCarreras()).find((c) => c.nombre === carrera);
-    if (!encontrada) throw new BadRequestError('La carrera no está en el catálogo');
+    if (!encontrada) throw new ErrorSolicitudInvalida('La carrera no está en el catálogo');
     if (mencion && !encontrada.menciones.some((m) => m.nombre === mencion)) {
-      throw new BadRequestError('La mención no pertenece a esa carrera');
+      throw new ErrorSolicitudInvalida('La mención no pertenece a esa carrera');
     }
   }
 
@@ -72,7 +72,7 @@ export class UsuariosService {
 
   async obtener(id: string) {
     const usuario = await this.repository.buscarPorId(id);
-    if (!usuario) throw new NotFoundError('Usuario no encontrado');
+    if (!usuario) throw new ErrorNoEncontrado('Usuario no encontrado');
     return aVistaUsuario(usuario);
   }
 
@@ -80,46 +80,46 @@ export class UsuariosService {
   private async validarEmail(email: string): Promise<void> {
     const dominio = this.config.INSTITUTIONAL_EMAIL_DOMAIN;
     if (!email.endsWith(`@${dominio}`)) {
-      throw new BadRequestError(`Solo se permite el correo institucional (@${dominio})`);
+      throw new ErrorSolicitudInvalida(`Solo se permite el correo institucional (@${dominio})`);
     }
-    if (await this.repository.existeEmail(email)) {
-      throw new ConflictError('Ya existe un usuario con ese correo');
+    if (await this.repository.existeCorreo(email)) {
+      throw new ErrorConflicto('Ya existe un usuario con ese correo');
     }
   }
 
   async crear(datos: CrearUsuarioDto) {
-    await this.validarEmail(datos.email);
+    await this.validarEmail(datos.correo);
     if (
-      datos.studentCode &&
-      (await this.repository.existeCodigoEstudiante(datos.studentCode))
+      datos.codigoEstudiante &&
+      (await this.repository.existeCodigoEstudiante(datos.codigoEstudiante))
     ) {
-      throw new ConflictError(
+      throw new ErrorConflicto(
         'Ese código universitario ya está asignado a otro usuario',
       );
     }
 
-    const career = datos.career?.trim() || null;
-    const mention = datos.mention?.trim() || null;
+    const career = datos.carrera?.trim() || null;
+    const mention = datos.mencion?.trim() || null;
     await this.validarCarreraYMencion(career, mention);
 
     try {
       return aVistaUsuario(
         await this.repository.crear({
-          firebaseUid: null,
-          email: datos.email,
-          name: datos.name,
-          role: datos.role,
-          extraRoles: normalizarRoles(datos.role, datos.extraRoles),
-          studentCode: datos.studentCode ?? null,
+          uidFirebase: null,
+          correo: datos.correo,
+          nombre: datos.nombre,
+          rol: datos.rol,
+          rolesExtra: normalizarRoles(datos.rol, datos.rolesExtra),
+          codigoEstudiante: datos.codigoEstudiante ?? null,
           area: datos.area?.trim() || null,
-          career,
-          mention,
-          lastAccessAt: null,
+          carrera: career,
+          mencion: mention,
+          ultimoAccesoEn: null,
         }),
       );
     } catch (error) {
       if ((error as { code?: string }).code === VIOLACION_UNICA_POSTGRES) {
-        throw new ConflictError(
+        throw new ErrorConflicto(
           'Ya existe un usuario con ese correo o código universitario',
         );
       }
@@ -129,29 +129,29 @@ export class UsuariosService {
 
   async actualizar(id: string, datos: ActualizarUsuarioDto) {
     const usuario = await this.repository.buscarPorId(id);
-    if (!usuario) throw new NotFoundError('Usuario no encontrado');
-    const { career, mention, email, ...resto } = datos;
-    if (email !== undefined && email !== usuario.email) {
-      if (usuario.firebaseUid) {
-        throw new ConflictError('La cuenta ya inició sesión: su correo no se puede cambiar');
+    if (!usuario) throw new ErrorNoEncontrado('Usuario no encontrado');
+    const { carrera: career, mencion: mention, correo: email, ...resto } = datos;
+    if (email !== undefined && email !== usuario.correo) {
+      if (usuario.uidFirebase) {
+        throw new ErrorConflicto('La cuenta ya inició sesión: su correo no se puede cambiar');
       }
       await this.validarEmail(email);
-      usuario.email = email;
+      usuario.correo = email;
     }
     Object.assign(usuario, resto);
-    if (career !== undefined) usuario.career = career?.trim() || null;
-    if (mention !== undefined) usuario.mention = mention?.trim() || null;
+    if (career !== undefined) usuario.carrera = career?.trim() || null;
+    if (mention !== undefined) usuario.mencion = mention?.trim() || null;
     // Si se quita la carrera, la mención deja de tener sentido.
-    if (career !== undefined && !usuario.career && mention === undefined) usuario.mention = null;
+    if (career !== undefined && !usuario.carrera && mention === undefined) usuario.mencion = null;
     if (career !== undefined || mention !== undefined) {
-      await this.validarCarreraYMencion(usuario.career, usuario.mention);
+      await this.validarCarreraYMencion(usuario.carrera, usuario.mencion);
     }
-    usuario.extraRoles = normalizarRoles(usuario.role, usuario.extraRoles);
+    usuario.rolesExtra = normalizarRoles(usuario.rol, usuario.rolesExtra);
     try {
       return aVistaUsuario(await this.repository.guardar(usuario));
     } catch (error) {
       if ((error as { code?: string }).code === VIOLACION_UNICA_POSTGRES) {
-        throw new ConflictError(
+        throw new ErrorConflicto(
           'Ya existe un usuario con ese correo o código universitario',
         );
       }
@@ -160,20 +160,20 @@ export class UsuariosService {
   }
 
   /** La persona ya eligió su propia contraseña: se levanta la restricción de la provisional. */
-  async marcarPasswordCambiada(usuario: User): Promise<void> {
-    usuario.mustChangePassword = false;
+  async marcarPasswordCambiada(usuario: Usuario): Promise<void> {
+    usuario.debeCambiarPassword = false;
     await this.repository.quitarObligacionDeCambiarPassword(usuario.id);
   }
 
   /** Registra el acceso del usuario; escribe como máximo una vez cada `REFRESCO_ACCESO_MS`. */
-  async registrarAcceso(usuario: User): Promise<void> {
+  async registrarAcceso(usuario: Usuario): Promise<void> {
     const ahora = new Date();
     if (
-      usuario.lastAccessAt &&
-      ahora.getTime() - usuario.lastAccessAt.getTime() < REFRESCO_ACCESO_MS
+      usuario.ultimoAccesoEn &&
+      ahora.getTime() - usuario.ultimoAccesoEn.getTime() < REFRESCO_ACCESO_MS
     )
       return;
-    usuario.lastAccessAt = ahora;
+    usuario.ultimoAccesoEn = ahora;
     await this.repository.fijarUltimoAcceso(usuario.id, ahora);
   }
 
@@ -181,42 +181,42 @@ export class UsuariosService {
    * Devuelve el usuario de esta identidad de Firebase; si es su primer ingreso lo crea.
    * Todo usuario nuevo es «universitario», salvo `BOOTSTRAP_ADMIN_EMAIL`.
    */
-  async obtenerOCrear({ uid, email, name }: Identidad): Promise<User> {
-    const existente = await this.repository.buscarPorFirebaseUid(uid);
+  async obtenerOCrear({ uid, correo, nombre: name }: Identidad): Promise<Usuario> {
+    const existente = await this.repository.buscarPorUidFirebase(uid);
     if (existente) return existente;
 
-    const preregistrado = await this.repository.buscarPorEmail(email);
-    if (preregistrado && preregistrado.firebaseUid === null) {
+    const preregistrado = await this.repository.buscarPorCorreo(correo);
+    if (preregistrado && preregistrado.uidFirebase === null) {
       if (await this.repository.enlazarFirebase(preregistrado.id, uid)) {
-        preregistrado.firebaseUid = uid;
+        preregistrado.uidFirebase = uid;
         return preregistrado;
       }
-      const ganador = await this.repository.buscarPorFirebaseUid(uid);
+      const ganador = await this.repository.buscarPorUidFirebase(uid);
       if (ganador) return ganador;
-      throw new ConflictError('Ya existe una cuenta con este correo');
+      throw new ErrorConflicto('Ya existe una cuenta con este correo');
     }
 
     const correoAdmin = this.config.BOOTSTRAP_ADMIN_EMAIL;
     const datosNuevos = {
-      firebaseUid: uid,
-      email,
-      studentCode: null,
+      uidFirebase: uid,
+      correo,
+      codigoEstudiante: null,
       area: null,
-      career: null,
-      mention: null,
-      lastAccessAt: null,
-      name: name?.trim() || email.split('@')[0],
-      extraRoles: [] as RolUsuario[],
-      role: (correoAdmin && correoAdmin === email ? 'administrador' : 'universitario') as RolUsuario,
+      carrera: null,
+      mencion: null,
+      ultimoAccesoEn: null,
+      nombre: name?.trim() || correo.split('@')[0],
+      rolesExtra: [] as RolUsuario[],
+      rol: (correoAdmin && correoAdmin === correo ? 'administrador' : 'universitario') as RolUsuario,
     };
 
     try {
       return await this.repository.crear(datosNuevos);
     } catch (error) {
       if ((error as { code?: string }).code === VIOLACION_UNICA_POSTGRES) {
-        const creado = await this.repository.buscarPorFirebaseUid(uid);
+        const creado = await this.repository.buscarPorUidFirebase(uid);
         if (creado) return creado;
-        throw new ConflictError('Ya existe una cuenta con este correo');
+        throw new ErrorConflicto('Ya existe una cuenta con este correo');
       }
       throw error;
     }

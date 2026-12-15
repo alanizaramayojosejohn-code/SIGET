@@ -27,9 +27,9 @@ import { usePanelAdministrador } from '@/composables/admin/usePanelAdministrador
 
 const {
   loading,
-  loadError,
+  errorDeCarga,
   lastUpdated,
-  loadAll,
+  cargarTodo,
   stats,
   funnelChart,
   tabs,
@@ -37,22 +37,22 @@ const {
   pending,
   visible,
   columns,
-  openThesis,
-  onRowClick,
+  abrirTesis,
+  alClicFila,
   defenses,
   defensesPerMonth,
   verdicts,
-  advisorLoad,
+  cargaAsesor,
   withoutQuota,
-  loadTone,
+  tonoCarga,
   activity,
-  exportMenu,
-  onExport,
+  menuExportar,
+  alExportar,
   defensesOverdue,
-  advisorCapacity,
-  funnelPeriod,
-  funnelTitle,
-  periodOptions,
+  capacidadAsesor,
+  periodoEmbudo,
+  tituloEmbudo,
+  opcionesPeriodo,
   irADefensas,
   irAAuditoria,
 } = usePanelAdministrador()
@@ -80,11 +80,11 @@ const {
             label="Recargar"
             variant="secondary"
             :loading="loading"
-            @click="loadAll"
+            @click="cargarTodo"
           />
         </UiTooltip>
 
-        <UiDropdown align="end" :items="exportMenu" label="Exportar" @select="onExport">
+        <UiDropdown align="end" :items="menuExportar" label="Exportar" @select="alExportar">
           <template #trigger>
             <UiButton variant="secondary" icon="download" icon-right="chevron-down">
               Exportar
@@ -94,8 +94,8 @@ const {
       </template>
     </UiPageHeader>
 
-    <UiAlert v-if="loadError" tone="danger" title="No se pudo cargar">
-      {{ loadError }}
+    <UiAlert v-if="errorDeCarga" tone="danger" title="No se pudo cargar">
+      {{ errorDeCarga }}
     </UiAlert>
 
     <!-- ── Indicadores ──────────────────────────────────── -->
@@ -116,12 +116,12 @@ const {
 
     <!-- ── Embudo del flujo ─────────────────────────────── -->
     <UiCard
-      :title="funnelTitle"
+      :title="tituloEmbudo"
       description="Expedientes en cada etapa del flujo, según su estado actual."
       icon="workflow"
     >
       <template #actions>
-        <UiSelect v-model="funnelPeriod" :options="periodOptions" size="sm" icon="calendar" class="w-48" />
+        <UiSelect v-model="periodoEmbudo" :options="opcionesPeriodo" size="sm" icon="calendar" class="w-48" />
         <UiButton variant="link" size="sm" to="/tesis">
           Ver detalle
         </UiButton>
@@ -158,7 +158,7 @@ const {
         empty-description="Cuando llegue un expediente a esta etapa aparecerá en la bandeja."
         empty-icon="check-circle"
         class="rounded-none! border-x-0! border-b-0! shadow-none!"
-        @row-click="onRowClick"
+        @row-click="alClicFila"
       >
         <template #cell-code="{ row }">
           <div class="flex flex-col items-start gap-1">
@@ -188,7 +188,7 @@ const {
         <template #actions="{ row }">
           <div class="flex items-center justify-end gap-1">
             <UiTooltip content="Abrir expediente">
-              <UiIconButton icon="external-link" label="Abrir expediente" size="sm" @click.stop="openThesis(row)" />
+              <UiIconButton icon="external-link" label="Abrir expediente" size="sm" @click.stop="abrirTesis(row)" />
             </UiTooltip>
           </div>
         </template>
@@ -325,14 +325,14 @@ const {
       <UiCard
         title="Carga de asesores"
         :description="
-          advisorCapacity
-            ? `Los docentes con más carga frente al tope de ${advisorCapacity} tesis por docente.`
+          capacidadAsesor
+            ? `Los docentes con más carga frente al tope de ${capacidadAsesor} tesis por docente.`
             : 'Los docentes con más carga frente al tope por docente.'
         "
         icon="user-check"
       >
         <UiEmptyState
-          v-if="!advisorLoad.length"
+          v-if="!cargaAsesor.length"
           size="sm"
           icon="user-check"
           title="Sin asesores con carga"
@@ -340,7 +340,7 @@ const {
         />
 
         <ul v-else class="flex flex-col gap-3.5">
-          <li v-for="advisor in advisorLoad" :key="advisor.id">
+          <li v-for="advisor in cargaAsesor" :key="advisor.id">
             <div class="mb-1.5 flex items-center justify-between gap-3">
               <div class="flex min-w-0 items-center gap-2">
                 <UiAvatar :name="advisor.nombre" size="xs" />
@@ -362,7 +362,7 @@ const {
               :value="advisor.carga"
               :max="advisor.capacidad"
               size="xs"
-              :tone="loadTone((advisor.carga / advisor.capacidad) * 100)"
+              :tone="tonoCarga((advisor.carga / advisor.capacidad) * 100)"
             />
           </li>
         </ul>

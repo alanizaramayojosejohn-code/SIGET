@@ -44,7 +44,51 @@ Regla: **los controladores no contienen lógica**; los servicios no conocen `req
    importan `@nestjs/swagger` (así el runtime Express no arrastra Nest).
 5. **Entidades en su módulo.** Cada entidad vive junto a su módulo (`modules/<feature>/<x>.entity.ts`). Los módulos pueden importar entidades de otros (p. ej. `usuario.entity`), pero solo el repository de cada módulo debería consultarlas.
 
-## Contrato HTTP que no debe romperse
+## Contrato HTTP en español (vigente)
+
+Desde la traducción completa al español, **este bloque reemplaza** al contrato de Nest descrito más abajo
+(las secciones «Fases» y «Rutas portadas» quedan como historial y conservan los nombres antiguos).
+
+- Prefijo global `/api`. Swagger en `/api/docs` y `/api/docs-json`.
+- Errores con forma `{ codigoEstado, mensaje, error }`; `mensaje` puede ser `string[]` (validación).
+  Si el cliente debe reaccionar, se añade `codigo` (hoy solo `DEBE_CAMBIAR_PASSWORD`, con 403, cuando hay
+  contraseña provisional pendiente). El texto de `error` va en español (`Solicitud inválida`, `No autenticado`,
+  `Prohibido`, `No encontrado`, `Conflicto`, `Carga demasiado grande`...). Los mensajes de class-validator se traducen
+  en `core/http/validar.ts`.
+- `413` para `LIMIT_FILE_SIZE` de Multer; `404` con `No se encontró GET /ruta`.
+- Listados paginados: `{ datos, total, pagina, limite }` (notificaciones añade `noLeidas`; el historial y los
+  listados de tesis usan los mismos nombres). La consulta usa `pagina` y `limite`.
+- Orden de rutas sensible: `/tesis/mia` antes de `/tesis/:id`; `/usuarios/yo/asesores` antes de `/usuarios/:id`.
+- Cabecera `X-Active-Role` para elegir el rol con el que se actúa (sin cambios).
+- Auditoría: `accion` es `crear | actualizar | eliminar`, `cambios` usa `{ desde, hasta }` y `entidad` es el nombre de la tabla.
+- Importación de estudiantes: `estado` de fila `valida | invalida | creada | parcial | fallida`.
+
+| Antes | Ahora |
+| --- | --- |
+| `/auth/me` | `/auth/yo` |
+| `/users`, `/users/me/advisors`, `/users/:id/advisors/:tutorId` | `/usuarios`, `/usuarios/yo/asesores`, `/usuarios/:id/asesores/:tutorId` |
+| `/catalogs/{careers,lines,periods}` | `/catalogos/{carreras,lineas,periodos}` |
+| `/notifications`, `/read-all`, `/:id/read` | `/notificaciones`, `/leer-todas`, `/:id/leer` |
+| `/theses`, `/mine`, `/:id/topic-decision`, `/:id/tutors/:tutorId`, `/:id/advisor`, `/:id/jury` | `/tesis`, `/mia`, `/:id/dictamen-tema`, `/:id/tutores/:tutorId`, `/:id/asesor`, `/:id/jurado` |
+| `/theses/:id/documents/:type/{advances,submissions,send-to-jury,jury-decision,jury-result}` | `/tesis/:id/documentos/:tipo/{avances,envios,enviar-al-jurado,dictamen-jurado,resultado-jurado}` |
+| `/theses/advances/:id/{file,review,observations}`, `/theses/advance-observations/:id` | `/tesis/avances/:id/{archivo,revision,observaciones}`, `/tesis/observaciones-avance/:id` |
+| `/theses/:id/history` | `/tesis/:id/historial` |
+| `/advisors/load` | `/asesores/carga` |
+| `/assignments`, `/:id/materials/:materialId` | `/asignaciones`, `/:id/materiales/:materialId` |
+| `/tasks`, `/:id/materials/:materialId/file` | `/tareas`, `/:id/materiales/:materialId/archivo` |
+| `/defenses`, `/:id/hold`, `/:id/score` | `/defensas`, `/:id/realizar`, `/:id/nota` |
+| `/imports/students` | `/importaciones/estudiantes` |
+| `/audit` | `/auditoria` |
+| `/schedule`, `/events` | `/cronograma`, `/eventos` |
+| `/health` | `/salud` |
+
+Base de datos: tablas, columnas, tipos enumerados y restricciones están en español (p. ej. `tesis`,
+`tesis_tutores`, `usuarios.rol`, `defensas.nota_final`). Las migraciones anteriores se sustituyeron por una sola,
+`database/migrations/1730000000000-esquema-inicial.ts`; una base creada con las migraciones viejas hay que recrearla.
+
+---
+
+## Contrato HTTP anterior (historial, en inglés)
 
 - Prefijo global `/api`.
 - Errores con forma `{ statusCode, message, error }`; `message` puede ser `string[]`

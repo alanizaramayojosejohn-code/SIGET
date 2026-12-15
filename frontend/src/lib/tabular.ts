@@ -1,8 +1,8 @@
 /** Lectura de planillas (CSV o Excel) y generación de archivos CSV para descargar. */
 
-import type { ParsedStudents, StudentRowInput } from '@/models/planilla.model'
+import type { EstudiantesLeidos, FilaEstudianteEntrada } from '@/models/planilla.model'
 
-export type { ParsedStudents, StudentRowInput } from '@/models/planilla.model'
+export type { EstudiantesLeidos, FilaEstudianteEntrada } from '@/models/planilla.model'
 
 /** Contraseña provisional de las cuentas creadas en lote: carnet + este texto (igual que en el backend). */
 export const PASSWORD_SUFFIX = 'sisINF'
@@ -19,7 +19,7 @@ const plain = (text: string) =>
     .trim()
 
 /** Nombres con los que se acepta cada columna. */
-const ALIASES: Record<keyof StudentRowInput, string[]> = {
+const ALIASES: Record<keyof FilaEstudianteEntrada, string[]> = {
   nombres: ['nombres', 'nombre', 'primer nombre'],
   apellidos: ['apellidos', 'apellido'],
   carnet: ['carnet', 'ci', 'cedula', 'carnet de identidad'],
@@ -32,8 +32,8 @@ const ALIASES: Record<keyof StudentRowInput, string[]> = {
 /** Separa un CSV en filas y celdas; entiende comillas y los separadores «,» y «;». */
 export function parseCsv(text: string): string[][] {
   const source = text.replace(/^﻿/, '')
-  const firstLine = source.split(/\r?\n/, 1)[0] ?? ''
-  const delimiter = (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ';' : ','
+  const primeraLinea = source.split(/\r?\n/, 1)[0] ?? ''
+  const delimiter = (primeraLinea.match(/;/g)?.length ?? 0) > (primeraLinea.match(/,/g)?.length ?? 0) ? ';' : ','
 
   const rows: string[][] = []
   let row: string[] = []
@@ -68,7 +68,7 @@ export function parseCsv(text: string): string[][] {
 }
 
 /** Lee la primera hoja de un .xlsx o un .csv como tabla de textos. */
-export async function readTable(file: File): Promise<string[][]> {
+export async function leerTabla(file: File): Promise<string[][]> {
   if (file.name.toLowerCase().endsWith('.csv')) return parseCsv(await file.text())
   const { readSheet } = await import('read-excel-file/browser')
   const sheet = await readSheet(file)
@@ -76,26 +76,26 @@ export async function readTable(file: File): Promise<string[][]> {
 }
 
 /** Convierte la tabla en filas de estudiantes usando los encabezados de la primera fila. */
-export function tableToStudents(table: string[][]): ParsedStudents {
+export function tablaAEstudiantes(table: string[][]): EstudiantesLeidos {
   const header = table[0]
   if (!header) return { rows: [], error: 'El archivo está vacío.' }
 
-  const columnOf = new Map<keyof StudentRowInput, number>()
+  const columnaDe = new Map<keyof FilaEstudianteEntrada, number>()
   header.forEach((title, index) => {
     const name = plain(title ?? '')
-    for (const [field, aliases] of Object.entries(ALIASES) as [keyof StudentRowInput, string[]][]) {
-      if (aliases.includes(name) && !columnOf.has(field)) columnOf.set(field, index)
+    for (const [field, aliases] of Object.entries(ALIASES) as [keyof FilaEstudianteEntrada, string[]][]) {
+      if (aliases.includes(name) && !columnaDe.has(field)) columnaDe.set(field, index)
     }
   })
 
-  const missing = (['nombres', 'apellidos', 'carnet'] as const).filter((f) => !columnOf.has(f))
+  const missing = (['nombres', 'apellidos', 'carnet'] as const).filter((f) => !columnaDe.has(f))
   if (missing.length) {
     return { rows: [], error: `Faltan columnas obligatorias: ${missing.join(', ')}. Usa la plantilla.` }
   }
 
-  const rows: StudentRowInput[] = []
+  const rows: FilaEstudianteEntrada[] = []
   for (const cells of table.slice(1)) {
-    const value = (field: keyof StudentRowInput) => (cells[columnOf.get(field) ?? -1] ?? '').trim()
+    const value = (field: keyof FilaEstudianteEntrada) => (cells[columnaDe.get(field) ?? -1] ?? '').trim()
     if (!cells.some((c) => (c ?? '').trim())) continue // fila vacía
     rows.push({
       nombres: value('nombres'),
@@ -116,7 +116,7 @@ export function tableToStudents(table: string[][]): ParsedStudents {
 const quote = (cell: string) => (/[;"\r\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell)
 
 /** Baja un CSV (con BOM y «;» para que Excel en español lo abra bien). */
-export function downloadCsv(filename: string, rows: string[][]) {
+export function descargarCsv(filename: string, rows: string[][]) {
   const text = '﻿' + rows.map((r) => r.map(quote).join(';')).join('\r\n') + '\r\n'
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a')
@@ -126,8 +126,8 @@ export function downloadCsv(filename: string, rows: string[][]) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-export function downloadStudentsTemplate() {
-  downloadCsv('plantilla-estudiantes.csv', [
+export function descargarPlantillaEstudiantes() {
+  descargarCsv('plantilla-estudiantes.csv', [
     TEMPLATE_HEADERS,
     ['Diego Andrés', 'Mamani Peralta', '7777777', '2019-45088', 'Ingeniería de Sistemas', 'Desarrollo de software', 'carla.meneses@sistemas.edu.bo'],
     ['Ana María', 'Quispe Rojas', '8888888', '', 'Ingeniería de Sistemas', '', ''],

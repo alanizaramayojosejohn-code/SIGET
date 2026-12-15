@@ -1,11 +1,11 @@
 import type { Readable } from 'node:stream';
-import { ForbiddenError, NotFoundError } from '../../core/http/errors.js';
+import { ErrorProhibido, ErrorNoEncontrado } from '../../core/http/errores.js';
 import type { TesisRepository } from '../tesis/tesis.repository.js';
-import type { User } from '../usuarios/usuario.entity.js';
+import type { Usuario } from '../usuarios/usuario.entity.js';
 import { AlmacenamientoArchivos } from '../almacenamiento/almacenamiento-archivos.js';
 import type { ConsultaTareas } from './dto/asignacion.dto.js';
 import type { AsignacionesRepository } from './asignaciones.repository.js';
-import type { Task } from './tarea.entity.js';
+import type { Tarea } from './tarea.entity.js';
 import { vistaTarea } from './vistas.js';
 
 export interface ArchivoDescarga {
@@ -28,13 +28,13 @@ export class TareasService {
 
   // ── Lectura ──────────────────────────────────────────────────
 
-  async listar(usuario: User, consulta: ConsultaTareas) {
+  async listar(usuario: Usuario, consulta: ConsultaTareas) {
     const { pagina, limite } = consulta;
     const [filas, total] = await this.repo.listarTareas(usuario, consulta);
-    return { data: filas.map((tarea) => vistaTarea(tarea)), total, page: pagina, limit: limite };
+    return { datos: filas.map((tarea) => vistaTarea(tarea)), total, pagina, limite };
   }
 
-  async obtener(usuario: User, id: string) {
+  async obtener(usuario: Usuario, id: string) {
     const tarea = await this.cargar(id);
     await this.asegurarPuedeVer(usuario, tarea);
     return vistaTarea(tarea);
@@ -42,44 +42,44 @@ export class TareasService {
 
   private async cargar(id: string) {
     const tarea = await this.repo.buscarTarea(id);
-    if (!tarea) throw new NotFoundError('Tarea no encontrada');
+    if (!tarea) throw new ErrorNoEncontrado('Tarea no encontrada');
     return tarea;
   }
 
   /** Estudiante dueño, docente tutor de la tesis (o creador de la entrega) o administrador. */
-  private async asegurarPuedeVer(usuario: User, tarea: Task) {
-    if (usuario.role === 'administrador') return;
-    if (usuario.role === 'universitario' && tarea.thesis.estudianteId === usuario.id) return;
-    if (usuario.role === 'docente') {
-      if (tarea.assignment.createdBy === usuario.id) return;
-      if (await this.tesis.esTutor(tarea.thesisId, usuario.id)) return;
+  private async asegurarPuedeVer(usuario: Usuario, tarea: Tarea) {
+    if (usuario.rol === 'administrador') return;
+    if (usuario.rol === 'universitario' && tarea.tesis.estudianteId === usuario.id) return;
+    if (usuario.rol === 'docente') {
+      if (tarea.asignacion.creadoPor === usuario.id) return;
+      if (await this.tesis.esTutor(tarea.tesisId, usuario.id)) return;
     }
-    throw new ForbiddenError('No tienes acceso a esta tarea');
+    throw new ErrorProhibido('No tienes acceso a esta tarea');
   }
 
   /** Archivo de ayuda de la entrega: lo ve quien puede ver la tarea. Las imágenes se sirven en línea. */
-  async descargarMaterial(usuario: User, idTarea: string, idMaterial: string): Promise<ArchivoDescarga> {
+  async descargarMaterial(usuario: Usuario, idTarea: string, idMaterial: string): Promise<ArchivoDescarga> {
     const tarea = await this.cargar(idTarea);
     await this.asegurarPuedeVer(usuario, tarea);
 
-    const material = tarea.assignment.materials.find((m) => m.id === idMaterial);
-    if (!material) throw new NotFoundError('Archivo de ayuda no encontrado');
+    const material = tarea.asignacion.materiales.find((m) => m.id === idMaterial);
+    if (!material) throw new ErrorNoEncontrado('Archivo de ayuda no encontrado');
 
     let contenido: Readable;
     try {
-      contenido = await this.almacenamiento.abrir(material.storageKey);
+      contenido = await this.almacenamiento.abrir(material.claveAlmacenamiento);
     } catch {
-      throw new NotFoundError('El archivo ya no está disponible');
+      throw new ErrorNoEncontrado('El archivo ya no está disponible');
     }
-    const nombre = encodeURIComponent(material.originalName).replace(
+    const nombre = encodeURIComponent(material.nombreOriginal).replace(
       /['()*]/g,
       (c) => `%${c.charCodeAt(0).toString(16)}`,
     );
     return {
       contenido,
-      tipoMime: material.mimeType,
+      tipoMime: material.tipoMime,
       nombre,
-      disposicion: material.kind === 'imagen' ? 'inline' : 'attachment',
+      disposicion: material.tipo === 'imagen' ? 'inline' : 'attachment',
     };
   }
 }

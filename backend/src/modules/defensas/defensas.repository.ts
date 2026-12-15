@@ -1,15 +1,15 @@
 import { DataSource, EntityManager } from 'typeorm';
 import { TesisRepository } from '../tesis/tesis.repository.js';
-import type { User } from '../usuarios/usuario.entity.js';
+import type { Usuario } from '../usuarios/usuario.entity.js';
 import { DURACION_DEFENSA_MINUTOS } from './constantes.js';
-import { Defense } from './defensa.entity.js';
+import { Defensa } from './defensa.entity.js';
 import type { ListarDefensasDto } from './dto/defensa.dto.js';
 
 /** Relaciones que acompañan a una defensa en cualquier lectura de la API. */
 const RELACIONES = {
-  scheduler: true,
-  grader: true,
-  thesis: { estudiante: true, tutores: true, jurado: { jurado: true } },
+  programador: true,
+  calificador: true,
+  tesis: { estudiante: true, tutores: true, jurado: { jurado: true } },
 } as const;
 
 /**
@@ -30,46 +30,46 @@ export class DefensasRepository {
   // ── Consulta ─────────────────────────────────────────────────
 
   /** Lista paginada, limitada a lo que el rol del usuario puede ver, con los filtros de la consulta. */
-  listarVisibles(usuario: User, consulta: ListarDefensasDto): Promise<[Defense[], number]> {
+  listarVisibles(usuario: Usuario, consulta: ListarDefensasDto): Promise<[Defensa[], number]> {
     const qb = this.manager
-      .getRepository(Defense)
+      .getRepository(Defensa)
       .createQueryBuilder('d')
-      .innerJoinAndSelect('d.thesis', 't')
+      .innerJoinAndSelect('d.tesis', 't')
       .innerJoinAndSelect('t.estudiante', 's')
       .leftJoinAndSelect('t.tutores', 'tt')
       .leftJoinAndSelect('t.jurado', 'jm')
       .leftJoinAndSelect('jm.jurado', 'ju')
-      .leftJoinAndSelect('d.grader', 'gr')
-      .innerJoinAndSelect('d.scheduler', 'sc');
+      .leftJoinAndSelect('d.calificador', 'gr')
+      .innerJoinAndSelect('d.programador', 'sc');
 
-    const comoJurado = 't.id IN (SELECT thesis_id FROM jury_members WHERE juror_id = :uid)';
-    if (usuario.role === 'universitario') qb.andWhere('t.estudianteId = :uid', { uid: usuario.id });
-    else if (usuario.role === 'docente') {
-      qb.andWhere(`(t.id IN (SELECT thesis_id FROM thesis_tutors WHERE tutor_id = :uid) OR ${comoJurado})`, {
-        uid: usuario.id,
+    const comoJurado = 't.id IN (SELECT tesis_id FROM miembros_jurado WHERE jurado_id = :usuarioId)';
+    if (usuario.rol === 'universitario') qb.andWhere('t.estudianteId = :usuarioId', { usuarioId: usuario.id });
+    else if (usuario.rol === 'docente') {
+      qb.andWhere(`(t.id IN (SELECT tesis_id FROM tesis_tutores WHERE tutor_id = :usuarioId) OR ${comoJurado})`, {
+        usuarioId: usuario.id,
       });
-    } else if (usuario.role === 'jurado') qb.andWhere(comoJurado, { uid: usuario.id });
-    else if (usuario.role !== 'administrador') qb.andWhere('1 = 0');
+    } else if (usuario.rol === 'jurado') qb.andWhere(comoJurado, { usuarioId: usuario.id });
+    else if (usuario.rol !== 'administrador') qb.andWhere('1 = 0');
 
-    if (consulta.tesisId) qb.andWhere('t.id = :thesisId', { thesisId: consulta.tesisId });
-    if (consulta.juryMember) {
+    if (consulta.tesisId) qb.andWhere('t.id = :tesisId', { tesisId: consulta.tesisId });
+    if (consulta.juradoId) {
       qb.andWhere(
         `EXISTS (
-           SELECT 1 FROM jury_members jm_filter
-            WHERE jm_filter.thesis_id = t.id AND jm_filter.juror_id = :juryMember
+           SELECT 1 FROM miembros_jurado filtro_mj
+            WHERE filtro_mj.tesis_id = t.id AND filtro_mj.jurado_id = :juradoId
          )`,
-        { juryMember: consulta.juryMember },
+        { juradoId: consulta.juradoId },
       );
     }
-    if (consulta.estado) qb.andWhere('d.status = :status', { status: consulta.estado });
-    if (consulta.desde) qb.andWhere('d.startsAt >= :from', { from: new Date(consulta.desde) });
-    if (consulta.hasta) qb.andWhere('d.startsAt <= :to', { to: new Date(consulta.hasta) });
+    if (consulta.estado) qb.andWhere('d.estado = :estado', { estado: consulta.estado });
+    if (consulta.desde) qb.andWhere('d.iniciaEn >= :desde', { desde: new Date(consulta.desde) });
+    if (consulta.hasta) qb.andWhere('d.iniciaEn <= :hasta', { hasta: new Date(consulta.hasta) });
     if (consulta.cerrada !== undefined) {
-      qb.andWhere(consulta.cerrada ? 'd.closedAt IS NOT NULL' : 'd.closedAt IS NULL');
+      qb.andWhere(consulta.cerrada ? 'd.cerradaEn IS NOT NULL' : 'd.cerradaEn IS NULL');
     }
 
     return qb
-      .orderBy('d.startsAt', 'ASC')
+      .orderBy('d.iniciaEn', 'ASC')
       .addOrderBy('d.id', 'ASC')
       .skip((consulta.pagina - 1) * consulta.limite)
       .take(consulta.limite)
@@ -77,76 +77,76 @@ export class DefensasRepository {
   }
 
   /** Defensas programadas en el rango, de las tesis a las que el rol del usuario tiene acceso. */
-  programadasVisibles(usuario: User, desde: Date, hasta: Date, limite: number): Promise<Defense[]> {
+  programadasVisibles(usuario: Usuario, desde: Date, hasta: Date, limite: number): Promise<Defensa[]> {
     const qb = this.manager
-      .getRepository(Defense)
+      .getRepository(Defensa)
       .createQueryBuilder('d')
-      .innerJoinAndSelect('d.thesis', 't')
+      .innerJoinAndSelect('d.tesis', 't')
       .innerJoinAndSelect('t.estudiante', 's')
-      .where(`d.status = 'programada'`)
-      .andWhere('d.startsAt BETWEEN :from AND :to', { from: desde, to: hasta });
+      .where(`d.estado = 'programada'`)
+      .andWhere('d.iniciaEn BETWEEN :desde AND :hasta', { desde, hasta });
 
-    const comoJurado = 't.id IN (SELECT thesis_id FROM jury_members WHERE juror_id = :uid)';
-    if (usuario.role === 'universitario') qb.andWhere('t.estudianteId = :uid', { uid: usuario.id });
-    else if (usuario.role === 'docente') {
-      qb.andWhere(`(t.id IN (SELECT thesis_id FROM thesis_tutors WHERE tutor_id = :uid) OR ${comoJurado})`, {
-        uid: usuario.id,
+    const comoJurado = 't.id IN (SELECT tesis_id FROM miembros_jurado WHERE jurado_id = :usuarioId)';
+    if (usuario.rol === 'universitario') qb.andWhere('t.estudianteId = :usuarioId', { usuarioId: usuario.id });
+    else if (usuario.rol === 'docente') {
+      qb.andWhere(`(t.id IN (SELECT tesis_id FROM tesis_tutores WHERE tutor_id = :usuarioId) OR ${comoJurado})`, {
+        usuarioId: usuario.id,
       });
-    } else if (usuario.role === 'jurado') qb.andWhere(comoJurado, { uid: usuario.id });
-    else if (usuario.role !== 'administrador') return Promise.resolve([]);
+    } else if (usuario.rol === 'jurado') qb.andWhere(comoJurado, { usuarioId: usuario.id });
+    else if (usuario.rol !== 'administrador') return Promise.resolve([]);
 
-    return qb.orderBy('d.startsAt', 'ASC').take(limite).getMany();
+    return qb.orderBy('d.iniciaEn', 'ASC').take(limite).getMany();
   }
 
   /** Defensa con tesis, estudiante, tutores, jurado y quien la programó, o `null`. */
-  buscarCompleta(id: string): Promise<Defense | null> {
-    return this.manager.findOne(Defense, { where: { id }, relations: RELACIONES });
+  buscarCompleta(id: string): Promise<Defensa | null> {
+    return this.manager.findOne(Defensa, { where: { id }, relations: RELACIONES });
   }
 
   /** Defensa sin relaciones, o `null`. */
-  buscarSimple(id: string): Promise<Defense | null> {
-    return this.manager.findOneBy(Defense, { id });
+  buscarSimple(id: string): Promise<Defensa | null> {
+    return this.manager.findOneBy(Defensa, { id });
   }
 
   existeParaTesis(tesisId: string): Promise<boolean> {
-    return this.manager.existsBy(Defense, { thesisId: tesisId });
+    return this.manager.existsBy(Defensa, { tesisId });
   }
 
   // ── Escritura ────────────────────────────────────────────────
 
-  crear(datos: Partial<Defense>): Promise<Defense> {
-    return this.manager.save(this.manager.create(Defense, datos));
+  crear(datos: Partial<Defensa>): Promise<Defensa> {
+    return this.manager.save(this.manager.create(Defensa, datos));
   }
 
-  guardar(defensa: Defense): Promise<Defense> {
+  guardar(defensa: Defensa): Promise<Defensa> {
     return this.manager.save(defensa);
   }
 
-  async eliminar(defensa: Defense): Promise<void> {
+  async eliminar(defensa: Defensa): Promise<void> {
     await this.manager.remove(defensa);
   }
 
   /** Toma la defensa con candado de escritura, o `null` si no existe. */
-  bloquear(id: string): Promise<Defense | null> {
-    return this.manager.findOne(Defense, { where: { id }, lock: { mode: 'pessimistic_write' } });
+  bloquear(id: string): Promise<Defensa | null> {
+    return this.manager.findOne(Defensa, { where: { id }, lock: { mode: 'pessimistic_write' } });
   }
 
   /** Candado global de programación: dos defensas no se cruzan por una carrera. */
   async bloquearProgramacion(): Promise<void> {
-    await this.manager.query(`SELECT pg_advisory_xact_lock(hashtext('defense-scheduling'))`);
+    await this.manager.query(`SELECT pg_advisory_xact_lock(hashtext('programacion-defensas'))`);
   }
 
   /** ¿Algún miembro del jurado de la tesis tiene otra defensa a menos de `DURACION_DEFENSA_MINUTOS`? */
   async hayChoqueJurado(tesisId: string, inicio: Date, exceptoId?: string): Promise<boolean> {
     const choque = await this.manager.query<{ id: string }[]>(
-      `SELECT d.id FROM defenses d
-         JOIN jury_members other ON other.thesis_id = d.thesis_id
-         JOIN jury_members mine ON mine.juror_id = other.juror_id AND mine.thesis_id = $1
-        WHERE d.status = 'programada'
-          AND d.thesis_id <> $1
+      `SELECT d.id FROM defensas d
+         JOIN miembros_jurado otro ON otro.tesis_id = d.tesis_id
+         JOIN miembros_jurado propio ON propio.jurado_id = otro.jurado_id AND propio.tesis_id = $1
+        WHERE d.estado = 'programada'
+          AND d.tesis_id <> $1
           AND ($3::uuid IS NULL OR d.id <> $3)
-          AND d.starts_at > $2::timestamptz - make_interval(mins => $4)
-          AND d.starts_at < $2::timestamptz + make_interval(mins => $4)
+          AND d.inicia_en > $2::timestamptz - make_interval(mins => $4)
+          AND d.inicia_en < $2::timestamptz + make_interval(mins => $4)
         LIMIT 1`,
       [tesisId, inicio, exceptoId ?? null, DURACION_DEFENSA_MINUTOS],
     );
